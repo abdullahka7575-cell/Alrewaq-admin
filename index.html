@@ -6,16 +6,15 @@
   <title>الرواق العنابي — الكاشير والإدارة (فرع الصفا)</title>
   <style>
     :root {
-      --bg-main: #1b0b10;
-      --bg-card: #281118;
-      --bg-input: #361721;
+      --bg-main: #18090e;
+      --bg-card: #261017;
+      --bg-input: #341620;
       --gold: #f5b942;
-      --gold-hover: #ffca5c;
       --green: #16a34a;
       --red: #dc2626;
-      --text-main: #fff8f0;
-      --text-muted: #d6bfc4;
-      --border: #4d222f;
+      --text-main: #fff7ee;
+      --text-muted: #d6bec4;
+      --border: #4a202d;
     }
 
     * {
@@ -45,7 +44,7 @@
 
     .topbar h1 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       color: var(--gold);
     }
 
@@ -59,7 +58,7 @@
       background: var(--bg-input);
       color: var(--text-main);
       border: 1px solid var(--border);
-      padding: 10px 16px;
+      padding: 10px 15px;
       border-radius: 10px;
       cursor: pointer;
       font-weight: 700;
@@ -67,17 +66,12 @@
 
     .tab-btn.active {
       background: var(--gold);
-      color: #1b0b10;
+      color: #18090e;
       border-color: var(--gold);
     }
 
-    .section-panel {
-      display: none;
-    }
-
-    .section-panel.active {
-      display: block;
-    }
+    .panel { display: none; }
+    .panel.active { display: block; }
 
     .card {
       background: var(--bg-card);
@@ -92,27 +86,10 @@
       color: var(--gold);
     }
 
-    .status-controls {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px;
-    }
-
-    .status-box {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-
     .btn {
       border: none;
       border-radius: 9px;
-      padding: 9px 14px;
+      padding: 8px 13px;
       font-weight: 700;
       cursor: pointer;
       color: #fff;
@@ -120,12 +97,28 @@
 
     .btn-open { background: var(--green); }
     .btn-closed { background: var(--red); }
-    .btn-gold { background: var(--gold); color: #1b0b10; }
-    .btn-dark { background: #4a2330; color: var(--text-main); }
+    .btn-gold { background: var(--gold); color: #18090e; }
+    .btn-dark { background: #47212e; color: var(--text-main); }
 
-    .grid-form {
+    .quick-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .quick-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 12px;
       align-items: end;
     }
@@ -143,44 +136,11 @@
       color: var(--text-main);
       border: 1px solid var(--border);
       border-radius: 9px;
-      padding: 10px;
-      font-size: 0.95rem;
+      padding: 9px 10px;
+      font-size: 0.92rem;
     }
 
-    .districts-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-
-    .districts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 8px;
-      max-height: 420px;
-      overflow-y: auto;
-      padding-left: 4px;
-    }
-
-    .district-btn {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 9px 11px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.88rem;
-      color: #fff;
-    }
-
-    .district-btn.active { background: rgba(22, 163, 74, 0.28); border-color: var(--green); }
-    .district-btn.inactive { background: rgba(220, 38, 38, 0.22); border-color: var(--red); color: #f3c6c6; }
-
-    .category-group {
+    .cat-section {
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
@@ -188,22 +148,13 @@
       background: rgba(0, 0, 0, 0.14);
     }
 
-    .category-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-    }
-
     .items-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
       gap: 10px;
     }
 
-    .menu-item-card {
+    .item-card {
       background: var(--bg-input);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -213,36 +164,29 @@
       gap: 8px;
     }
 
-    .item-top {
+    .item-head {
       display: flex;
       gap: 10px;
       align-items: center;
     }
 
-    .item-thumb {
+    .thumb {
       width: 56px;
       height: 56px;
       border-radius: 8px;
       object-fit: cover;
-      background: #1b0b10;
       border: 1px solid var(--border);
+      background: #18090e;
       flex-shrink: 0;
     }
 
-    .item-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: auto;
-    }
-
-    .orders-columns {
+    .orders-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
       gap: 14px;
     }
 
-    .order-card {
+    .order-box {
       background: var(--bg-input);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -250,25 +194,44 @@
       margin-bottom: 10px;
     }
 
-    .order-card.new-alert {
+    .order-box.ringing {
       border: 2px solid var(--gold);
       box-shadow: 0 0 12px rgba(245, 185, 66, 0.35);
     }
 
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      background: var(--gold);
-      color: #1b0b10;
+    .districts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+      max-height: 400px;
+      overflow-y: auto;
     }
 
-    /* إعدادات الطباعة الحرارية المباشرة 80mm بدون هوامش أو ترويسات متصفح */
-    #thermal-receipt {
-      display: none;
+    .district-chip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #fff;
     }
+
+    .district-chip.on {
+      background: rgba(22, 163, 74, 0.28);
+      border-color: var(--green);
+    }
+
+    .district-chip.off {
+      background: rgba(220, 38, 38, 0.22);
+      border-color: var(--red);
+      color: #f4c7c7;
+    }
+
+    #thermal-receipt { display: none; }
 
     @page {
       size: 80mm auto;
@@ -280,19 +243,11 @@
         width: 80mm !important;
         margin: 0 !important;
         padding: 0 !important;
-        background: #ffffff !important;
-        color: #000000 !important;
+        background: #fff !important;
+        color: #000 !important;
       }
-
-      body * {
-        visibility: hidden !important;
-      }
-
-      #thermal-receipt,
-      #thermal-receipt * {
-        visibility: visible !important;
-      }
-
+      body * { visibility: hidden !important; }
+      #thermal-receipt, #thermal-receipt * { visibility: visible !important; }
       #thermal-receipt {
         display: block !important;
         position: absolute;
@@ -302,13 +257,12 @@
         padding: 3mm;
         font-size: 12px;
         line-height: 1.45;
-        color: #000 !important;
         background: #fff !important;
+        color: #000 !important;
       }
-
-      .receipt-center { text-align: center; }
-      .receipt-line { border-top: 1px dashed #000; margin: 6px 0; }
-      .receipt-row { display: flex; justify-content: space-between; margin: 3px 0; }
+      .r-center { text-align: center; }
+      .r-line { border-top: 1px dashed #000; margin: 6px 0; }
+      .r-row { display: flex; justify-content: space-between; margin: 3px 0; }
     }
   </style>
 </head>
@@ -317,68 +271,81 @@
   <header class="topbar">
     <div>
       <h1>الرواق العنابي — الكاشير والإدارة (فرع الصفا)</h1>
-      <small style="color: var(--text-muted);">لوحة الإدارة المستقلة | طباعة حرارية 80mm</small>
+      <small style="color: var(--text-muted);">حي الصفا — شارع الطائفين | 0563040470 | طباعة حرارية 80mm</small>
     </div>
-
     <nav class="nav-tabs">
-      <button class="tab-btn active" onclick="switchTab('orders-tab', this)">الطلبات المباشرة</button>
-      <button class="tab-btn" onclick="switchTab('menu-tab', this)">المنيو والتصنيفات</button>
-      <button class="tab-btn" onclick="switchTab('settings-tab', this)">إدارة المطعم والأحياء (116)</button>
+      <button class="tab-btn active" onclick="switchPanel('orders-panel', this)">الطلبات المباشرة</button>
+      <button class="tab-btn" onclick="switchPanel('menu-panel', this)">المنيو والتصنيفات</button>
+      <button class="tab-btn" onclick="switchPanel('ops-panel', this)">التشغيل والأحياء (116)</button>
     </nav>
   </header>
 
-  <!-- 1. قسم الطلبات المباشرة -->
-  <main id="orders-tab" class="section-panel active">
+  <!-- 1. الطلبات والتنبيه الصوتي والطباعة -->
+  <section id="orders-panel" class="panel active">
     <div class="card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
       <div>
-        <strong>تنبيه الطلبات الجديدة:</strong>
-        <span id="alert-status-text" style="color: var(--gold);">مفعل (صوت مستمر حتى القبول)</span>
+        <strong>نغمة الطلبات الجديدة:</strong>
+        <span id="alarm-state" style="color: var(--gold);">جاهزة (تستمر حتى قبول الطلب أو إيقافها)</span>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-gold" onclick="simulateIncomingOrder()">+ محاكاة طلب جديد (تجربة الصوت والطباعة)</button>
-        <button class="btn btn-dark" onclick="stopOrderAlarm()">إيقاف رنين التنبيه</button>
+        <button class="btn btn-gold" onclick="triggerSampleOrder()">+ طلب تجريبي (صوت + طباعة 80mm)</button>
+        <button class="btn btn-dark" onclick="stopAlarm()">إيقاف الصوت</button>
       </div>
     </div>
 
-    <div class="orders-columns">
-      <section class="card">
+    <div class="orders-grid">
+      <div class="card">
         <h3>طلبات التوصيل (مندوب)</h3>
-        <div id="delivery-orders-list"></div>
-      </section>
-
-      <section class="card">
+        <div id="delivery-orders"></div>
+      </div>
+      <div class="card">
         <h3>طلبات الاستلام من الفرع (الصفا)</h3>
-        <div id="pickup-orders-list"></div>
-      </section>
+        <div id="pickup-orders"></div>
+      </div>
     </div>
-  </main>
+  </section>
 
-  <!-- 2. قسم المنيو والتصنيفات -->
-  <section id="menu-tab" class="section-panel">
+  <!-- 2. التحكم السريع والمنيو والتصنيفات -->
+  <section id="menu-panel" class="panel">
     <div class="card">
-      <h2 id="form-title">إضافة / تعديل صنف في المنيو</h2>
-      <form id="menu-form" class="grid-form" onsubmit="saveMenuItem(event)">
-        <input type="hidden" id="edit-item-id" />
+      <h2>التحكم السريع بالأصناف (الكاشير)</h2>
+      <div id="quick-toggle-grid" class="quick-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="menu-form-title">إضافة / تعديل صنف</h2>
+      <form id="menu-form" class="form-grid" onsubmit="handleSaveItem(event)">
+        <input type="hidden" id="edit-id" />
 
         <label>
           التصنيف:
-          <select id="item-category" required>
-            <option value="المقليات">المقليات</option>
+          <select id="item-cat" required>
+            <option value="البوكسات">البوكسات</option>
             <option value="ورق عنب وملفوف">ورق عنب وملفوف</option>
             <option value="منتو">منتو</option>
             <option value="فتة">فتة</option>
-            <option value="البوكسات">البوكسات</option>
+            <option value="المقليات">المقليات</option>
           </select>
         </label>
 
         <label>
           اسم الصنف:
-          <input type="text" id="item-name" placeholder="مثال: منتو" required />
+          <input type="text" id="item-name" placeholder="مثال: منتو 10 قطع" required />
         </label>
 
         <label>
           السعر (ر.س):
           <input type="number" id="item-price" step="0.5" min="0" required />
+        </label>
+
+        <label>
+          السعرات الحرارية:
+          <input type="number" id="item-calories" min="0" placeholder="مثال: 490" />
+        </label>
+
+        <label>
+          الوصف / المكونات:
+          <input type="text" id="item-desc" placeholder="مثال: 30 ورق عنب - 10 ملفوف..." />
         </label>
 
         <label>
@@ -392,87 +359,87 @@
 
         <label>
           رابط صورة الصنف (اختياري):
-          <input type="url" id="item-image-url" placeholder="https://..." />
+          <input type="url" id="item-img-url" placeholder="https://..." />
         </label>
 
         <label>
           أو رفع صورة من الجهاز:
-          <input type="file" id="item-image-file" accept="image/*" onchange="previewUploadedImage(event)" />
+          <input type="file" id="item-img-file" accept="image/*" onchange="onImageSelected(event)" />
         </label>
 
         <div style="display:flex; gap:8px; align-items:center;">
-          <img id="form-image-preview" class="item-thumb" style="display:none;" alt="معاينة" />
+          <img id="form-preview" class="thumb" style="display:none;" alt="معاينة" />
           <button type="submit" class="btn btn-gold">حفظ الصنف</button>
-          <button type="button" class="btn btn-dark" onclick="resetMenuForm()">إلغاء</button>
+          <button type="button" class="btn btn-dark" onclick="resetForm()">إلغاء</button>
         </div>
       </form>
     </div>
 
-    <div id="menu-categories-container"></div>
+    <div id="menu-sections"></div>
   </section>
 
-  <!-- 3. قسم إدارة المطعم والتوصيل وأحياء جدة (116 حي) -->
-  <section id="settings-tab" class="section-panel">
+  <!-- 3. التشغيل والدوام والأحياء (116 حي) -->
+  <section id="ops-panel" class="panel">
     <div class="card">
-      <h2>حالة التشغيل والتوصيل — فرع الصفا</h2>
-      <div class="status-controls">
-        <div class="status-box">
+      <h2>حالة التشغيل والتوصيل</h2>
+      <div class="form-grid">
+        <div style="background:var(--bg-input); padding:12px; border-radius:10px; display:flex; justify-content:space-between; align-items:center;">
           <div>
             <strong>حالة المطعم</strong><br />
-            <small id="store-status-desc" style="color:var(--text-muted);">المطعم يستقبل الطلبات</small>
+            <small id="store-hint" style="color:var(--text-muted);">مفتوح لاستقبال الطلبات</small>
           </div>
-          <button id="store-toggle-btn" class="btn btn-open" onclick="toggleStoreOpen()">مفتوح</button>
+          <button id="store-btn" class="btn btn-open" onclick="toggleStore()">مفتوح</button>
         </div>
 
-        <div class="status-box">
+        <div style="background:var(--bg-input); padding:12px; border-radius:10px; display:flex; justify-content:space-between; align-items:center;">
           <div>
-            <strong>طلب التوصيل</strong><br />
-            <small id="delivery-status-desc" style="color:var(--text-muted);">التوصيل متاح للأحياء المفعلة</small>
+            <strong>خدمة التوصيل</strong><br />
+            <small id="delivery-hint" style="color:var(--text-muted);">متاحة للأحياء المفعلة</small>
           </div>
-          <button id="delivery-toggle-btn" class="btn btn-open" onclick="toggleDeliveryOpen()">مفتوح</button>
+          <button id="delivery-btn" class="btn btn-open" onclick="toggleDelivery()">مفتوح</button>
         </div>
 
-        <div class="status-box">
-          <div>
-            <strong>الحد الأدنى للطلب (ر.س)</strong><br />
-            <small style="color:var(--text-muted);">الصفا: 10 ر.س | المروة: 15 ر.س</small>
-          </div>
-          <input type="number" id="min-order-input" style="width:90px;" onchange="updateMinOrder(this.value)" />
-        </div>
+        <label>
+          الحد الأدنى للطلب (ر.س):
+          <input type="number" id="min-order" min="0" onchange="updateSetting('minOrder', this.value)" />
+        </label>
+
+        <label>
+          رسوم توصيل الصفا (ر.س):
+          <input type="number" id="safa-fee" min="0" onchange="updateSetting('safaFee', this.value)" />
+        </label>
+
+        <label>
+          رسوم توصيل المروة (ر.س):
+          <input type="number" id="marwa-fee" min="0" onchange="updateSetting('marwaFee', this.value)" />
+        </label>
       </div>
     </div>
 
     <div class="card">
-      <h2>أحياء جدة للتوصيل (<span id="active-districts-count">116</span> / 116 حي)</h2>
-      <div class="districts-toolbar">
-        <input type="text" id="district-search" placeholder="ابحث باسم الحي..." oninput="renderDistricts()" />
-        <button class="btn btn-open" onclick="toggleAllDistricts(true)">فتح جميع الأحياء (116)</button>
-        <button class="btn btn-closed" onclick="toggleAllDistricts(false)">إغلاق جميع الأحياء</button>
+      <h2>أحياء جدة للتوصيل (<span id="open-districts-num">116</span> / 116 حي)</h2>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <input type="text" id="district-filter" placeholder="ابحث عن حي..." oninput="renderDistricts()" />
+        <button class="btn btn-open" onclick="setAllDistricts(true)">فتح الكل (116)</button>
+        <button class="btn btn-closed" onclick="setAllDistricts(false)">إغلاق الكل</button>
       </div>
       <div id="districts-grid" class="districts-grid"></div>
     </div>
   </section>
 
-  <!-- قالب الفاتورة الحرارية 80mm -->
   <div id="thermal-receipt"></div>
 
   <script>
-    const STORAGE_KEYS = {
-      SETTINGS: 'alruwaq_admin_settings_v2',
-      MENU: 'alruwaq_admin_menu_v2',
-      ORDERS: 'alruwaq_admin_orders_v2',
-      COUNTER: 'alruwaq_order_counter_v2'
+    const KEYS = {
+      SETTINGS: 'ruwaq_safa_settings_v3',
+      MENU: 'ruwaq_safa_menu_v3',
+      ORDERS: 'ruwaq_safa_orders_v3',
+      SEQ: 'ruwaq_safa_seq_v3'
     };
 
-    const CATEGORIES = [
-      'المقليات',
-      'ورق عنب وملفوف',
-      'منتو',
-      'فتة',
-      'البوكسات'
-    ];
+    const CATS = ['البوكسات', 'ورق عنب وملفوف', 'منتو', 'فتة', 'المقليات'];
 
-    const JEDDAH_116_DISTRICTS = [
+    const DISTRICTS_116 = [
       "الصفا", "المروة", "الرحاب", "النزهة", "الربوة", "السلامة", "البوادي", "الروضة", "الفيصلية", "المحمدية",
       "الشاطئ", "الزهراء", "النعيم", "الأندلس", "الحمراء", "العزيزية", "الرحمانية", "الورود", "الثغر", "الجامعة",
       "الفيحاء", "النسيم", "بني مالك", "السبيل", "الهنداوية", "البلد", "الصحيفة", "الكندرة", "البغدادية الشرقية", "البغدادية الغربية",
@@ -487,197 +454,207 @@
       "الكورنيش", "الواجهة البحرية", "الرصيفة", "القادسية", "الشفاء", "الطيبة"
     ];
 
-    const DEFAULT_MENU = [
-      { id: 101, category: 'المقليات', name: 'سمبوسة', price: 15, spice: 'عادي', available: true, image: '' },
-      { id: 102, category: 'المقليات', name: 'كبة', price: 18, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
-      { id: 201, category: 'ورق عنب وملفوف', name: 'ورق عنب', price: 24, spice: 'عادي', available: true, image: '' },
-      { id: 202, category: 'ورق عنب وملفوف', name: 'ملفوف', price: 22, spice: 'عادي', available: true, image: '' },
-      { id: 301, category: 'منتو', name: 'منتو', price: 20, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
-      { id: 401, category: 'فتة', name: 'فتة', price: 25, spice: 'عادي', available: true, image: '' },
-      { id: 501, category: 'البوكسات', name: 'بوكس الرواق', price: 85, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
-      { id: 502, category: 'البوكسات', name: 'بوكس العنابي', price: 95, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
-      { id: 503, category: 'البوكسات', name: 'بوكس العائلة', price: 120, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' }
+    const INITIAL_MENU = [
+      // البوكسات
+      { id: 1, cat: 'البوكسات', name: 'بوكس الرواق', price: 58, calories: 2080, desc: '30 ورق عنب - 10 ملفوف - 8 كبة - 6 منتو', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 2, cat: 'البوكسات', name: 'بوكس العائلة', price: 59, calories: 2760, desc: '14 ورق عنب - 14 ملفوف - 8 كبة - 5 منتو - 20 سمبوسة', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 3, cat: 'البوكسات', name: 'بوكس اللمة', price: 67, calories: 2800, desc: '30 ورق عنب - 10 ملفوف - 30 سمبوسة', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 4, cat: 'البوكسات', name: 'بوكس الجمعات', price: 64, calories: 2300, desc: '30 ورق عنب - 10 ملفوف - 8 كبة - 15 سمبوسة', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 5, cat: 'البوكسات', name: 'بوكس العنابي', price: 45, calories: 1820, desc: '10 ورق عنب - 10 ملفوف - 8 كبة - 8 سمبوسة - منتو', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+
+      // ورق عنب وملفوف
+      { id: 10, cat: 'ورق عنب وملفوف', name: 'بوكس ورق عنب وملفوف (50)', price: 53, calories: 1750, desc: '50 قطعة ورق عنب وملفوف', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 11, cat: 'ورق عنب وملفوف', name: 'بوكس ورق عنب وملفوف (60)', price: 63, calories: 2100, desc: '60 قطعة ورق عنب وملفوف', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 12, cat: 'ورق عنب وملفوف', name: 'بوكس ورق عنب وملفوف (70)', price: 73, calories: 2450, desc: '70 قطعة ورق عنب وملفوف', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 13, cat: 'ورق عنب وملفوف', name: 'بوكس ورق عنب وملفوف (80)', price: 83, calories: 2800, desc: '80 قطعة ورق عنب وملفوف', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 14, cat: 'ورق عنب وملفوف', name: 'بوكس ورق عنب وملفوف 30 قطعة', price: 33, calories: 800, desc: '30 قطعة ورق عنب وملفوف', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 15, cat: 'ورق عنب وملفوف', name: 'بوكس ورق عنب وملفوف 25 قطعة', price: 28, calories: 650, desc: '25 قطعة ورق عنب وملفوف', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 16, cat: 'ورق عنب وملفوف', name: 'بوكس ورق عنب وملفوف 10 قطعة', price: 12, calories: 260, desc: '10 قطع ورق عنب وملفوف', spice: 'عادي', available: true, img: '' },
+
+      // منتو
+      { id: 20, cat: 'منتو', name: 'منتو 10 قطع', price: 10, calories: 490, desc: '10 قطع منتو', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+
+      // فتة
+      { id: 30, cat: 'فتة', name: 'فتة ورق عنب', price: 15, calories: 210, desc: 'فتة ورق عنب', spice: 'عادي', available: true, img: '' },
+
+      // المقليات
+      { id: 40, cat: 'المقليات', name: 'سمبوسة لحم (6 حبات)', price: 5, calories: 252, desc: '6 حبات سمبوسة لحم', spice: 'عادي', available: true, img: '' },
+      { id: 41, cat: 'المقليات', name: 'سمبوسة دجاج (6 حبات)', price: 5, calories: 261, desc: '6 حبات سمبوسة دجاج', spice: 'عادي', available: true, img: '' },
+      { id: 42, cat: 'المقليات', name: 'سمبوسة جبنة بيضاء (6 حبات)', price: 5, calories: 250, desc: '6 حبات سمبوسة جبنة بيضاء', spice: 'عادي', available: true, img: '' },
+      { id: 43, cat: 'المقليات', name: 'سمبوسة جبنة شدر (6 حبات)', price: 5, calories: 231, desc: '6 حبات سمبوسة جبنة شدر', spice: 'عادي', available: true, img: '' },
+      { id: 44, cat: 'المقليات', name: 'سمبوسة جبنة سائل (6 حبات)', price: 5, calories: 172, desc: '6 حبات سمبوسة جبنة سائل', spice: 'عادي', available: true, img: '' },
+      { id: 45, cat: 'المقليات', name: 'سمبوسة (12 حبة)', price: 10, calories: 513, desc: '12 حبة سمبوسة', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' },
+      { id: 46, cat: 'المقليات', name: 'كبة 4 حبات (لحم | دجاج)', price: 5, calories: 200, desc: '4 حبات كبة (لحم أو دجاج)', spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, img: '' }
     ];
 
-    let settings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS)) || {
+    function sanitizeName(str) {
+      const stripped = (str || '').replace(/بخاري/g, '').trim();
+      return /^منتو(\s|$)/.test(stripped) ? stripped.replace(/^منتو(\s+بخاري)?/i, 'منتو').trim() : stripped;
+    }
+
+    let settings = JSON.parse(localStorage.getItem(KEYS.SETTINGS)) || {
       storeOpen: true,
       deliveryOpen: true,
       minOrder: 30,
-      districts: Object.fromEntries(JEDDAH_116_DISTRICTS.map(d => [d, true]))
+      safaFee: 10,
+      marwaFee: 15,
+      districts: Object.fromEntries(DISTRICTS_116.map(d => [d, true]))
     };
-
-    // ضمان وجود جميع الأحياء الـ 116
-    JEDDAH_116_DISTRICTS.forEach(d => {
-      if (typeof settings.districts[d] !== 'boolean') {
-        settings.districts[d] = true;
-      }
+    DISTRICTS_116.forEach(d => {
+      if (typeof settings.districts[d] !== 'boolean') settings.districts[d] = true;
     });
 
-    let menuItems = JSON.parse(localStorage.getItem(STORAGE_KEYS.MENU)) || DEFAULT_MENU;
-    let orders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS)) || [];
-    let orderCounter = Number(localStorage.getItem(STORAGE_KEYS.COUNTER)) || 1001;
-    let uploadedBase64 = '';
-    let alarmInterval = null;
-
-    function cleanItemName(name) {
-      const noBukhara = (name || '').replace(/بخاري/g, '').trim();
-      return /^منتو/.test(noBukhara) ? 'منتو' : noBukhara;
-    }
-
-    // تصحيح أي مسمى قديم تلقائياً
-    menuItems = menuItems.map(item => ({
-      ...item,
-      name: cleanItemName(item.name)
+    let menu = (JSON.parse(localStorage.getItem(KEYS.MENU)) || INITIAL_MENU).map(i => ({
+      ...i,
+      name: sanitizeName(i.name)
     }));
 
-    function saveAll() {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-      localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
-      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
-      localStorage.setItem(STORAGE_KEYS.COUNTER, String(orderCounter));
+    let orders = JSON.parse(localStorage.getItem(KEYS.ORDERS)) || [];
+    let seq = Number(localStorage.getItem(KEYS.SEQ)) || 1001;
+    let tempImgBase64 = '';
+    let alarmTimer = null;
+
+    function persist() {
+      localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+      localStorage.setItem(KEYS.MENU, JSON.stringify(menu));
+      localStorage.setItem(KEYS.ORDERS, JSON.stringify(orders));
+      localStorage.setItem(KEYS.SEQ, String(seq));
     }
 
-    function switchTab(tabId, btn) {
-      document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+    function switchPanel(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById(tabId).classList.add('active');
+      document.getElementById(id).classList.add('active');
       btn.classList.add('active');
     }
 
-    /* ================= إدارة المطعم والتوصيل والأحياء ================= */
-    function toggleStoreOpen() {
+    /* التشغيل والأحياء */
+    function toggleStore() {
       settings.storeOpen = !settings.storeOpen;
-      saveAll();
-      renderSettings();
+      persist();
+      renderOps();
     }
 
-    function toggleDeliveryOpen() {
+    function toggleDelivery() {
       settings.deliveryOpen = !settings.deliveryOpen;
-      saveAll();
-      renderSettings();
+      persist();
+      renderOps();
     }
 
-    function updateMinOrder(val) {
-      settings.minOrder = Math.max(0, Number(val) || 0);
-      saveAll();
+    function updateSetting(key, val) {
+      settings[key] = Math.max(0, Number(val) || 0);
+      persist();
     }
 
-    function toggleDistrict(districtName) {
-      settings.districts[districtName] = !settings.districts[districtName];
-      saveAll();
-      renderSettings();
+    function toggleDistrict(name) {
+      settings.districts[name] = !settings.districts[name];
+      persist();
+      renderOps();
     }
 
-    function toggleAllDistricts(state) {
-      JEDDAH_116_DISTRICTS.forEach(d => {
-        settings.districts[d] = state;
-      });
-      saveAll();
-      renderSettings();
+    function setAllDistricts(state) {
+      DISTRICTS_116.forEach(d => { settings.districts[d] = state; });
+      persist();
+      renderOps();
     }
 
-    function renderSettings() {
-      const storeBtn = document.getElementById('store-toggle-btn');
-      const storeDesc = document.getElementById('store-status-desc');
+    function renderOps() {
+      const storeBtn = document.getElementById('store-btn');
       storeBtn.textContent = settings.storeOpen ? 'مفتوح' : 'مغلق';
       storeBtn.className = `btn ${settings.storeOpen ? 'btn-open' : 'btn-closed'}`;
-      storeDesc.textContent = settings.storeOpen ? 'المطعم مفتوح ويستقبل الطلبات' : 'المطعم مغلق حالياً';
+      document.getElementById('store-hint').textContent = settings.storeOpen ? 'مفتوح لاستقبال الطلبات' : 'مغلق حالياً';
 
-      const delBtn = document.getElementById('delivery-toggle-btn');
-      const delDesc = document.getElementById('delivery-status-desc');
+      const delBtn = document.getElementById('delivery-btn');
       delBtn.textContent = settings.deliveryOpen ? 'مفتوح' : 'مغلق';
       delBtn.className = `btn ${settings.deliveryOpen ? 'btn-open' : 'btn-closed'}`;
-      delDesc.textContent = settings.deliveryOpen ? 'طلب التوصيل مفتوح' : 'طلب التوصيل مغلق حالياً';
+      document.getElementById('delivery-hint').textContent = settings.deliveryOpen ? 'متاحة للأحياء المفعلة' : 'التوصيل مغلق حالياً';
 
-      document.getElementById('min-order-input').value = settings.minOrder;
-
-      const activeCount = JEDDAH_116_DISTRICTS.filter(d => settings.districts[d]).length;
-      document.getElementById('active-districts-count').textContent = activeCount;
+      document.getElementById('min-order').value = settings.minOrder;
+      document.getElementById('safa-fee').value = settings.safaFee;
+      document.getElementById('marwa-fee').value = settings.marwaFee;
+      document.getElementById('open-districts-num').textContent = DISTRICTS_116.filter(d => settings.districts[d]).length;
       renderDistricts();
     }
 
     function renderDistricts() {
-      const query = (document.getElementById('district-search').value || '').trim();
+      const q = (document.getElementById('district-filter').value || '').trim();
       const grid = document.getElementById('districts-grid');
-      const filtered = JEDDAH_116_DISTRICTS.filter(d => d.includes(query));
-
-      grid.innerHTML = filtered.map(d => {
-        const isOpen = settings.districts[d];
+      grid.innerHTML = DISTRICTS_116.filter(d => d.includes(q)).map(d => {
+        const active = settings.districts[d];
         return `
-          <button type="button" class="district-btn ${isOpen ? 'active' : 'inactive'}" onclick="toggleDistrict('${d.replace(/'/g, "\\'")}')">
+          <button type="button" class="district-chip ${active ? 'on' : 'off'}" onclick="toggleDistrict('${d.replace(/'/g, "\\'")}')">
             <span>${d}</span>
-            <span>${isOpen ? 'مفتوح' : 'مغلق'}</span>
+            <span>${active ? 'مفتوح' : 'مغلق'}</span>
           </button>
         `;
       }).join('');
     }
 
-    /* ================= إدارة المنيو والتصنيفات ================= */
-    function previewUploadedImage(event) {
-      const file = event.target.files && event.target.files[0];
+    /* المنيو والتصنيفات */
+    function onImageSelected(e) {
+      const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        uploadedBase64 = String(reader.result || '');
-        const img = document.getElementById('form-image-preview');
-        img.src = uploadedBase64;
+        tempImgBase64 = String(reader.result || '');
+        const img = document.getElementById('form-preview');
+        img.src = tempImgBase64;
         img.style.display = 'block';
       };
       reader.readAsDataURL(file);
     }
 
-    function saveMenuItem(event) {
-      event.preventDefault();
-      const editId = Number(document.getElementById('edit-item-id').value);
-      const category = document.getElementById('item-category').value;
-      const name = cleanItemName(document.getElementById('item-name').value);
-      const price = Number(document.getElementById('item-price').value || 0);
-      const spice = document.getElementById('item-spice').value;
-      const urlVal = document.getElementById('item-image-url').value.trim();
+    function handleSaveItem(e) {
+      e.preventDefault();
+      const editId = Number(document.getElementById('edit-id').value);
+      const itemData = {
+        cat: document.getElementById('item-cat').value,
+        name: sanitizeName(document.getElementById('item-name').value),
+        price: Number(document.getElementById('item-price').value || 0),
+        calories: Number(document.getElementById('item-calories').value || 0),
+        desc: document.getElementById('item-desc').value.trim(),
+        spice: document.getElementById('item-spice').value
+      };
+      const urlVal = document.getElementById('item-img-url').value.trim();
 
       if (editId) {
-        const idx = menuItems.findIndex(i => i.id === editId);
+        const idx = menu.findIndex(m => m.id === editId);
         if (idx !== -1) {
-          menuItems[idx] = {
-            ...menuItems[idx],
-            category,
-            name,
-            price,
-            spice,
-            image: uploadedBase64 || urlVal || menuItems[idx].image
+          menu[idx] = {
+            ...menu[idx],
+            ...itemData,
+            img: tempImgBase64 || urlVal || menu[idx].img
           };
         }
       } else {
-        menuItems.push({
+        menu.push({
           id: Date.now(),
-          category,
-          name,
-          price,
-          spice,
+          ...itemData,
           available: true,
-          image: uploadedBase64 || urlVal || ''
+          img: tempImgBase64 || urlVal || ''
         });
       }
 
-      saveAll();
-      resetMenuForm();
+      persist();
+      resetForm();
       renderMenu();
     }
 
-    function editMenuItem(id) {
-      const item = menuItems.find(i => i.id === id);
+    function startEditItem(id) {
+      const item = menu.find(m => m.id === id);
       if (!item) return;
-
-      document.getElementById('edit-item-id').value = item.id;
-      document.getElementById('item-category').value = item.category;
+      document.getElementById('edit-id').value = item.id;
+      document.getElementById('item-cat').value = item.cat;
       document.getElementById('item-name').value = item.name;
       document.getElementById('item-price').value = item.price;
+      document.getElementById('item-calories').value = item.calories || '';
+      document.getElementById('item-desc').value = item.desc || '';
       document.getElementById('item-spice').value = item.spice;
-      document.getElementById('item-image-url').value = item.image.startsWith('http') ? item.image : '';
+      document.getElementById('item-img-url').value = (item.img || '').startsWith('http') ? item.img : '';
 
-      const preview = document.getElementById('form-image-preview');
-      if (item.image) {
-        preview.src = item.image;
+      const preview = document.getElementById('form-preview');
+      if (item.img) {
+        preview.src = item.img;
         preview.style.display = 'block';
       } else {
         preview.style.display = 'none';
@@ -685,55 +662,64 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function toggleItemAvailability(id) {
-      const item = menuItems.find(i => i.id === id);
+    function toggleAvail(id) {
+      const item = menu.find(m => m.id === id);
       if (!item) return;
       item.available = !item.available;
-      saveAll();
+      persist();
       renderMenu();
     }
 
-    function deleteMenuItem(id) {
-      menuItems = menuItems.filter(i => i.id !== id);
-      saveAll();
+    function removeItem(id) {
+      menu = menu.filter(m => m.id !== id);
+      persist();
       renderMenu();
     }
 
-    function resetMenuForm() {
+    function resetForm() {
       document.getElementById('menu-form').reset();
-      document.getElementById('edit-item-id').value = '';
-      uploadedBase64 = '';
-      const preview = document.getElementById('form-image-preview');
+      document.getElementById('edit-id').value = '';
+      tempImgBase64 = '';
+      const preview = document.getElementById('form-preview');
       preview.src = '';
       preview.style.display = 'none';
     }
 
     function renderMenu() {
-      const container = document.getElementById('menu-categories-container');
-      container.innerHTML = CATEGORIES.map(cat => {
-        const items = menuItems.filter(i => i.category === cat);
+      document.getElementById('quick-toggle-grid').innerHTML = menu.map(item => `
+        <div class="quick-box">
+          <strong>${item.name}</strong>
+          <small style="color:var(--text-muted);">${item.cat} — ${item.price} ر.س</small>
+          <button class="btn ${item.available ? 'btn-open' : 'btn-closed'}" onclick="toggleAvail(${item.id})">
+            ${item.available ? 'متاح' : 'غير متاح'}
+          </button>
+        </div>
+      `).join('');
+
+      document.getElementById('menu-sections').innerHTML = CATS.map(cat => {
+        const list = menu.filter(m => m.cat === cat);
         return `
-          <div class="category-group">
-            <div class="category-header">
-              <h3 style="margin:0;">${cat} (${items.length})</h3>
-            </div>
+          <div class="cat-section">
+            <h3>${cat} (${list.length})</h3>
             <div class="items-grid">
-              ${items.map(item => `
-                <div class="menu-item-card">
-                  <div class="item-top">
-                    ${item.image ? `<img src="${item.image}" class="item-thumb" alt="${item.name}" />` : ''}
+              ${list.map(item => `
+                <div class="item-card">
+                  <div class="item-head">
+                    ${item.img ? `<img src="${item.img}" class="thumb" alt="${item.name}" />` : ''}
                     <div>
                       <strong>${item.name}</strong><br />
-                      <span style="color:var(--gold); font-weight:700;">${item.price} ر.س</span><br />
+                      <span style="color:var(--gold); font-weight:700;">${item.price} ر.س</span>
+                      ${item.calories ? `<small style="color:var(--text-muted);"> • ${item.calories} سعرة</small>` : ''}<br />
                       <small style="color:var(--text-muted);">${item.spice}</small>
                     </div>
                   </div>
-                  <div class="item-actions">
-                    <button class="btn ${item.available ? 'btn-open' : 'btn-closed'}" onclick="toggleItemAvailability(${item.id})">
+                  ${item.desc ? `<small style="color:var(--text-muted);">${item.desc}</small>` : ''}
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:auto;">
+                    <button class="btn ${item.available ? 'btn-open' : 'btn-closed'}" onclick="toggleAvail(${item.id})">
                       ${item.available ? 'متاح' : 'غير متاح'}
                     </button>
-                    <button class="btn btn-gold" onclick="editMenuItem(${item.id})">تعديل</button>
-                    <button class="btn btn-dark" onclick="deleteMenuItem(${item.id})">حذف</button>
+                    <button class="btn btn-gold" onclick="startEditItem(${item.id})">تعديل</button>
+                    <button class="btn btn-dark" onclick="removeItem(${item.id})">حذف</button>
                   </div>
                 </div>
               `).join('')}
@@ -743,12 +729,12 @@
       }).join('');
     }
 
-    /* ================= التنبيه الصوتي + الطلبات + الطباعة 80mm ================= */
-    function playBeepTone() {
+    /* التنبيه الصوتي والطلبات والطباعة */
+    function playChime() {
       try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
-        [880, 1174.66].forEach((freq, idx) => {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new Ctx();
+        [987.77, 1318.51].forEach((freq, i) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'triangle';
@@ -756,122 +742,112 @@
           gain.gain.value = 0.25;
           osc.connect(gain);
           gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + idx * 0.2);
-          osc.stop(ctx.currentTime + idx * 0.2 + 0.16);
+          osc.start(ctx.currentTime + i * 0.18);
+          osc.stop(ctx.currentTime + i * 0.18 + 0.14);
         });
-      } catch (e) {}
+      } catch (_) {}
     }
 
-    function startOrderAlarm() {
-      if (alarmInterval) return;
-      playBeepTone();
-      alarmInterval = setInterval(playBeepTone, 2500);
+    function startAlarm() {
+      if (alarmTimer) return;
+      playChime();
+      alarmTimer = setInterval(playChime, 2400);
+      document.getElementById('alarm-state').textContent = 'يرن الآن — بانتظار القبول';
     }
 
-    function stopOrderAlarm() {
-      if (alarmInterval) {
-        clearInterval(alarmInterval);
-        alarmInterval = null;
+    function stopAlarm() {
+      if (alarmTimer) {
+        clearInterval(alarmTimer);
+        alarmTimer = null;
       }
+      document.getElementById('alarm-state').textContent = 'متوقف';
     }
 
-    function simulateIncomingOrder() {
-      const isDelivery = Math.random() > 0.4;
-      const newOrder = {
-        id: orderCounter++,
+    function triggerSampleOrder() {
+      const isDelivery = Math.random() > 0.45;
+      const order = {
+        id: seq++,
         type: isDelivery ? 'توصيل' : 'استلام من الفرع',
         district: isDelivery ? 'الصفا' : 'فرع الصفا',
-        nationalAddress: isDelivery ? 'JEDA1234 - شارع الأمير متعب' : 'استلام مباشر',
         status: 'جديد',
         time: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }),
         items: [
-          { name: 'منتو', spice: 'ميكس (نصف عادي ونصف سبايسي)', qty: 2, price: 20 },
-          { name: 'ورق عنب', spice: 'عادي', qty: 1, price: 24 }
+          { name: 'بوكس الرواق', spice: 'ميكس (نصف عادي ونصف سبايسي)', qty: 1, price: 58 },
+          { name: 'منتو 10 قطع', spice: 'ميكس (نصف عادي ونصف سبايسي)', qty: 1, price: 10 }
         ],
-        deliveryFee: isDelivery ? 10 : 0
+        fee: isDelivery ? settings.safaFee : 0
       };
-
-      orders.unshift(newOrder);
-      saveAll();
+      orders.unshift(order);
+      persist();
       renderOrders();
-      startOrderAlarm();
-      printThermalReceipt(newOrder.id);
+      startAlarm();
+      print80mm(order.id);
     }
 
     function acceptOrder(id) {
-      const order = orders.find(o => o.id === id);
-      if (!order) return;
-      order.status = 'قيد التحضير';
-      saveAll();
+      const o = orders.find(x => x.id === id);
+      if (!o) return;
+      o.status = 'قيد التحضير';
+      persist();
       renderOrders();
-      if (!orders.some(o => o.status === 'جديد')) {
-        stopOrderAlarm();
-      }
+      if (!orders.some(x => x.status === 'جديد')) stopAlarm();
     }
 
     function completeOrder(id) {
-      const order = orders.find(o => o.id === id);
-      if (!order) return;
-      order.status = 'مكتمل';
-      saveAll();
+      const o = orders.find(x => x.id === id);
+      if (!o) return;
+      o.status = 'مكتمل';
+      persist();
       renderOrders();
     }
 
-    function printThermalReceipt(orderId) {
-      const order = orders.find(o => o.id === orderId);
-      if (!order) return;
-
-      const subtotal = order.items.reduce((sum, i) => sum + i.qty * i.price, 0);
-      const total = subtotal + (order.deliveryFee || 0);
-
-      const receiptEl = document.getElementById('thermal-receipt');
-      receiptEl.innerHTML = `
-        <div class="receipt-center">
+    function print80mm(id) {
+      const o = orders.find(x => x.id === id);
+      if (!o) return;
+      const sub = o.items.reduce((s, i) => s + i.qty * i.price, 0);
+      const total = sub + (o.fee || 0);
+      const el = document.getElementById('thermal-receipt');
+      el.innerHTML = `
+        <div class="r-center">
           <strong>الرواق العنابي — فرع الصفا</strong><br />
-          <span>طلب رقم #${order.id}</span><br />
-          <span>${order.type} | ${order.time}</span>
+          <span>طلب #${o.id} | ${o.type}</span><br />
+          <span>${o.time} — الحي: ${o.district}</span>
         </div>
-        <div class="receipt-line"></div>
-        <div>
-          <strong>الحي:</strong> ${order.district}<br />
-          <strong>العنوان:</strong> ${order.nationalAddress}
-        </div>
-        <div class="receipt-line"></div>
-        ${order.items.map(i => `
-          <div class="receipt-row">
+        <div class="r-line"></div>
+        ${o.items.map(i => `
+          <div class="r-row">
             <span>${i.qty}x ${i.name} (${i.spice})</span>
             <span>${i.qty * i.price} ر.س</span>
           </div>
         `).join('')}
-        <div class="receipt-line"></div>
-        <div class="receipt-row"><span>المجموع:</span><span>${subtotal} ر.س</span></div>
-        <div class="receipt-row"><span>التوصيل:</span><span>${order.deliveryFee} ر.س</span></div>
-        <div class="receipt-row"><strong>الإجمالي:</strong><strong>${total} ر.س</strong></div>
-        <div class="receipt-line"></div>
-        <div class="receipt-center">شكراً لطلبكم من الرواق العنابي</div>
+        <div class="r-line"></div>
+        <div class="r-row"><span>المجموع:</span><span>${sub} ر.س</span></div>
+        <div class="r-row"><span>التوصيل:</span><span>${o.fee || 0} ر.س</span></div>
+        <div class="r-row"><strong>الإجمالي:</strong><strong>${total} ر.س</strong></div>
+        <div class="r-line"></div>
+        <div class="r-center">شكراً لطلبكم من الرواق العنابي</div>
       `;
-
       window.print();
     }
 
-    function renderOrderCard(o) {
-      const total = o.items.reduce((s, i) => s + i.qty * i.price, 0) + (o.deliveryFee || 0);
+    function renderOrderItem(o) {
+      const total = o.items.reduce((s, i) => s + i.qty * i.price, 0) + (o.fee || 0);
       return `
-        <div class="order-card ${o.status === 'جديد' ? 'new-alert' : ''}">
+        <div class="order-box ${o.status === 'جديد' ? 'ringing' : ''}">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>طلب #${o.id} — ${o.district}</strong>
-            <span class="badge">${o.status}</span>
+            <span style="color:var(--gold); font-weight:700;">${o.status}</span>
           </div>
-          <small style="color:var(--text-muted);">${o.time} | ${o.nationalAddress}</small>
+          <small style="color:var(--text-muted);">${o.time} | ${o.type}</small>
           <ul style="padding-right:18px; margin:8px 0;">
             ${o.items.map(i => `<li>${i.qty}x ${i.name} — <small>${i.spice}</small></li>`).join('')}
           </ul>
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
             <strong>الإجمالي: ${total} ر.س</strong>
             <div style="display:flex; gap:6px;">
-              ${o.status === 'جديد' ? `<button class="btn btn-open" onclick="acceptOrder(${o.id})">قبول وإيقاف الصوت</button>` : ''}
+              ${o.status === 'جديد' ? `<button class="btn btn-open" onclick="acceptOrder(${o.id})">قبول</button>` : ''}
               ${o.status === 'قيد التحضير' ? `<button class="btn btn-gold" onclick="completeOrder(${o.id})">تم التسليم</button>` : ''}
-              <button class="btn btn-dark" onclick="printThermalReceipt(${o.id})">طباعة 80mm</button>
+              <button class="btn btn-dark" onclick="print80mm(${o.id})">طباعة 80mm</button>
             </div>
           </div>
         </div>
@@ -879,24 +855,18 @@
     }
 
     function renderOrders() {
-      const deliveryList = document.getElementById('delivery-orders-list');
-      const pickupList = document.getElementById('pickup-orders-list');
-
-      const deliveryOrders = orders.filter(o => o.type === 'توصيل');
-      const pickupOrders = orders.filter(o => o.type !== 'توصيل');
-
-      deliveryList.innerHTML = deliveryOrders.length
-        ? deliveryOrders.map(renderOrderCard).join('')
+      const del = orders.filter(o => o.type === 'توصيل');
+      const pic = orders.filter(o => o.type !== 'توصيل');
+      document.getElementById('delivery-orders').innerHTML = del.length
+        ? del.map(renderOrderItem).join('')
         : '<p style="color:var(--text-muted);">لا توجد طلبات توصيل حالياً.</p>';
-
-      pickupList.innerHTML = pickupOrders.length
-        ? pickupOrders.map(renderOrderCard).join('')
+      document.getElementById('pickup-orders').innerHTML = pic.length
+        ? pic.map(renderOrderItem).join('')
         : '<p style="color:var(--text-muted);">لا توجد طلبات استلام من الفرع حالياً.</p>';
     }
 
-    // التشغيل الأولي
-    saveAll();
-    renderSettings();
+    persist();
+    renderOps();
     renderMenu();
     renderOrders();
   </script>
