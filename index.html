@@ -113,15 +113,39 @@
 
     /* بطاقات الطلبات */
     .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    .orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+    .orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
     .order-card {
       background: #190e0e; border: 1px solid #4a2a2a; border-radius: 10px; padding: 14px;
     }
+    .order-card.new-order { border: 2px solid #c88a2b; }
+    .order-card.rejected-order { opacity: 0.65; border-color: #7c2424; }
     .empty-box { text-align: center; padding: 28px; color: #bfa6a6; background: #190e0e; border-radius: 10px; border: 1px dashed #472828; }
 
     /* بطاقات التحكم السريع في التشغيل */
     .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 16px; }
     .ops-box { background: #190e0e; border: 1px solid #4a2a2a; border-radius: 10px; padding: 14px; }
+
+    /* تنسيق الطباعة الحرارية لطابعة جهاز تويو / جاهز */
+    #thermalPrintArea { display: none; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #thermalPrintArea, #thermalPrintArea * { visibility: visible !important; }
+      #thermalPrintArea {
+        display: block !important;
+        position: fixed;
+        top: 0; right: 0; left: 0;
+        width: 100%;
+        max-width: 80mm;
+        margin: 0 auto;
+        background: #fff !important;
+        color: #000 !important;
+        padding: 8px;
+        font-family: Tahoma, Arial, sans-serif;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .receipt-line { border-bottom: 1px dashed #000; margin: 8px 0; }
+    }
   </style>
 </head>
 <body>
@@ -130,7 +154,7 @@
     <div class="top-header">
       <div>
         <h1 style="margin-bottom:4px;">الرواق العنابي — الكاشير والإدارة</h1>
-        <small style="color:#cbb4b4;">إدارة الطلبات، المكونات والخيارات المشروطة، أحياء جدة، وجدولة التشغيل</small>
+        <small style="color:#cbb4b4;">إدارة الطلبات والطباعة التلقائية، المنيو الموحّد بالكميات، وأحياء جدة الكاملة</small>
       </div>
       <div class="header-actions">
         <button id="storeStatusBtn" class="btn-success" type="button" onclick="toggleManualFlag('storeOpen')">المطعم مفتوح</button>
@@ -153,10 +177,14 @@
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
           <div>
-            <h2 style="margin-bottom:4px;">إدارة الطلبات (فصل مسار التوصيل عن الاستلام)</h2>
-            <small style="color:#cbb4b4;">طلبات الاستلام من الفرع تجهز للاستلام المباشر ولا تُرسل للمندوب أبداً</small>
+            <h2 style="margin-bottom:4px;">إدارة الطلبات (قبول ورفض + طباعة تلقائية للمطبخ)</h2>
+            <small style="color:#cbb4b4;">عند قبول الطلب تُطبع الفاتورة تلقائياً على طابعة الجهاز وتُفصل طلبات الاستلام عن التوصيل</small>
           </div>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <label style="display:inline-flex; align-items:center; gap:6px; background:#190e0e; padding:6px 10px; border-radius:8px; border:1px solid #4a2a2a; margin:0; cursor:pointer;">
+              <input id="autoPrintToggle" type="checkbox" checked style="width:auto;" onchange="toggleAutoPrint(this.checked)" />
+              <span>طباعة تلقائية عند القبول</span>
+            </label>
             <button class="btn-secondary btn-sm" type="button" onclick="addDemoOrder('DELIVERY')">+ محاكاة طلب توصيل</button>
             <button class="btn-secondary btn-sm" type="button" onclick="addDemoOrder('PICKUP')">+ محاكاة طلب استلام</button>
           </div>
@@ -164,12 +192,13 @@
 
         <div class="filter-pills">
           <button class="btn-primary btn-sm" onclick="filterOrders('ALL', this)">الكل</button>
+          <button class="btn-secondary btn-sm" onclick="filterOrders('NEW', this)">بانتظار القبول</button>
           <button class="btn-secondary btn-sm" onclick="filterOrders('DELIVERY_ONLY', this)">التوصيل فقط</button>
           <button class="btn-secondary btn-sm" onclick="filterOrders('PICKUP_ONLY', this)">الاستلام من الفرع فقط</button>
-          <button class="btn-secondary btn-sm" onclick="filterOrders('NEW', this)">جديدة</button>
           <button class="btn-secondary btn-sm" onclick="filterOrders('PREPARING', this)">قيد التحضير</button>
           <button class="btn-secondary btn-sm" onclick="filterOrders('READY_OR_OUT', this)">جاهز للاستلام / مع المندوب</button>
           <button class="btn-secondary btn-sm" onclick="filterOrders('DONE', this)">مكتملة</button>
+          <button class="btn-secondary btn-sm" onclick="filterOrders('REJECTED', this)">مرفوضة</button>
         </div>
         <div id="ordersContainer"></div>
       </div>
@@ -222,25 +251,25 @@
           <div class="grid">
             <div>
               <label for="itemName">اسم الصنف</label>
-              <input id="itemName" type="text" placeholder="مثال: بوكس الرواق" required />
+              <input id="itemName" type="text" placeholder="مثال: ورق عنب وملفوف" required />
             </div>
             <div>
               <label for="itemCategory">التصنيف</label>
               <select id="itemCategory" required></select>
             </div>
             <div>
-              <label for="itemPrice">السعر (ر.س)</label>
-              <input id="itemPrice" type="number" step="0.5" min="0" placeholder="58" required />
+              <label for="itemPrice">السعر الأساسي (ر.س) — يبدأ من</label>
+              <input id="itemPrice" type="number" step="0.5" min="0" placeholder="12" required />
             </div>
             <div>
               <label for="itemCalories">السعرات الحرارية</label>
-              <input id="itemCalories" type="number" min="0" placeholder="2080" />
+              <input id="itemCalories" type="number" min="0" placeholder="450" />
             </div>
           </div>
 
           <div style="margin-top:12px;">
             <label for="itemDescription">الوصف / المكونات</label>
-            <input id="itemDescription" type="text" placeholder="مثال: 30 ورق عنب - 10 ملفوف - 8 كبة - 6 منتو" />
+            <input id="itemDescription" type="text" placeholder="مثال: اختر الكمية والنوع ودرجة الحرارة" />
           </div>
 
           <div style="margin-top:12px;">
@@ -248,16 +277,17 @@
             <div class="comp-selector" id="itemComponentsSelector"></div>
           </div>
 
-          <!-- مجموعات الخيارات المشروطة للعميل (حد أدنى وحد أقصى) -->
+          <!-- مجموعات الخيارات والأحجام المسعّرة -->
           <div style="margin-top:14px;">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
-              <label style="margin:0; font-weight:bold; color:#f6c36b;">مجموعات الخيارات للعميل (حد أدنى / حد أقصى للاختيار)</label>
+              <label style="margin:0; font-weight:bold; color:#f6c36b;">مجموعات الخيارات والأحجام/الكميات (حد أدنى / حد أقصى + السعر لكل خيار)</label>
               <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('WARAQ_MALFOOF')">+ مجموعة ورق عنب / ملفوف</button>
-                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('SPICY_LEVEL')">+ مجموعة عادي / سبايسي / نص بنص</button>
-                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('KIBBEH_TYPE')">+ مجموعة الكبة (لحم / دجاج / ميكس)</button>
-                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('SAMOSA_6')">+ مجموعة السمبوسة (6 أنواع)</button>
-                <button type="button" class="btn-primary btn-sm" onclick="addCustomOptionGroup()">+ مجموعة خيارات مخصصة</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('WARAQ_MALFOOF')">+ ورق عنب / ملفوف</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('SPICY_LEVEL')">+ عادي / سبايسي / نص بنص</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('KIBBEH_TYPE')">+ الكبة (لحم / دجاج / ميكس)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('SAMOSA_7')">+ السمبوسة (7 حشوات)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="addPresetGroup('FATTEH_SIZES')">+ أحجام الفتة (10 / 15 ر.س)</button>
+                <button type="button" class="btn-primary btn-sm" onclick="addCustomOptionGroup()">+ مجموعة مخصصة</button>
               </div>
             </div>
             <div id="optionGroupsBuilder"></div>
@@ -280,7 +310,7 @@
       <!-- جدول الأصناف -->
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center;">
-          <h2 style="margin:0;">قائمة الأصناف (<span id="itemsCount">0</span>)</h2>
+          <h2 style="margin:0;">قائمة الأصناف الموحّدة (<span id="itemsCount">0</span>)</h2>
           <div style="min-width:220px;">
             <select id="filterCategory" onchange="renderItems()">
               <option value="ALL">كل التصنيفات</option>
@@ -294,8 +324,8 @@
               <tr>
                 <th>الصنف</th>
                 <th>التصنيف</th>
-                <th>المكونات والخيارات المشروطة</th>
-                <th>السعر</th>
+                <th>المكونات والأحجام/الخيارات المشروطة</th>
+                <th>السعر (يبدأ من)</th>
                 <th>حالة الصنف</th>
                 <th>الإجراءات</th>
               </tr>
@@ -333,12 +363,12 @@
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
           <div>
-            <h2 style="margin-bottom:4px;">أحياء جدة المجهزة للتوصيل (<span id="districtsCount">0</span> حي)</h2>
-            <small style="color:#cbb4b4;">جميع أحياء جدة مضافة مسبقاً — يمكنك تعديل رسوم التوصيل أو الحد الأدنى لأي حي مباشرة</small>
+            <h2 style="margin-bottom:4px;">جميع أحياء جدة الرسمية (<span id="districtsCount">0</span> حي)</h2>
+            <small style="color:#cbb4b4;">تشمل كافة أحياء شمال ووسط وشرق وجنوب جدة — فعّل أو أوقف التوصيل لأي حي حسب نطاقك</small>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <input id="districtSearch" type="text" placeholder="ابحث باسم الحي..." oninput="renderDistricts()" style="width:200px;" />
-            <button class="btn-secondary btn-sm" type="button" onclick="loadAllJeddahDistricts()">تحديث / استعادة أحياء جدة</button>
+            <button class="btn-secondary btn-sm" type="button" onclick="loadAllJeddahDistricts()">تحديث / استعادة كل أحياء جدة</button>
           </div>
         </div>
 
@@ -366,7 +396,7 @@
           </div>
         </form>
 
-        <div style="overflow-x:auto; max-height:480px;">
+        <div style="overflow-x:auto; max-height:520px;">
           <table>
             <thead>
               <tr>
@@ -393,7 +423,6 @@
         </p>
 
         <div class="ops-grid">
-          <!-- 1. حالة الفرع والمطعم -->
           <div class="ops-box">
             <h3 style="margin-bottom:8px;">1. الفرع والتطبيق بالكامل</h3>
             <button id="opsStoreBtn" type="button" class="btn-success" style="width:100%; margin-bottom:10px;" onclick="toggleManualFlag('storeOpen')">
@@ -415,7 +444,6 @@
             </div>
           </div>
 
-          <!-- 2. خدمة التوصيل -->
           <div class="ops-box">
             <h3 style="margin-bottom:8px;">2. خدمة التوصيل</h3>
             <button id="opsDeliveryBtn" type="button" class="btn-success" style="width:100%; margin-bottom:10px;" onclick="toggleManualFlag('deliveryOpen')">
@@ -441,7 +469,6 @@
             </div>
           </div>
 
-          <!-- 3. خدمة الاستلام من الفرع -->
           <div class="ops-box">
             <h3 style="margin-bottom:8px;">3. الاستلام من الفرع</h3>
             <button id="opsPickupBtn" type="button" class="btn-success" style="width:100%; margin-bottom:10px;" onclick="toggleManualFlag('pickupOpen')">
@@ -482,11 +509,14 @@
     </div>
   </div>
 
+  <!-- قالب الطباعة الحرارية للمطبخ -->
+  <div id="thermalPrintArea"></div>
+
   <div class="status-toast" id="statusToast"></div>
 
   <script src="./store.js"></script>
   <script>
-    const DATA_CACHE_KEY = (typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'ALREWAQ_STORE_V2') + '_FULL_STATE_V3';
+    const DATA_CACHE_KEY = (typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'ALREWAQ_STORE_V2') + '_FULL_STATE_V4';
 
     const DEFAULT_SUB_ITEMS = [
       { id: 'sub-waraq-normal', name: 'ورق عنب عادي', available: true },
@@ -502,63 +532,308 @@
       { id: 'sub-samosa-white-cheese', name: 'سمبوسة جبنة بيضاء', available: true },
       { id: 'sub-samosa-cheddar', name: 'سمبوسة جبنة شيدر', available: true },
       { id: 'sub-samosa-liquid-cheese', name: 'سمبوسة جبنة سائلة', available: true },
-      { id: 'sub-samosa-veggie', name: 'سمبوسة خضار', available: true }
+      { id: 'sub-samosa-mixed-cheese', name: 'سمبوسة أجبان مشكلة', available: true },
+      { id: 'sub-samosa-veggie', name: 'سمبوسة خضار', available: true },
+      { id: 'sub-fatteh', name: 'فتة ورق عنب', available: true }
     ];
 
-    const JEDDAH_DISTRICTS_FULL = [
-      { id: 'jd-safa', name: 'الصفا', code: 'SAFA', fee: 10, minOrder: 10, enabled: true },
-      { id: 'jd-marwah', name: 'المروة', code: 'MARWAH', fee: 15, minOrder: 15, enabled: true },
-      { id: 'jd-faisaliyah', name: 'الفيصلية', code: 'FAISAL', fee: 15, minOrder: 20, enabled: true },
-      { id: 'jd-rabwah', name: 'الربوة', code: 'RABWAH', fee: 15, minOrder: 20, enabled: true },
-      { id: 'jd-nuzhah', name: 'النزهة', code: 'NUZHAH', fee: 15, minOrder: 20, enabled: true },
-      { id: 'jd-bawadi', name: 'البوادي', code: 'BAWADI', fee: 15, minOrder: 20, enabled: true },
-      { id: 'jd-salamah', name: 'السلامة', code: 'SALAMAH', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-rawdah', name: 'الروضة', code: 'RAWDAH', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-khalidiyah', name: 'الخالدية', code: 'KHALID', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-zahra', name: 'الزهراء', code: 'ZAHRA', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-naeem', name: 'النعيم', code: 'NAEEM', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-nahdah', name: 'النهضة', code: 'NAHDAH', fee: 20, minOrder: 30, enabled: true },
-      { id: 'jd-muhammadiyah', name: 'المحمدية', code: 'MUHAMD', fee: 22, minOrder: 30, enabled: true },
-      { id: 'jd-basateen', name: 'البساتين', code: 'BASATN', fee: 22, minOrder: 30, enabled: true },
-      { id: 'jd-shati', name: 'الشاطئ', code: 'SHATI', fee: 22, minOrder: 30, enabled: true },
-      { id: 'jd-murjan', name: 'المرجان', code: 'MURJAN', fee: 25, minOrder: 35, enabled: true },
-      { id: 'jd-abhur-south', name: 'أبحر الجنوبية', code: 'ABHURS', fee: 25, minOrder: 35, enabled: true },
-      { id: 'jd-abhur-north', name: 'أبحر الشمالية', code: 'ABHURN', fee: 28, minOrder: 40, enabled: true },
-      { id: 'jd-rayyan', name: 'الريان', code: 'RAYYAN', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-hamdaniyah', name: 'الحمدانية', code: 'HAMDAN', fee: 22, minOrder: 30, enabled: true },
-      { id: 'jd-kawthar', name: 'الكوثر', code: 'KAWTHR', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-falah', name: 'الفلاح', code: 'FALAH', fee: 22, minOrder: 30, enabled: true },
-      { id: 'jd-salhiyah', name: 'الصالحية', code: 'SALHIY', fee: 24, minOrder: 35, enabled: true },
-      { id: 'jd-samir', name: 'السامر', code: 'SAMIR', fee: 16, minOrder: 20, enabled: true },
-      { id: 'jd-ajwad', name: 'الأجواد', code: 'AJWAD', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-manar', name: 'المنار', code: 'MANAR', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-rehab', name: 'الرحاب', code: 'REHAB', fee: 15, minOrder: 20, enabled: true },
-      { id: 'jd-aziziyah', name: 'العزيزية', code: 'AZIZIY', fee: 16, minOrder: 20, enabled: true },
-      { id: 'jd-mishrifah', name: 'مشرفة', code: 'MISHRF', fee: 16, minOrder: 20, enabled: true },
-      { id: 'jd-andalus', name: 'الأندلس', code: 'ANDLUS', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-hamra', name: 'الحمراء', code: 'HAMRA', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-ruwais', name: 'الرويس', code: 'RUWAIS', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-sharafiyah', name: 'الشرفية', code: 'SHARAF', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-bani-malik', name: 'بني مالك', code: 'BMALIK', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-worood', name: 'الورود', code: 'WOROOD', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-naseem', name: 'النسيم', code: 'NASEEM', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-sulaymaniyah', name: 'السليمانية', code: 'SULAYM', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-fayha', name: 'الفيحاء', code: 'FAYHA', fee: 18, minOrder: 25, enabled: true },
-      { id: 'jd-jamiah', name: 'الجامعة', code: 'JAMIAH', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-thaghr', name: 'الثغر', code: 'THAGHR', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-abraq', name: 'أبرق الرغامة', code: 'ABRAQ', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-quwaizah', name: 'قويزة', code: 'QUWAIZ', fee: 20, minOrder: 25, enabled: true },
-      { id: 'jd-harazat', name: 'الحرازات', code: 'HARAZT', fee: 25, minOrder: 35, enabled: true },
-      { id: 'jd-waziriyah', name: 'الوزيرية', code: 'WAZIRY', fee: 24, minOrder: 35, enabled: true },
-      { id: 'jd-amir-fawaz', name: 'الأمير فواز', code: 'AFAWAZ', fee: 25, minOrder: 35, enabled: true },
-      { id: 'jd-sanabel', name: 'السنابل', code: 'SANABL', fee: 26, minOrder: 35, enabled: true },
-      { id: 'jd-ajaweed', name: 'الأجاويد', code: 'AJAWED', fee: 26, minOrder: 35, enabled: true }
+    // توليد خيارات الكمية والأسعار تلقائياً للأصناف الموحدة
+    function buildWaraqMalfoofTiers() {
+      const counts = [10, 25, 30, 35, 40, 50, 60, 70, 80, 90, 100];
+      return counts.map(c => ({
+        label: `${c} قطعة (${c === 10 ? 12 : c + 3} ر.س)`,
+        price: c === 10 ? 12 : c + 3
+      }));
+    }
+
+    function buildSamosaTiers() {
+      // 6 قطع بـ 5 ريال، والزيادة 6 قطع = +5 ريال حتى 120 قطعة (100 ريال)
+      const list = [];
+      for (let price = 5; price <= 100; price += 5) {
+        const pieces = (price / 5) * 6;
+        list.push({ label: `${pieces} قطعة (${price} ر.س)`, price });
+      }
+      return list;
+    }
+
+    function buildKibbehTiers() {
+      // 4 حبات بـ 5 ريال، والزيادة 4 حبات = +5 ريال حتى 80 قطعة (100 ريال)
+      const list = [];
+      for (let price = 5; price <= 100; price += 5) {
+        const pieces = (price / 5) * 4;
+        list.push({ label: `${pieces} قطعة (${price} ر.س)`, price });
+      }
+      return list;
+    }
+
+    function buildMantooTiers() {
+      // الحبة بريال، أقل طلب 5 ريال، والزيادة 5 ريال حتى 100 قطعة (100 ريال)
+      const list = [];
+      for (let price = 5; price <= 100; price += 5) {
+        list.push({ label: `${price} قطعة (${price} ر.س)`, price });
+      }
+      return list;
+    }
+
+    const DEFAULT_UNIFIED_ITEMS = [
+      {
+        id: 'item-waraq-malfoof-unified',
+        categoryId: 'cat-plates',
+        name: 'ورق عنب وملفوف',
+        description: 'اختر عدد القطع المطلوبة، ونوع التشكيلة (ورق عنب / ملفوف / ميكس)، ومستوى الحرارة',
+        price: 12,
+        calories: 420,
+        available: true,
+        components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy'],
+        optionGroups: [
+          {
+            id: 'grp-wm-qty',
+            title: 'اختر الكمية (عدد القطع)',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: buildWaraqMalfoofTiers()
+          },
+          {
+            id: 'grp-wm-type',
+            title: 'اختيار الورق عنب / الملفوف',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: false,
+            choices: [
+              { label: 'ورق عنب فقط', price: 0 },
+              { label: 'ملفوف فقط', price: 0 },
+              { label: 'ميكس (نصف ورق عنب ونصف ملفوف)', price: 0 }
+            ]
+          },
+          {
+            id: 'grp-wm-spice',
+            title: 'اختيار الحرارة (عادي / سبايسي)',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: false,
+            choices: [
+              { label: 'عادي بالكامل', price: 0 },
+              { label: 'سبايسي بالكامل', price: 0 },
+              { label: 'نص بنص (نصف عادي ونصف سبايسي)', price: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'item-samosa-unified',
+        categoryId: 'cat-samosa',
+        name: 'سمبوسة مقرمشة (حسب الكمية والحشوة)',
+        description: '6 قطع بـ 5 ريال وتزداد كل 6 قطع حتى 100 ريال مع اختيار الحشوة المفضلة',
+        price: 5,
+        calories: 360,
+        available: true,
+        components: ['sub-samosa-meat', 'sub-samosa-chicken', 'sub-samosa-white-cheese', 'sub-samosa-cheddar', 'sub-samosa-liquid-cheese', 'sub-samosa-mixed-cheese', 'sub-samosa-veggie'],
+        optionGroups: [
+          {
+            id: 'grp-sam-qty',
+            title: 'اختر الكمية (تبدأ من 6 قطع)',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: buildSamosaTiers()
+          },
+          {
+            id: 'grp-sam-fill',
+            title: 'اختر نوع الحشوة',
+            minSelect: 1,
+            maxSelect: 3,
+            priced: false,
+            choices: [
+              { label: 'لحم', price: 0 },
+              { label: 'دجاج', price: 0 },
+              { label: 'أجبان مشكلة', price: 0 },
+              { label: 'جبنة شيدر', price: 0 },
+              { label: 'جبنة بيضاء', price: 0 },
+              { label: 'جبنة سائلة', price: 0 },
+              { label: 'خضار', price: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'item-kibbeh-unified',
+        categoryId: 'cat-plates',
+        name: 'كبة مقلية (حسب الكمية والنوع)',
+        description: '4 حبات بـ 5 ريال حتى 100 ريال — اختر لحم أو دجاج أو ميكس نص بنص',
+        price: 5,
+        calories: 320,
+        available: true,
+        components: ['sub-kibbeh-meat', 'sub-kibbeh-chicken'],
+        optionGroups: [
+          {
+            id: 'grp-kib-qty',
+            title: 'اختر الكمية (4 حبات بـ 5 ريال)',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: buildKibbehTiers()
+          },
+          {
+            id: 'grp-kib-type',
+            title: 'اختر نوع الكبة',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: false,
+            choices: [
+              { label: 'كبة لحم', price: 0 },
+              { label: 'كبة دجاج', price: 0 },
+              { label: 'ميكس (نصف لحم ونصف دجاج)', price: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'item-mantoo-unified',
+        categoryId: 'cat-plates',
+        name: 'منتو بخاري (حسب الكمية)',
+        description: 'الحبة بريال واحد — يبدأ من 5 قطع بـ 5 ريال حتى 100 قطعة بـ 100 ريال',
+        price: 5,
+        calories: 300,
+        available: true,
+        components: ['sub-mantoo'],
+        optionGroups: [
+          {
+            id: 'grp-man-qty',
+            title: 'اختر الكمية (تبدأ من 5 قطع)',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: buildMantooTiers()
+          }
+        ]
+      },
+      {
+        id: 'item-fatteh-unified',
+        categoryId: 'cat-plates',
+        name: 'فتة ورق عنب',
+        description: 'اختر الحجم المطلوب: فتة صغيرة (10 ر.س) أو فتة كبيرة (15 ر.س)',
+        price: 10,
+        calories: 520,
+        available: true,
+        components: ['sub-fatteh'],
+        optionGroups: [
+          {
+            id: 'grp-fat-size',
+            title: 'اختر الحجم (إلزامي)',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: [
+              { label: 'فتة صغيرة (10 ر.س)', price: 10 },
+              { label: 'فتة كبيرة (15 ر.س)', price: 15 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'item-box-rewaq',
+        categoryId: 'cat-boxes',
+        name: 'بوكس الرواق',
+        description: '30 ورق عنب وملفوف + 8 كبة + 6 منتو',
+        price: 58,
+        calories: 2080,
+        available: true,
+        components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy', 'sub-kibbeh-meat', 'sub-kibbeh-chicken', 'sub-mantoo'],
+        optionGroups: [
+          {
+            id: 'grp-box-wm',
+            title: 'اختيار الورق عنب / الملفوف',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: false,
+            choices: [
+              { label: 'ورق عنب فقط', price: 0 },
+              { label: 'ملفوف فقط', price: 0 },
+              { label: 'ميكس (نصف ورق عنب ونصف ملفوف)', price: 0 }
+            ]
+          },
+          {
+            id: 'grp-box-spice',
+            title: 'اختيار الحرارة',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: false,
+            choices: [
+              { label: 'عادي بالكامل', price: 0 },
+              { label: 'سبايسي بالكامل', price: 0 },
+              { label: 'نص بنص (عادي وسبايسي)', price: 0 }
+            ]
+          },
+          {
+            id: 'grp-box-kib',
+            title: 'اختيار نوع الكبة',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: false,
+            choices: [
+              { label: 'كبة لحم', price: 0 },
+              { label: 'كبة دجاج', price: 0 },
+              { label: 'ميكس (لحم ودجاج)', price: 0 }
+            ]
+          }
+        ]
+      }
     ];
+
+    // القائمة الشاملة لأحياء جدة الرسمية (116 حياً)
+    const ALL_JEDDAH_DISTRICTS_NAMES = [
+      // أحياء شمال جدة وأبحر
+      'أبحر الشمالية', 'أبحر الجنوبية', 'الشاطئ', 'المرجان', 'البساتين', 'المحمدية',
+      'النعيم', 'النهضة', 'الزهراء', 'السلامة', 'الروضة', 'الخالدية',
+      'الحمدانية', 'الريان', 'الكوثر', 'الفلاح', 'الصالحية', 'طيبة',
+      'الرحمانية', 'الوفاء', 'الأصالة', 'الرياض', 'الزمرد', 'الياقوت',
+      'اللؤلؤ', 'الشراع', 'الأمواج', 'الصواري', 'الفردوس', 'البشائر',
+      'النور', 'المروج', 'المنار', 'السامر', 'الأجواد', 'التيسير',
+      'الفرسان', 'البيان', 'التعاون', 'الدرة', 'الخلود', 'الندى',
+      // أحياء وسط وشرق جدة
+      'الصفا', 'المروة', 'الفيصلية', 'الربوة', 'النزهة', 'البوادي',
+      'الرحاب', 'العزيزية', 'مشرفة', 'الأندلس', 'الحمراء', 'الرويس',
+      'الشرفية', 'بني مالك', 'الورود', 'النسيم', 'السليمانية', 'الفيحاء',
+      'الجامعة', 'الثغر', 'أبرق الرغامة', 'قويزة', 'الحرازات', 'المنتزهات',
+      'كيلو 14', 'كيلو 11', 'كيلو 10', 'كيلو 8', 'كيلو 7', 'النخيل',
+      'المطار القديم', 'البلد', 'الصحيفة', 'العمارية', 'الكندرة', 'السبيل',
+      'الهنداوية', 'البغدادية الشرقية', 'البغدادية الغربية', 'مدائن الفهد', 'النزلة اليمانية', 'النزلة الشرقية',
+      'الروابي', 'العدل', 'الواحة', 'المسرة', 'الراية', 'السالمية',
+      // أحياء جنوب جدة
+      'الوزيرية', 'الأمير فواز الشمالي', 'الأمير فواز الجنوبي', 'السنابل', 'الأجاويد', 'الهدى',
+      'الفضل', 'الجوهرة', 'الإسكان الجنوبي', 'بترومين', 'غليل', 'القريات',
+      'الثعالبة', 'محجر', 'الكرنتينة', 'الخمرة', 'السرورية', 'القرينية',
+      'الخليج', 'البركة', 'المليساء', 'الحميدية', 'الطفيه', 'وادي مريخ',
+      'ذهبان', 'ثول'
+    ];
+
+    function buildFullJeddahDistricts() {
+      return ALL_JEDDAH_DISTRICTS_NAMES.map((name, idx) => {
+        let fee = 20;
+        let minOrder = 25;
+        if (name === 'الصفا') { fee = 10; minOrder = 10; }
+        else if (name === 'المروة') { fee = 15; minOrder = 15; }
+        else if (['الفيصلية', 'الربوة', 'النزهة', 'البوادي', 'الرحاب'].includes(name)) { fee = 15; minOrder = 20; }
+        else if (['السلامة', 'الروضة', 'النعيم', 'العزيزية', 'مشرفة', 'السامر', 'المنار', 'الأجواد'].includes(name)) { fee = 18; minOrder = 25; }
+        else if (['ذهبان', 'ثول', 'الخمرة', 'القرينية', 'الحرازات'].includes(name)) { fee = 30; minOrder = 45; }
+        return {
+          id: `jd-${idx + 1}`,
+          name,
+          code: `JED-${String(idx + 1).padStart(3, '0')}`,
+          fee,
+          minOrder,
+          enabled: true
+        };
+      });
+    }
 
     let state = {
       storeOpen: true,
       deliveryOpen: true,
       pickupOpen: true,
+      autoPrintOnAccept: true,
+      nextOrderSeq: 1001,
       categories: [],
       subItems: [],
       items: [],
@@ -591,54 +866,28 @@
     let currentOrderFilter = 'ALL';
 
     function cloneDefaultData() {
-      const cats = (typeof initialCategories !== 'undefined' && Array.isArray(initialCategories))
-        ? initialCategories.map((c, idx) => ({
-            id: c.id || `cat-${Date.now()}-${idx}`,
-            name: c.name || 'تصنيف',
-            sortOrder: Number(c.sortOrder) || idx + 1
-          }))
-        : [
-            { id: 'cat-boxes', name: 'البوكسات', sortOrder: 1 },
-            { id: 'cat-plates', name: 'الصحون', sortOrder: 2 },
-            { id: 'cat-samosa', name: 'السمبوسة', sortOrder: 3 }
-          ];
-
-      const subs = (typeof initialSubItems !== 'undefined' && Array.isArray(initialSubItems) && initialSubItems.length)
-        ? initialSubItems.map((s, idx) => ({
-            id: s.id || `sub-${Date.now()}-${idx}`,
-            name: s.name || 'مكون',
-            available: s.available !== false
-          }))
-        : DEFAULT_SUB_ITEMS.map(s => ({ ...s }));
-
-      const items = (typeof initialMenuItems !== 'undefined' && Array.isArray(initialMenuItems))
-        ? initialMenuItems.map((it, idx) => ({
-            id: it.id || `item-${Date.now()}-${idx}`,
-            categoryId: it.categoryId || (cats[0] ? cats[0].id : ''),
-            name: it.name || '',
-            description: it.description || '',
-            price: Number(it.price) || 0,
-            calories: Number(it.calories) || 0,
-            available: it.available !== false,
-            components: Array.isArray(it.components) ? [...it.components] : [],
-            optionGroups: Array.isArray(it.optionGroups) ? JSON.parse(JSON.stringify(it.optionGroups)) : []
-          }))
-        : [];
+      const cats = [
+        { id: 'cat-plates', name: 'الأصناف والصحون', sortOrder: 1 },
+        { id: 'cat-samosa', name: 'السمبوسة', sortOrder: 2 },
+        { id: 'cat-boxes', name: 'البوكسات', sortOrder: 3 }
+      ];
 
       return {
         storeOpen: true,
         deliveryOpen: true,
         pickupOpen: true,
+        autoPrintOnAccept: true,
+        nextOrderSeq: 1001,
         categories: cats,
-        subItems: subs,
-        items,
+        subItems: DEFAULT_SUB_ITEMS.map(s => ({ ...s })),
+        items: JSON.parse(JSON.stringify(DEFAULT_UNIFIED_ITEMS)),
         orders: [],
         branch: {
           name: 'فرع الصفا',
           address: 'جدة - حي الصفا',
           mapUrl: 'https://maps.google.com/?q=21.5833,39.2083'
         },
-        districts: JEDDAH_DISTRICTS_FULL.map(d => ({ ...d })),
+        districts: buildFullJeddahDistricts(),
         settings: {
           deliveryDuration: '35 - 45 دقيقة',
           pickupDuration: '15 - 20 دقيقة',
@@ -666,9 +915,11 @@
             state = {
               ...base,
               ...parsed,
+              nextOrderSeq: Number(parsed.nextOrderSeq) || 1001,
+              autoPrintOnAccept: parsed.autoPrintOnAccept !== false,
               branch: { ...base.branch, ...(parsed.branch || {}) },
               settings: { ...base.settings, ...(parsed.settings || {}) },
-              districts: (Array.isArray(parsed.districts) && parsed.districts.length) ? parsed.districts : base.districts,
+              districts: (Array.isArray(parsed.districts) && parsed.districts.length >= 100) ? parsed.districts : base.districts,
               subItems: (Array.isArray(parsed.subItems) && parsed.subItems.length) ? parsed.subItems : base.subItems,
               orders: Array.isArray(parsed.orders) ? parsed.orders : []
             };
@@ -713,25 +964,15 @@
       const closeMins = ch * 60 + cm;
 
       if (openMins === closeMins) return true;
-      if (openMins < closeMins) {
-        return currentMins >= openMins && currentMins < closeMins;
-      } else {
-        // يمتد إلى ما بعد منتصف الليل (مثلاً 13:00 إلى 00:30)
-        return currentMins >= openMins || currentMins < closeMins;
-      }
+      if (openMins < closeMins) return currentMins >= openMins && currentMins < closeMins;
+      return currentMins >= openMins || currentMins < closeMins;
     }
 
     function applyAutoSchedules() {
       const s = state.settings;
-      if (s.storeAutoSchedule) {
-        state.storeOpen = isTimeWithinRange(s.storeOpenTime, s.storeCloseTime);
-      }
-      if (s.deliveryAutoSchedule) {
-        state.deliveryOpen = state.storeOpen && isTimeWithinRange(s.deliveryOpenTime, s.deliveryCloseTime);
-      }
-      if (s.pickupAutoSchedule) {
-        state.pickupOpen = state.storeOpen && isTimeWithinRange(s.pickupOpenTime, s.pickupCloseTime);
-      }
+      if (s.storeAutoSchedule) state.storeOpen = isTimeWithinRange(s.storeOpenTime, s.storeCloseTime);
+      if (s.deliveryAutoSchedule) state.deliveryOpen = state.storeOpen && isTimeWithinRange(s.deliveryOpenTime, s.deliveryCloseTime);
+      if (s.pickupAutoSchedule) state.pickupOpen = state.storeOpen && isTimeWithinRange(s.pickupOpenTime, s.pickupCloseTime);
     }
 
     function toggleManualFlag(key) {
@@ -752,7 +993,6 @@
       const topStore = document.getElementById('storeStatusBtn');
       const topDel = document.getElementById('deliveryQuickBtn');
       const topPick = document.getElementById('pickupQuickBtn');
-
       const opsStore = document.getElementById('opsStoreBtn');
       const opsDel = document.getElementById('opsDeliveryBtn');
       const opsPick = document.getElementById('opsPickupBtn');
@@ -771,7 +1011,7 @@
     }
 
     function resetToDefault() {
-      if (!confirm('هل تريد استعادة البيانات الافتراضية (المكونات، أنواع السمبوسة، وأحياء جدة الكاملة)؟')) return;
+      if (!confirm('هل تريد استعادة البيانات الافتراضية (المنيو الموحّد بالكميات + 116 حي في جدة)؟')) return;
       editingCategoryId = null;
       editingItemId = null;
       loadState(true);
@@ -781,27 +1021,60 @@
       toast('تمت استعادة البيانات الافتراضية بنجاح');
     }
 
-    // --- 1. الطلبات الحالية (فصل التوصيل عن الاستلام) ---
+    // --- 1. الطلبات الحالية (ترقيم متسلسل + قبول/رفض + طباعة حرارية تلقائية) ---
+    function toggleAutoPrint(enabled) {
+      state.autoPrintOnAccept = Boolean(enabled);
+      saveState();
+      toast(state.autoPrintOnAccept ? 'تم تفعيل الطباعة التلقائية عند قبول الطلب' : 'تم إيقاف الطباعة التلقائية');
+    }
+
     function addDemoOrder(type) {
-      const id = 'ORD-' + Math.floor(1000 + Math.random() * 9000);
+      const seqNum = state.nextOrderSeq || 1001;
+      state.nextOrderSeq = seqNum + 1;
+      const id = String(seqNum);
+
       state.orders.unshift({
         id,
         type, // 'DELIVERY' | 'PICKUP'
         customer: type === 'DELIVERY' ? 'عميل توصيل - حي الصفا' : 'عميل استلام من الفرع',
-        itemsSummary: 'بوكس الرواق (ورق عنب سبايسي + كبة لحم)',
-        total: type === 'DELIVERY' ? 68 : 58,
-        status: 'NEW', // NEW -> PREPARING -> READY (للاستلام) / OUT (للتوصيل) -> DONE
+        district: type === 'DELIVERY' ? 'الصفا' : 'استلام من الفرع',
+        itemsSummary: type === 'DELIVERY'
+          ? '• ورق عنب وملفوف (30 قطعة - ميكس - نص بنص)\n• سمبوسة (12 قطعة - أجبان مشكلة)'
+          : '• فتة ورق عنب (فتة كبيرة)\n• كبة (8 قطع - ميكس لحم ودجاج)',
+        total: type === 'DELIVERY' ? 53 : 25,
+        status: 'NEW', // NEW -> PREPARING -> READY / OUT -> DONE | REJECTED
         createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
       });
       saveState();
       renderOrders();
-      toast(`تمت إضافة طلب ${type === 'DELIVERY' ? 'توصيل' : 'استلام'} تجريبي`);
+      toast(`وصل طلب جديد رقم #${id}`);
+    }
+
+    function acceptOrderAndPrint(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = 'PREPARING';
+      saveState();
+      renderOrders();
+      toast(`تم قبول الطلب #${ord.id}`);
+      if (state.autoPrintOnAccept) {
+        printKitchenReceipt(ord.id);
+      }
+    }
+
+    function rejectOrder(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      if (!confirm(`هل تريد رفض الطلب رقم #${ord.id}؟`)) return;
+      ord.status = 'REJECTED';
+      saveState();
+      renderOrders();
+      toast(`تم رفض الطلب #${ord.id}`);
     }
 
     function advanceOrderStatus(orderId, nextStatus) {
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord) return;
-      // حماية صارمة: طلبات الاستلام لا تذهب للمندوب أبداً
       if (ord.type === 'PICKUP' && nextStatus === 'OUT') {
         nextStatus = 'READY';
       }
@@ -809,6 +1082,37 @@
       saveState();
       renderOrders();
       toast('تم تحديث حالة الطلب');
+    }
+
+    function printKitchenReceipt(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      const printBox = document.getElementById('thermalPrintArea');
+      const isDelivery = ord.type === 'DELIVERY';
+
+      printBox.innerHTML = `
+        <div style="text-align:center; font-weight:bold; font-size:16px;">الرواق العنابي</div>
+        <div style="text-align:center; font-size:12px;">${escapeHtml(state.branch.name || 'فرع الصفا')}</div>
+        <div class="receipt-line"></div>
+        <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:15px;">
+          <span>طلب #${escapeHtml(ord.id)}</span>
+          <span>${isDelivery ? 'توصيل 🛵' : 'استلام فرع 🏪'}</span>
+        </div>
+        <div style="font-size:12px;">الوقت: ${escapeHtml(ord.createdAt || '')}</div>
+        <div style="font-size:12px;">العميل: ${escapeHtml(ord.customer || '')}</div>
+        <div class="receipt-line"></div>
+        <div style="font-weight:bold; margin-bottom:4px;">ملخص الطلب للمطبخ:</div>
+        <div style="white-space:pre-line; font-size:13px; font-weight:bold;">${escapeHtml(ord.itemsSummary)}</div>
+        <div class="receipt-line"></div>
+        <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
+          <span>الإجمالي:</span>
+          <span>${Number(ord.total)} ر.س</span>
+        </div>
+      `;
+
+      setTimeout(() => {
+        window.print();
+      }, 120);
     }
 
     function filterOrders(filter, btn) {
@@ -819,24 +1123,27 @@
     }
 
     function getOrderStatusLabel(ord) {
-      if (ord.status === 'NEW') return 'طلب جديد';
-      if (ord.status === 'PREPARING') return 'قيد التحضير';
+      if (ord.status === 'NEW') return 'طلب جديد (بانتظار القبول)';
+      if (ord.status === 'PREPARING') return 'قيد التحضير بالمطبخ';
       if (ord.status === 'READY') return 'جاهز للاستلام من الفرع';
       if (ord.status === 'OUT') return 'خرج مع المندوب';
       if (ord.status === 'DONE') return 'تم التسليم';
+      if (ord.status === 'REJECTED') return 'مرفوض';
       return ord.status;
     }
 
     function renderOrders() {
+      document.getElementById('autoPrintToggle').checked = state.autoPrintOnAccept !== false;
       const container = document.getElementById('ordersContainer');
       let list = [...state.orders];
 
-      if (currentOrderFilter === 'DELIVERY_ONLY') list = list.filter(o => o.type === 'DELIVERY');
+      if (currentOrderFilter === 'NEW') list = list.filter(o => o.status === 'NEW');
+      else if (currentOrderFilter === 'DELIVERY_ONLY') list = list.filter(o => o.type === 'DELIVERY');
       else if (currentOrderFilter === 'PICKUP_ONLY') list = list.filter(o => o.type === 'PICKUP');
-      else if (currentOrderFilter === 'NEW') list = list.filter(o => o.status === 'NEW');
       else if (currentOrderFilter === 'PREPARING') list = list.filter(o => o.status === 'PREPARING');
       else if (currentOrderFilter === 'READY_OR_OUT') list = list.filter(o => o.status === 'READY' || o.status === 'OUT');
       else if (currentOrderFilter === 'DONE') list = list.filter(o => o.status === 'DONE');
+      else if (currentOrderFilter === 'REJECTED') list = list.filter(o => o.status === 'REJECTED');
 
       if (!list.length) {
         container.innerHTML = '<div class="empty-box">لا توجد طلبات مطابقة حالياً.</div>';
@@ -845,41 +1152,61 @@
 
       container.innerHTML = `<div class="orders-grid">` + list.map(ord => {
         const isDelivery = ord.type === 'DELIVERY';
-        let nextBtnHtml = '';
+        let actionButtonsHtml = '';
 
         if (ord.status === 'NEW') {
-          nextBtnHtml = `<button class="btn-primary btn-sm" onclick="advanceOrderStatus('${escapeJs(ord.id)}', 'PREPARING')">بدء التحضير</button>`;
+          actionButtonsHtml = `
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button class="btn-success btn-sm" style="flex:2;" onclick="acceptOrderAndPrint('${escapeJs(ord.id)}')">✓ قبول الطلب وطباعة</button>
+              <button class="btn-danger btn-sm" style="flex:1;" onclick="rejectOrder('${escapeJs(ord.id)}')">✕ رفض</button>
+            </div>
+          `;
         } else if (ord.status === 'PREPARING') {
-          if (isDelivery) {
-            nextBtnHtml = `<button class="btn-info btn-sm" onclick="advanceOrderStatus('${escapeJs(ord.id)}', 'OUT')">تسليم للمندوب 🛵</button>`;
-          } else {
-            nextBtnHtml = `<button class="btn-success btn-sm" onclick="advanceOrderStatus('${escapeJs(ord.id)}', 'READY')">جاهز للاستلام من الفرع 🏪</button>`;
-          }
+          const nextStageBtn = isDelivery
+            ? `<button class="btn-info btn-sm" style="flex:2;" onclick="advanceOrderStatus('${escapeJs(ord.id)}', 'OUT')">تسليم للمندوب 🛵</button>`
+            : `<button class="btn-success btn-sm" style="flex:2;" onclick="advanceOrderStatus('${escapeJs(ord.id)}', 'READY')">جاهز للاستلام 🏪</button>`;
+          actionButtonsHtml = `
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              ${nextStageBtn}
+              <button class="btn-secondary btn-sm" onclick="printKitchenReceipt('${escapeJs(ord.id)}')">🖨️ طباعة</button>
+            </div>
+          `;
         } else if (ord.status === 'OUT' || ord.status === 'READY') {
-          nextBtnHtml = `<button class="btn-success btn-sm" onclick="advanceOrderStatus('${escapeJs(ord.id)}', 'DONE')">تأكيد التسليم للعميل ✓</button>`;
+          actionButtonsHtml = `
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button class="btn-success btn-sm" style="flex:2;" onclick="advanceOrderStatus('${escapeJs(ord.id)}', 'DONE')">تأكيد التسليم للعميل ✓</button>
+              <button class="btn-secondary btn-sm" onclick="printKitchenReceipt('${escapeJs(ord.id)}')">🖨️ طباعة</button>
+            </div>
+          `;
+        } else if (ord.status === 'DONE') {
+          actionButtonsHtml = `
+            <div style="margin-top:10px;">
+              <button class="btn-secondary btn-sm" onclick="printKitchenReceipt('${escapeJs(ord.id)}')">🖨️ إعادة طباعة الفاتورة</button>
+            </div>
+          `;
         }
 
         return `
-          <div class="order-card">
+          <div class="order-card ${ord.status === 'NEW' ? 'new-order' : ''} ${ord.status === 'REJECTED' ? 'rejected-order' : ''}">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <strong>#${escapeHtml(ord.id)}</strong>
+              <strong style="font-size:16px; color:#f6c36b;">طلب #${escapeHtml(ord.id)}</strong>
               <span class="badge ${isDelivery ? 'badge-delivery' : 'badge-pickup'}">
                 ${isDelivery ? '🛵 توصيل' : '🏪 استلام من الفرع'}
               </span>
             </div>
-            <div style="font-size:13px; color:#e5d4d4; margin-bottom:4px;">${escapeHtml(ord.customer)}</div>
-            <div style="font-size:13px; color:#bfa6a6; margin-bottom:8px;">${escapeHtml(ord.itemsSummary)}</div>
+            <div style="font-size:13px; color:#e5d4d4; margin-bottom:6px;">${escapeHtml(ord.customer)} • <small style="color:#bfa6a6;">${escapeHtml(ord.createdAt || '')}</small></div>
+            <div style="font-size:13px; color:#fff; background:#140b0b; padding:8px; border-radius:6px; white-space:pre-line; margin-bottom:8px;">${escapeHtml(ord.itemsSummary)}</div>
             <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; border-top:1px solid #382020; padding-top:8px;">
               <span>الحالة: <strong style="color:#f6c36b;">${getOrderStatusLabel(ord)}</strong></span>
-              <span>${Number(ord.total)} ر.س</span>
+              <strong>${Number(ord.total)} ر.س</strong>
             </div>
-            ${nextBtnHtml ? `<div style="margin-top:10px;">${nextBtnHtml}</div>` : ''}
+            ${actionButtonsHtml}
           </div>
         `;
       }).join('') + `</div>`;
     }
 
-    // --- 2. المكونات الفرعية (تفعيل + تعديل اسم + حذف) ---
+    // --- 2. المكونات الفرعية ---
     function toggleSubItem(id) {
       const sub = state.subItems.find(s => s.id === id);
       if (!sub) return;
@@ -961,7 +1288,12 @@
       }).join('');
     }
 
-    // --- مجموعات الخيارات المشروطة للعميل (حد أدنى / حد أقصى) ---
+    // --- مجموعات الخيارات والأحجام/الكميات المسعّرة ---
+    function normalizeChoice(ch) {
+      if (typeof ch === 'string') return { label: ch, price: 0 };
+      return { label: ch.label || '', price: Number(ch.price) || 0 };
+    }
+
     function addPresetGroup(presetType) {
       if (presetType === 'WARAQ_MALFOOF') {
         draftOptionGroups.push({
@@ -969,7 +1301,12 @@
           title: 'اختيار الورق عنب / الملفوف',
           minSelect: 1,
           maxSelect: 1,
-          choices: ['ورق عنب فقط', 'ملفوف فقط', 'ميكس (نصف ورق عنب ونصف ملفوف)']
+          priced: false,
+          choices: [
+            { label: 'ورق عنب فقط', price: 0 },
+            { label: 'ملفوف فقط', price: 0 },
+            { label: 'ميكس (نصف ورق عنب ونصف ملفوف)', price: 0 }
+          ]
         });
       } else if (presetType === 'SPICY_LEVEL') {
         draftOptionGroups.push({
@@ -977,7 +1314,12 @@
           title: 'اختيار الحرارة (عادي / سبايسي)',
           minSelect: 1,
           maxSelect: 1,
-          choices: ['عادي بالكامل', 'سبايسي بالكامل', 'نص بنص (نصف عادي ونصف سبايسي)']
+          priced: false,
+          choices: [
+            { label: 'عادي بالكامل', price: 0 },
+            { label: 'سبايسي بالكامل', price: 0 },
+            { label: 'نص بنص (نصف عادي ونصف سبايسي)', price: 0 }
+          ]
         });
       } else if (presetType === 'KIBBEH_TYPE') {
         draftOptionGroups.push({
@@ -985,15 +1327,41 @@
           title: 'اختيار نوع الكبة',
           minSelect: 1,
           maxSelect: 1,
-          choices: ['كبة لحم', 'كبة دجاج', 'ميكس (لحم ودجاج)']
+          priced: false,
+          choices: [
+            { label: 'كبة لحم', price: 0 },
+            { label: 'كبة دجاج', price: 0 },
+            { label: 'ميكس (نصف لحم ونصف دجاج)', price: 0 }
+          ]
         });
-      } else if (presetType === 'SAMOSA_6') {
+      } else if (presetType === 'SAMOSA_7') {
         draftOptionGroups.push({
           id: 'grp-' + Date.now(),
           title: 'اختيار حشوات السمبوسة',
           minSelect: 1,
           maxSelect: 3,
-          choices: ['لحم', 'دجاج', 'جبنة بيضاء', 'جبنة شيدر', 'جبنة سائلة', 'خضار']
+          priced: false,
+          choices: [
+            { label: 'لحم', price: 0 },
+            { label: 'دجاج', price: 0 },
+            { label: 'أجبان مشكلة', price: 0 },
+            { label: 'جبنة شيدر', price: 0 },
+            { label: 'جبنة بيضاء', price: 0 },
+            { label: 'جبنة سائلة', price: 0 },
+            { label: 'خضار', price: 0 }
+          ]
+        });
+      } else if (presetType === 'FATTEH_SIZES') {
+        draftOptionGroups.push({
+          id: 'grp-' + Date.now(),
+          title: 'اختر الحجم (إلزامي)',
+          minSelect: 1,
+          maxSelect: 1,
+          priced: true,
+          choices: [
+            { label: 'فتة صغيرة (10 ر.س)', price: 10 },
+            { label: 'فتة كبيرة (15 ر.س)', price: 15 }
+          ]
         });
       }
       renderOptionGroupsBuilder();
@@ -1002,10 +1370,11 @@
     function addCustomOptionGroup() {
       draftOptionGroups.push({
         id: 'grp-' + Date.now(),
-        title: 'مجموعة خيارات جديدة',
+        title: 'مجموعة خيارات / أحجام',
         minSelect: 1,
         maxSelect: 1,
-        choices: ['خيار 1', 'خيار 2']
+        priced: false,
+        choices: [{ label: 'خيار 1', price: 0 }]
       });
       renderOptionGroupsBuilder();
     }
@@ -1016,11 +1385,13 @@
     }
 
     function addChoiceToGroup(idx) {
-      const input = document.getElementById(`newChoiceInput-${idx}`);
-      if (!input) return;
-      const val = input.value.trim();
-      if (!val) return;
-      draftOptionGroups[idx].choices.push(val);
+      const labelInput = document.getElementById(`newChoiceInput-${idx}`);
+      const priceInput = document.getElementById(`newChoicePrice-${idx}`);
+      if (!labelInput) return;
+      const label = labelInput.value.trim();
+      const price = priceInput ? (Number(priceInput.value) || 0) : 0;
+      if (!label) return;
+      draftOptionGroups[idx].choices.push({ label, price });
       renderOptionGroupsBuilder();
     }
 
@@ -1037,45 +1408,49 @@
     function renderOptionGroupsBuilder() {
       const container = document.getElementById('optionGroupsBuilder');
       if (!draftOptionGroups.length) {
-        container.innerHTML = '<div style="font-size:12px; color:#bfa6a6; margin-top:6px;">لا توجد مجموعات خيارات مضافة لهذا الصنف (يمكنك إضافتها من الأزرار أعلاه للبوكسات والسمبوسة).</div>';
+        container.innerHTML = '<div style="font-size:12px; color:#bfa6a6; margin-top:6px;">لا توجد مجموعات خيارات مضافة لهذا الصنف بعد.</div>';
         return;
       }
 
-      container.innerHTML = draftOptionGroups.map((grp, idx) => `
-        <div class="option-group-box">
-          <div class="option-group-header">
-            <div style="flex:2; min-width:200px;">
-              <label>عنوان مجموعة الخيارات</label>
-              <input type="text" value="${escapeHtml(grp.title)}" oninput="updateGroupField(${idx}, 'title', this.value)" />
+      container.innerHTML = draftOptionGroups.map((grp, idx) => {
+        const normalizedChoices = (grp.choices || []).map(normalizeChoice);
+        return `
+          <div class="option-group-box">
+            <div class="option-group-header">
+              <div style="flex:2; min-width:200px;">
+                <label>عنوان مجموعة الخيارات</label>
+                <input type="text" value="${escapeHtml(grp.title)}" oninput="updateGroupField(${idx}, 'title', this.value)" />
+              </div>
+              <div style="width:100px;">
+                <label>الحد الأدنى</label>
+                <input type="number" min="0" value="${Number(grp.minSelect)}" oninput="updateGroupField(${idx}, 'minSelect', this.value)" />
+              </div>
+              <div style="width:100px;">
+                <label>الحد الأقصى</label>
+                <input type="number" min="1" value="${Number(grp.maxSelect)}" oninput="updateGroupField(${idx}, 'maxSelect', this.value)" />
+              </div>
+              <div style="align-self:flex-end;">
+                <button type="button" class="btn-danger btn-sm" onclick="removeOptionGroup(${idx})">حذف المجموعة</button>
+              </div>
             </div>
-            <div style="width:110px;">
-              <label>الحد الأدنى</label>
-              <input type="number" min="0" value="${Number(grp.minSelect)}" oninput="updateGroupField(${idx}, 'minSelect', this.value)" />
-            </div>
-            <div style="width:110px;">
-              <label>الحد الأقصى</label>
-              <input type="number" min="1" value="${Number(grp.maxSelect)}" oninput="updateGroupField(${idx}, 'maxSelect', this.value)" />
-            </div>
-            <div style="align-self:flex-end;">
-              <button type="button" class="btn-danger btn-sm" onclick="removeOptionGroup(${idx})">حذف المجموعة</button>
-            </div>
-          </div>
 
-          <div class="choices-tags">
-            ${grp.choices.map((ch, cIdx) => `
-              <span class="choice-chip">
-                <span>${escapeHtml(ch)}</span>
-                <button type="button" onclick="removeChoiceFromGroup(${idx}, ${cIdx})">×</button>
-              </span>
-            `).join('')}
-          </div>
+            <div class="choices-tags">
+              ${normalizedChoices.map((ch, cIdx) => `
+                <span class="choice-chip">
+                  <span>${escapeHtml(ch.label)}${ch.price > 0 ? ` — ${ch.price} ر.س` : ''}</span>
+                  <button type="button" onclick="removeChoiceFromGroup(${idx}, ${cIdx})">×</button>
+                </span>
+              `).join('')}
+            </div>
 
-          <div style="display:flex; gap:8px; margin-top:8px; max-width:340px;">
-            <input id="newChoiceInput-${idx}" type="text" placeholder="أضف خياراً جديداً..." style="padding:6px 10px; font-size:12px;" />
-            <button type="button" class="btn-secondary btn-sm" onclick="addChoiceToGroup(${idx})">+ إضافة</button>
+            <div style="display:flex; gap:8px; margin-top:8px; max-width:440px; flex-wrap:wrap;">
+              <input id="newChoiceInput-${idx}" type="text" placeholder="اسم الخيار / الكمية..." style="flex:2; padding:6px 10px; font-size:12px;" />
+              <input id="newChoicePrice-${idx}" type="number" min="0" step="0.5" placeholder="السعر (0 إن وجد)" style="flex:1; padding:6px 10px; font-size:12px;" />
+              <button type="button" class="btn-secondary btn-sm" onclick="addChoiceToGroup(${idx})">+ إضافة</button>
+            </div>
           </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     // --- التصنيفات ---
@@ -1215,7 +1590,9 @@
       document.getElementById('itemDescription').value = item.description || '';
       document.getElementById('itemAvailable').checked = item.available !== false;
       renderComponentCheckboxes(Array.isArray(item.components) ? item.components : []);
-      draftOptionGroups = Array.isArray(item.optionGroups) ? JSON.parse(JSON.stringify(item.optionGroups)) : [];
+      draftOptionGroups = Array.isArray(item.optionGroups)
+        ? item.optionGroups.map(g => ({ ...g, choices: (g.choices || []).map(normalizeChoice) }))
+        : [];
       renderOptionGroupsBuilder();
       document.getElementById('itemSubmitBtn').textContent = 'حفظ التعديلات';
       document.getElementById('itemCancelBtn').style.display = 'inline-block';
@@ -1311,7 +1688,13 @@
           : '';
 
         const groupBadges = (Array.isArray(item.optionGroups) && item.optionGroups.length)
-          ? item.optionGroups.map(g => `<div style="font-size:11px; color:#f6c36b; margin-top:3px;">• ${escapeHtml(g.title)} (${g.minSelect}-${g.maxSelect}): ${escapeHtml(g.choices.join(' / '))}</div>`).join('')
+          ? item.optionGroups.map(g => {
+              const normalized = (g.choices || []).map(normalizeChoice);
+              const previewList = normalized.length > 5
+                ? `${normalized.slice(0, 3).map(c => c.label).join(' ، ')} ... حتى ${normalized[normalized.length - 1].label} (${normalized.length} خيار)`
+                : normalized.map(c => c.label).join(' / ');
+              return `<div style="font-size:11px; color:#f6c36b; margin-top:4px;">• <strong>${escapeHtml(g.title)}</strong> (${g.minSelect}-${g.maxSelect}): ${escapeHtml(previewList)}</div>`;
+            }).join('')
           : '';
 
         return `
@@ -1350,10 +1733,10 @@
     }
 
     function loadAllJeddahDistricts() {
-      state.districts = JEDDAH_DISTRICTS_FULL.map(d => ({ ...d }));
+      state.districts = buildFullJeddahDistricts();
       saveState();
       renderDistricts();
-      toast(`تم تحميل ${state.districts.length} حياً من أحياء جدة`);
+      toast(`تم تحميل ${state.districts.length} حياً من أحياء جدة الرسمية`);
     }
 
     function handleAddDistrict(e) {
