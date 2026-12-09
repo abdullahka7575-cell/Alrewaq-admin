@@ -10,14 +10,12 @@
     .container { max-width: 1240px; margin: 0 auto; }
     h1, h2, h3 { margin-top: 0; color: #f6c36b; }
 
-    /* الشريط العلوي */
     .top-header {
       display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
       background: #231414; border: 1px solid #4a2929; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;
     }
     .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-    /* التبويبات الرئيسية */
     .nav-tabs {
       display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
       background: #1c1010; padding: 10px; border-radius: 12px; border: 1px solid #3c2222;
@@ -31,7 +29,6 @@
     .tab-section { display: none; }
     .tab-section.active { display: block; }
 
-    /* البطاقات والنماذج */
     .card {
       background: #231414; border: 1px solid #472828; border-radius: 12px;
       padding: 18px; margin-bottom: 18px;
@@ -43,7 +40,6 @@
       background: #170d0d; color: #fff; font-size: 14px;
     }
 
-    /* الأزرار */
     button { padding: 10px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.15s; }
     button:hover { opacity: 0.92; }
     .btn-primary { background: #c88a2b; color: #160e0e; }
@@ -54,7 +50,6 @@
     .btn-sm { padding: 6px 10px; font-size: 12px; }
     .actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
-    /* التحكم الفوري بالمكونات الفرعية */
     .subitems-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 12px;
     }
@@ -67,7 +62,6 @@
     .subitem-actions { display: flex; gap: 6px; border-top: 1px solid #331c1c; padding-top: 8px; }
     .subitem-name { font-weight: bold; font-size: 14px; }
 
-    /* مجموعات الخيارات المخصصة للصنف */
     .option-group-box {
       background: #190e0e; border: 1px solid #4f2e2e; border-radius: 10px;
       padding: 12px; margin-top: 10px;
@@ -82,7 +76,6 @@
     }
     .choice-chip button { padding: 0 5px; font-size: 12px; background: transparent; color: #ff9e9e; }
 
-    /* مربعات اختيار المكونات داخل نموذج الصنف */
     .comp-selector {
       display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
       background: #170d0d; padding: 12px; border-radius: 8px; border: 1px solid #4a2a2a;
@@ -93,13 +86,11 @@
     }
     .comp-check input { width: auto; margin: 0; }
 
-    /* صور الأصناف المصغرة */
     .item-thumb {
       width: 48px; height: 48px; border-radius: 8px; object-fit: cover;
       border: 1px solid #5c3535; background: #170d0d; flex-shrink: 0;
     }
 
-    /* الجداول والشارات */
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
     th, td { padding: 10px; border-bottom: 1px solid #3c2222; text-align: right; font-size: 14px; vertical-align: middle; }
     th { color: #f6c36b; background: #1a0f0f; }
@@ -117,7 +108,6 @@
       box-shadow: 0 4px 14px rgba(0,0,0,0.45);
     }
 
-    /* بطاقات الطلبات */
     .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
     .order-card {
@@ -127,37 +117,21 @@
     .order-card.rejected-order { opacity: 0.65; border-color: #7c2424; }
     .empty-box { text-align: center; padding: 28px; color: #bfa6a6; background: #190e0e; border-radius: 10px; border: 1px dashed #472828; }
 
-    /* بطاقات التحكم السريع في التشغيل */
     .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 16px; }
     .ops-box { background: #190e0e; border: 1px solid #4a2a2a; border-radius: 10px; padding: 14px; }
 
-    /* تنسيق الطباعة الحرارية لطابعة جهاز تويو / جاهز 80mm */
     #thermalPrintArea { display: none; }
-    @page {
-      size: 80mm auto;
-      margin: 0;
-    }
+    @page { size: 80mm auto; margin: 0; }
     @media print {
       html, body {
-        width: 80mm !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        background: #fff !important;
+        width: 80mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important;
       }
       body * { visibility: hidden !important; }
       #thermalPrintArea, #thermalPrintArea * { visibility: visible !important; }
       #thermalPrintArea {
-        display: block !important;
-        position: fixed;
-        top: 0; right: 0; left: 0;
-        width: 80mm;
-        margin: 0 auto;
-        background: #fff !important;
-        color: #000 !important;
-        padding: 4mm;
-        font-family: Tahoma, Arial, sans-serif;
-        font-size: 13px;
-        line-height: 1.5;
+        display: block !important; position: fixed; top: 0; right: 0; left: 0;
+        width: 80mm; margin: 0 auto; background: #fff !important; color: #000 !important;
+        padding: 4mm; font-family: Tahoma, Arial, sans-serif; font-size: 13px; line-height: 1.5;
       }
       .receipt-line { border-bottom: 1px dashed #000; margin: 8px 0; }
     }
@@ -165,25 +139,24 @@
 </head>
 <body>
   <div class="container">
-    <!-- الشريط العلوي الشامل -->
     <div class="top-header">
       <div>
         <h1 style="margin-bottom:4px;">الرواق العنابي — الكاشير والإدارة</h1>
-        <small style="color:#cbb4b4;">إدارة الطلبات والطباعة التلقائية، المنيو الموحّد بالكميات والصور، وأحياء جدة الكاملة</small>
+        <small id="cloudSyncStatus" style="color:#9ef0b8;">مرتبط بقاعدة البيانات السحابية (يحفظ تلقائياً عند التحديث)</small>
       </div>
       <div class="header-actions">
         <button id="storeStatusBtn" class="btn-success" type="button" onclick="toggleManualFlag('storeOpen')">المطعم مفتوح</button>
         <button id="deliveryQuickBtn" class="btn-success" type="button" onclick="toggleManualFlag('deliveryOpen')">التوصيل متاح</button>
         <button id="pickupQuickBtn" class="btn-success" type="button" onclick="toggleManualFlag('pickupOpen')">الاستلام متاح</button>
+        <button class="btn-info" type="button" onclick="syncNow(true)">مزامنة الآن</button>
         <button class="btn-secondary" type="button" onclick="resetToDefault()">استعادة البيانات الافتراضية</button>
       </div>
     </div>
 
-    <!-- شريط التنقل بين الأقسام -->
     <div class="nav-tabs">
       <button class="tab-btn active" data-tab="tab-orders" onclick="switchTab('tab-orders', this)">الطلبات الحالية</button>
       <button class="tab-btn" data-tab="tab-menu" onclick="switchTab('tab-menu', this)">إدارة المنيو والتصنيفات</button>
-      <button class="tab-btn" data-tab="tab-branches" onclick="switchTab('tab-branches', this)">الفروع وأحياء جدة</button>
+      <button class="tab-btn" data-tab="tab-branches" onclick="switchTab('tab-branches', this)">الفروع وأحياء التوصيل</button>
       <button class="tab-btn" data-tab="tab-settings" onclick="switchTab('tab-settings', this)">إعدادات التشغيل والدوام</button>
     </div>
 
@@ -223,8 +196,6 @@
 
     <!-- ==================== 2. إدارة المنيو والتصنيفات ==================== -->
     <div id="tab-menu" class="tab-section">
-
-      <!-- التحكم الفوري بالمكونات الفرعية داخل المطعم -->
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
           <div>
@@ -239,7 +210,6 @@
         <div class="subitems-grid" id="subItemsContainer"></div>
       </div>
 
-      <!-- إدارة التصنيفات -->
       <div class="card">
         <h2>إدارة التصنيفات</h2>
         <form id="categoryForm" onsubmit="handleCategorySubmit(event)">
@@ -261,7 +231,6 @@
         <div class="cat-list" id="categoriesContainer"></div>
       </div>
 
-      <!-- إضافة / تعديل صنف -->
       <div class="card">
         <h2 id="itemFormTitle">إضافة صنف جديد</h2>
         <form id="itemForm" onsubmit="handleItemSubmit(event)">
@@ -309,7 +278,6 @@
             <div class="comp-selector" id="itemComponentsSelector"></div>
           </div>
 
-          <!-- مجموعات الخيارات والأحجام المسعّرة -->
           <div style="margin-top:14px;">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
               <label style="margin:0; font-weight:bold; color:#f6c36b;">مجموعات الخيارات والأحجام/الكميات (حد أدنى / حد أقصى + السعر لكل خيار)</label>
@@ -339,7 +307,6 @@
         </form>
       </div>
 
-      <!-- جدول الأصناف -->
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center;">
           <h2 style="margin:0;">قائمة الأصناف الموحّدة (<span id="itemsCount">0</span>)</h2>
@@ -368,7 +335,7 @@
       </div>
     </div>
 
-    <!-- ==================== 3. الفروع وأحياء جدة ==================== -->
+    <!-- ==================== 3. الفروع وأحياء التوصيل ==================== -->
     <div id="tab-branches" class="tab-section">
       <div class="card">
         <h2>بيانات الفرع الرئيسي ورابط الخريطة للاستلام</h2>
@@ -395,12 +362,13 @@
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
           <div>
-            <h2 style="margin-bottom:4px;">جميع أحياء جدة الرسمية (<span id="districtsCount">0</span> حي)</h2>
-            <small style="color:#cbb4b4;">تشمل كافة أحياء شمال ووسط وشرق وجنوب جدة — فعّل أو أوقف التوصيل لأي حي حسب نطاقك</small>
+            <h2 style="margin-bottom:4px;">أحياء التوصيل المعتمدة (<span id="districtsCount">0</span> حي)</h2>
+            <small style="color:#cbb4b4;">عدّل السعر أو الحد الأدنى أو التفعيل لأي حي — يُحفظ مباشرة في Firebase ويظهر فوراً لعملاء الموقع</small>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <input id="districtSearch" type="text" placeholder="ابحث باسم الحي..." oninput="renderDistricts()" style="width:200px;" />
-            <button class="btn-secondary btn-sm" type="button" onclick="loadAllJeddahDistricts()">تحديث / استعادة كل أحياء جدة</button>
+            <button class="btn-primary btn-sm" type="button" onclick="saveAllDistrictsToCloud()">حفظ أسعار الأحياء في Firebase</button>
+            <button class="btn-secondary btn-sm" type="button" onclick="loadAllowedDistrictsPreset()">استعادة قائمة الـ 47 حي</button>
           </div>
         </div>
 
@@ -420,7 +388,7 @@
             </div>
             <div>
               <label for="distMin">الحد الأدنى للطلب (ر.س)</label>
-              <input id="distMin" type="number" min="0" value="25" required />
+              <input id="distMin" type="number" min="0" value="20" required />
             </div>
           </div>
           <div class="actions-row">
@@ -541,14 +509,72 @@
     </div>
   </div>
 
-  <!-- قالب الطباعة الحرارية للمطبخ -->
   <div id="thermalPrintArea"></div>
-
   <div class="status-toast" id="statusToast"></div>
 
-  <script src="./store.js"></script>
   <script>
-    const DATA_CACHE_KEY = (typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'ALREWAQ_STORE_V2') + '_FULL_STATE_V5';
+    const FIREBASE_DB_URL = 'https://alrewaq-alennaby-default-rtdb.asia-southeast1.firebasedatabase.app';
+    const DATA_CACHE_KEY = 'ALREWAQ_STORE_V2_FULL_STATE_V5';
+
+    const ALLOWED_DISTRICTS_47 = [
+      { name: 'الصفا', fee: 10, minOrder: 10 },
+      { name: 'المروة', fee: 15, minOrder: 15 },
+      { name: 'الرحاب', fee: 15, minOrder: 20 },
+      { name: 'الواحة', fee: 18, minOrder: 25 },
+      { name: 'التوفيق', fee: 20, minOrder: 25 },
+      { name: 'السامر', fee: 15, minOrder: 20 },
+      { name: 'الأجواد', fee: 15, minOrder: 20 },
+      { name: 'المنتزه', fee: 18, minOrder: 25 },
+      { name: 'بريمان', fee: 18, minOrder: 25 },
+      { name: 'النزهة', fee: 15, minOrder: 20 },
+      { name: 'الربوة', fee: 15, minOrder: 20 },
+      { name: 'الفيصلية', fee: 15, minOrder: 20 },
+      { name: 'البوادي', fee: 15, minOrder: 20 },
+      { name: 'العزيزية', fee: 15, minOrder: 20 },
+      { name: 'مشرفة', fee: 15, minOrder: 20 },
+      { name: 'بني مالك', fee: 15, minOrder: 20 },
+      { name: 'النسيم', fee: 15, minOrder: 20 },
+      { name: 'الورود', fee: 15, minOrder: 20 },
+      { name: 'الشرفية', fee: 18, minOrder: 25 },
+      { name: 'الفيحاء', fee: 18, minOrder: 25 },
+      { name: 'السليمانية', fee: 18, minOrder: 25 },
+      { name: 'الجامعة', fee: 18, minOrder: 25 },
+      { name: 'الروابي', fee: 18, minOrder: 25 },
+      { name: 'أبرق الرغامة', fee: 20, minOrder: 25 },
+      { name: 'النخيل', fee: 18, minOrder: 25 },
+      { name: 'البغدادية', fee: 18, minOrder: 25 },
+      { name: 'الرويس', fee: 18, minOrder: 25 },
+      { name: 'السلامة', fee: 15, minOrder: 20 },
+      { name: 'الروضة', fee: 15, minOrder: 20 },
+      { name: 'النعيم', fee: 15, minOrder: 20 },
+      { name: 'النهضة', fee: 15, minOrder: 20 },
+      { name: 'المحمدية', fee: 18, minOrder: 25 },
+      { name: 'البساتين', fee: 18, minOrder: 25 },
+      { name: 'المرجان', fee: 20, minOrder: 25 },
+      { name: 'أبحر الجنوبية', fee: 22, minOrder: 30 },
+      { name: 'الريان', fee: 15, minOrder: 20 },
+      { name: 'الكوثر', fee: 15, minOrder: 20 },
+      { name: 'الحمدانية', fee: 20, minOrder: 25 },
+      { name: 'وجهة روشن', fee: 22, minOrder: 30 },
+      { name: 'الفلاح', fee: 20, minOrder: 25 },
+      { name: 'حي الشاطئ', fee: 18, minOrder: 25 },
+      { name: 'الأندلس', fee: 18, minOrder: 25 },
+      { name: 'الخالدية', fee: 15, minOrder: 20 },
+      { name: 'المنار', fee: 15, minOrder: 20 },
+      { name: 'مريخ', fee: 20, minOrder: 25 },
+      { name: 'التيسير', fee: 20, minOrder: 25 }
+    ];
+
+    function buildAllowedDistricts() {
+      return ALLOWED_DISTRICTS_47.map((d, idx) => ({
+        id: `jd-${idx + 1}`,
+        name: d.name,
+        code: `JED-${String(idx + 1).padStart(3, '0')}`,
+        fee: d.fee,
+        minOrder: d.minOrder,
+        enabled: true
+      }));
+    }
 
     const DEFAULT_SUB_ITEMS = [
       { id: 'sub-waraq-normal', name: 'ورق عنب عادي', available: true },
@@ -558,237 +584,20 @@
       { id: 'sub-kibbeh-meat', name: 'كبة لحم', available: true },
       { id: 'sub-kibbeh-chicken', name: 'كبة دجاج', available: true },
       { id: 'sub-mantoo', name: 'منتو', available: true },
-      { id: 'sub-yaghmush', name: 'يغمش', available: true },
       { id: 'sub-samosa-meat', name: 'سمبوسة لحم', available: true },
       { id: 'sub-samosa-chicken', name: 'سمبوسة دجاج', available: true },
       { id: 'sub-samosa-white-cheese', name: 'سمبوسة جبنة بيضاء', available: true },
-      { id: 'sub-samosa-cheddar', name: 'سمبوسة جبنة شيدر', available: true },
-      { id: 'sub-samosa-liquid-cheese', name: 'سمبوسة جبنة سائلة', available: true },
-      { id: 'sub-samosa-mixed-cheese', name: 'سمبوسة أجبان مشكلة', available: true },
-      { id: 'sub-samosa-veggie', name: 'سمبوسة خضار', available: true },
+      { id: 'sub-samosa-cheddar', name: 'سمبوسة جبنة شدر', available: true },
+      { id: 'sub-samosa-liquid-cheese', name: 'سمبوسة جبنة سائل', available: true },
       { id: 'sub-fatteh', name: 'فتة ورق عنب', available: true }
     ];
 
-    // توليد خيارات الكمية والأسعار تلقائياً للأصناف الموحدة بناءً على منيو الرواق
-    function buildWaraqMalfoofTiers() {
-      const tiers = [
-        { count: 10, price: 12 },
-        { count: 25, price: 28 },
-        { count: 30, price: 33 },
-        { count: 50, price: 53 },
-        { count: 60, price: 63 },
-        { count: 70, price: 73 },
-        { count: 80, price: 83 }
-      ];
-      return tiers.map(t => ({
-        label: `${t.count} قطعة (${t.price} ر.س)`,
-        price: t.price
-      }));
-    }
-
-    function buildSamosaTiers() {
-      const list = [];
-      for (let price = 5; price <= 100; price += 5) {
-        const pieces = (price / 5) * 6;
-        list.push({ label: `${pieces} قطعة (${price} ر.س)`, price });
-      }
-      return list;
-    }
-
-    function buildKibbehTiers() {
-      const list = [];
-      for (let price = 5; price <= 100; price += 5) {
-        const pieces = (price / 5) * 4;
-        list.push({ label: `${pieces} قطعة (${price} ر.س)`, price });
-      }
-      return list;
-    }
-
-    function buildMantooTiers() {
-      const list = [];
-      for (let price = 5; price <= 100; price += 5) {
-        list.push({ label: `${price} قطعة (${price} ر.س)`, price });
-      }
-      return list;
-    }
-
     const DEFAULT_UNIFIED_ITEMS = [
-      // 1. المقليات
-      {
-        id: 'item-samosa-unified',
-        categoryId: 'cat-fried',
-        name: 'سمبوسة (6 حبات / 12 حبة / كميات)',
-        description: '6 حبات بـ 5 ر.س | 12 حبة بـ 10 ر.س (لحم، دجاج، جبنة بيضاء، شيدر، سائل)',
-        price: 5,
-        calories: 252,
-        image: '',
-        available: true,
-        components: ['sub-samosa-meat', 'sub-samosa-chicken', 'sub-samosa-white-cheese', 'sub-samosa-cheddar', 'sub-samosa-liquid-cheese'],
-        optionGroups: [
-          {
-            id: 'grp-sam-qty',
-            title: 'اختر الكمية (6 حبات = 5 ر.س | 12 حبة = 10 ر.س)',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: true,
-            choices: buildSamosaTiers()
-          },
-          {
-            id: 'grp-sam-fill',
-            title: 'اختر نوع الحشوة',
-            minSelect: 1,
-            maxSelect: 3,
-            priced: false,
-            choices: [
-              { label: 'سمبوسة لحم', price: 0 },
-              { label: 'سمبوسة دجاج', price: 0 },
-              { label: 'سمبوسة جبنة بيضاء', price: 0 },
-              { label: 'سمبوسة جبنة شدر', price: 0 },
-              { label: 'سمبوسة جبنة سائل', price: 0 },
-              { label: 'ميكس أجبان ولحوم', price: 0 }
-            ]
-          }
-        ]
-      },
-      {
-        id: 'item-kibbeh-unified',
-        categoryId: 'cat-fried',
-        name: 'كبة 4 حبات (لحم | دجاج)',
-        description: '4 حبات بـ 5 ر.س (200 سعرة) — اختر لحم أو دجاج أو ميكس',
-        price: 5,
-        calories: 200,
-        image: '',
-        available: true,
-        components: ['sub-kibbeh-meat', 'sub-kibbeh-chicken'],
-        optionGroups: [
-          {
-            id: 'grp-kib-qty',
-            title: 'اختر الكمية (4 حبات بـ 5 ر.س)',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: true,
-            choices: buildKibbehTiers()
-          },
-          {
-            id: 'grp-kib-type',
-            title: 'اختر نوع الكبة',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: false,
-            choices: [
-              { label: 'كبة لحم', price: 0 },
-              { label: 'كبة دجاج', price: 0 },
-              { label: 'ميكس (نصف لحم ونصف دجاج)', price: 0 }
-            ]
-          }
-        ]
-      },
-
-      // 2. ورق عنب وملفوف
-      {
-        id: 'item-waraq-malfoof-unified',
-        categoryId: 'cat-waraq-malfoof',
-        name: 'بوكس ورق عنب وملفوف (10 إلى 80 قطعة)',
-        description: '10 قطع (12 ر.س) | 25 قطعة (28 ر.س) | 30 قطعة (33 ر.س) | 50 (53 ر.س) | 60 (63 ر.س) | 70 (73 ر.س) | 80 (83 ر.س)',
-        price: 12,
-        calories: 260,
-        image: '',
-        available: true,
-        components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy'],
-        optionGroups: [
-          {
-            id: 'grp-wm-qty',
-            title: 'اختر حجم البوكس (عدد القطع)',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: true,
-            choices: buildWaraqMalfoofTiers()
-          },
-          {
-            id: 'grp-wm-type',
-            title: 'اختيار الورق عنب / الملفوف',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: false,
-            choices: [
-              { label: 'ورق عنب فقط', price: 0 },
-              { label: 'ملفوف فقط', price: 0 },
-              { label: 'ميكس (نصف ورق عنب ونصف ملفوف)', price: 0 }
-            ]
-          },
-          {
-            id: 'grp-wm-spice',
-            title: 'اختيار الحرارة (عادي / سبايسي / ميكس)',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: false,
-            choices: [
-              { label: 'عادي بالكامل', price: 0 },
-              { label: 'سبايسي بالكامل', price: 0 },
-              { label: 'ميكس (نصف عادي ونصف سبايسي)', price: 0 }
-            ]
-          }
-        ]
-      },
-
-      // 3. منتو (تمت إزالة كلمة بخاري)
-      {
-        id: 'item-mantoo-unified',
-        categoryId: 'cat-mantoo',
-        name: 'منتو 10 قطع',
-        description: '10 قطع منتو طازج (490 سعرة) — الحبة بريال وتتوفر كميات حتى 100 قطعة',
-        price: 10,
-        calories: 490,
-        image: '',
-        available: true,
-        components: ['sub-mantoo'],
-        optionGroups: [
-          {
-            id: 'grp-man-qty',
-            title: 'اختر الكمية (10 قطع = 10 ر.س)',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: true,
-            choices: [
-              { label: '10 قطع (10 ر.س)', price: 10 },
-              ...buildMantooTiers().filter(t => t.price !== 10)
-            ]
-          }
-        ]
-      },
-
-      // 4. فتة
-      {
-        id: 'item-fatteh-unified',
-        categoryId: 'cat-fatteh',
-        name: 'فتة ورق عنب',
-        description: 'فتة ورق عنب غنية بالصوص والمقرمشات (210 سعرات)',
-        price: 15,
-        calories: 210,
-        image: '',
-        available: true,
-        components: ['sub-fatteh'],
-        optionGroups: [
-          {
-            id: 'grp-fat-size',
-            title: 'اختر الحجم',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: true,
-            choices: [
-              { label: 'فتة ورق عنب (15 ر.س)', price: 15 },
-              { label: 'فتة صغيرة (10 ر.س)', price: 10 }
-            ]
-          }
-        ]
-      },
-
-      // 5. البوكسات (حسب منيو الرواق بالضبط)
       {
         id: 'item-box-rewaq',
         categoryId: 'cat-boxes',
         name: 'بوكس الرواق',
-        description: '30 ورق عنب - 10 ملفوف - 8 كبة - 6 منتو (2080 سعرة)',
+        description: '30 ورق عنب - 10 ملفوف - 8 كبة - 6 منتو',
         price: 58,
         calories: 2080,
         image: '',
@@ -806,18 +615,6 @@
               { label: 'سبايسي بالكامل', price: 0 },
               { label: 'ميكس (نصف عادي ونصف سبايسي)', price: 0 }
             ]
-          },
-          {
-            id: 'grp-box-kib-1',
-            title: 'اختيار نوع الكبة',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: false,
-            choices: [
-              { label: 'كبة لحم', price: 0 },
-              { label: 'كبة دجاج', price: 0 },
-              { label: 'ميكس (لحم ودجاج)', price: 0 }
-            ]
           }
         ]
       },
@@ -825,7 +622,7 @@
         id: 'item-box-family',
         categoryId: 'cat-boxes',
         name: 'بوكس العائلة',
-        description: '14 ورق عنب - 14 ملفوف - 8 كبة - 5 منتو - 20 سمبوسة (2760 سعرة)',
+        description: '14 ورق عنب - 14 ملفوف - 8 كبة - 5 منتو - 20 سمبوسة',
         price: 59,
         calories: 2760,
         image: '',
@@ -850,122 +647,192 @@
         id: 'item-box-lamma',
         categoryId: 'cat-boxes',
         name: 'بوكس اللمة',
-        description: '30 ورق عنب - 10 ملفوف - 30 سمبوسة (2800 سعرة)',
+        description: '30 ورق عنب - 10 ملفوف - 30 سمبوسة',
         price: 67,
         calories: 2800,
         image: '',
         available: true,
         components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy', 'sub-samosa-meat', 'sub-samosa-chicken'],
-        optionGroups: [
-          {
-            id: 'grp-box-spice-3',
-            title: 'اختيار الحرارة',
-            minSelect: 1,
-            maxSelect: 1,
-            priced: false,
-            choices: [
-              { label: 'عادي بالكامل', price: 0 },
-              { label: 'سبايسي بالكامل', price: 0 },
-              { label: 'ميكس (نصف عادي ونصف سبايسي)', price: 0 }
-            ]
-          }
-        ]
+        optionGroups: []
       },
       {
         id: 'item-box-jamaat',
         categoryId: 'cat-boxes',
         name: 'بوكس الجمعات',
-        description: '30 ورق عنب - 10 ملفوف - 8 كبة - 15 سمبوسة (2300 سعرة)',
+        description: '30 ورق عنب - 10 ملفوف - 8 كبة - 15 سمبوسة',
         price: 64,
         calories: 2300,
         image: '',
         available: true,
         components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy', 'sub-kibbeh-meat', 'sub-kibbeh-chicken', 'sub-samosa-meat', 'sub-samosa-chicken'],
+        optionGroups: []
+      },
+      {
+        id: 'item-box-ennabi',
+        categoryId: 'cat-boxes',
+        name: 'بوكس العنابي',
+        description: '10 ورق عنب - 10 ملفوف - 8 كبة - 8 سمبوسة - منتو',
+        price: 45,
+        calories: 1820,
+        image: '',
+        available: true,
+        components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy', 'sub-kibbeh-meat', 'sub-kibbeh-chicken', 'sub-samosa-meat', 'sub-mantoo'],
+        optionGroups: []
+      },
+      {
+        id: 'item-waraq-malfoof-unified',
+        categoryId: 'cat-waraq-malfoof',
+        name: 'بوكس ورق عنب وملفوف (10 إلى 80 قطعة)',
+        description: 'اختر الكمية والنوع (ورق عنب / ملفوف / ميكس) والحرارة',
+        price: 12,
+        calories: 260,
+        image: '',
+        available: true,
+        components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy'],
         optionGroups: [
           {
-            id: 'grp-box-spice-4',
-            title: 'اختيار الحرارة',
+            id: 'grp-wm-qty',
+            title: 'اختر الحجم',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: [
+              { label: '10 قطع (12 ر.س)', price: 12 },
+              { label: '25 قطعة (28 ر.س)', price: 28 },
+              { label: '30 قطعة (33 ر.س)', price: 33 },
+              { label: '50 قطعة (53 ر.س)', price: 53 },
+              { label: '60 قطعة (63 ر.س)', price: 63 },
+              { label: '70 قطعة (73 ر.س)', price: 73 },
+              { label: '80 قطعة (83 ر.س)', price: 83 }
+            ]
+          },
+          {
+            id: 'grp-wm-type',
+            title: 'اختر النوع',
             minSelect: 1,
             maxSelect: 1,
             priced: false,
             choices: [
-              { label: 'عادي بالكامل', price: 0 },
-              { label: 'سبايسي بالكامل', price: 0 },
+              { label: 'ورق عنب فقط', price: 0 },
+              { label: 'ملفوف فقط', price: 0 },
+              { label: 'ميكس (نصف ورق عنب ونصف ملفوف)', price: 0 }
+            ]
+          },
+          {
+            id: 'grp-wm-spice',
+            title: 'اختر الحرارة',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: false,
+            choices: [
+              { label: 'عادي', price: 0 },
+              { label: 'سبايسي', price: 0 },
               { label: 'ميكس (نصف عادي ونصف سبايسي)', price: 0 }
             ]
           }
         ]
       },
       {
-        id: 'item-box-ennabi',
-        categoryId: 'cat-boxes',
-        name: 'بوكس العنابي',
-        description: '10 ورق عنب - 10 ملفوف - 8 كبة - 8 سمبوسة - منتو (1820 سعرة)',
-        price: 45,
-        calories: 1820,
+        id: 'item-mantoo-unified',
+        categoryId: 'cat-mantoo',
+        name: 'منتو 10 قطع',
+        description: '10 قطع منتو طازج',
+        price: 10,
+        calories: 490,
         image: '',
         available: true,
-        components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy', 'sub-kibbeh-meat', 'sub-kibbeh-chicken', 'sub-samosa-meat', 'sub-mantoo'],
+        components: ['sub-mantoo'],
         optionGroups: [
           {
-            id: 'grp-box-spice-5',
-            title: 'اختيار الحرارة',
+            id: 'grp-man-qty',
+            title: 'اختر الكمية',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: [
+              { label: '10 قطع (10 ر.س)', price: 10 },
+              { label: '20 قطعة (20 ر.س)', price: 20 },
+              { label: '30 قطعة (30 ر.س)', price: 30 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'item-fatteh-unified',
+        categoryId: 'cat-fatteh',
+        name: 'فتة ورق عنب',
+        description: 'فتة ورق عنب بالصوص والمقرمشات',
+        price: 15,
+        calories: 210,
+        image: '',
+        available: true,
+        components: ['sub-fatteh'],
+        optionGroups: []
+      },
+      {
+        id: 'item-samosa-unified',
+        categoryId: 'cat-fried',
+        name: 'سمبوسة (6 حبات / 12 حبة)',
+        description: 'لحم، دجاج، جبنة بيضاء، جبنة شدر، جبنة سائل',
+        price: 5,
+        calories: 252,
+        image: '',
+        available: true,
+        components: ['sub-samosa-meat', 'sub-samosa-chicken', 'sub-samosa-white-cheese', 'sub-samosa-cheddar', 'sub-samosa-liquid-cheese'],
+        optionGroups: [
+          {
+            id: 'grp-sam-qty',
+            title: 'اختر الكمية',
+            minSelect: 1,
+            maxSelect: 1,
+            priced: true,
+            choices: [
+              { label: '6 حبات (5 ر.س)', price: 5 },
+              { label: '12 حبة (10 ر.س)', price: 10 }
+            ]
+          },
+          {
+            id: 'grp-sam-fill',
+            title: 'اختر الحشوة',
+            minSelect: 1,
+            maxSelect: 2,
+            priced: false,
+            choices: [
+              { label: 'سمبوسة لحم', price: 0 },
+              { label: 'سمبوسة دجاج', price: 0 },
+              { label: 'سمبوسة جبنة بيضاء', price: 0 },
+              { label: 'سمبوسة جبنة شدر', price: 0 },
+              { label: 'سمبوسة جبنة سائل', price: 0 }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'item-kibbeh-unified',
+        categoryId: 'cat-fried',
+        name: 'كبة 4 حبات (لحم | دجاج)',
+        description: '4 حبات كبة مقرمشة',
+        price: 5,
+        calories: 200,
+        image: '',
+        available: true,
+        components: ['sub-kibbeh-meat', 'sub-kibbeh-chicken'],
+        optionGroups: [
+          {
+            id: 'grp-kib-type',
+            title: 'اختر النوع',
             minSelect: 1,
             maxSelect: 1,
             priced: false,
             choices: [
-              { label: 'عادي بالكامل', price: 0 },
-              { label: 'سبايسي بالكامل', price: 0 },
-              { label: 'ميكس (نصف عادي ونصف سبايسي)', price: 0 }
+              { label: 'كبة لحم', price: 0 },
+              { label: 'كبة دجاج', price: 0 },
+              { label: 'ميكس (نصف لحم ونصف دجاج)', price: 0 }
             ]
           }
         ]
       }
     ];
-
-    // القائمة الشاملة لأحياء جدة الرسمية (116 حياً)
-    const ALL_JEDDAH_DISTRICTS_NAMES = [
-      'أبحر الشمالية', 'أبحر الجنوبية', 'الشاطئ', 'المرجان', 'البساتين', 'المحمدية',
-      'النعيم', 'النهضة', 'الزهراء', 'السلامة', 'الروضة', 'الخالدية',
-      'الحمدانية', 'الريان', 'الكوثر', 'الفلاح', 'الصالحية', 'طيبة',
-      'الرحمانية', 'الوفاء', 'الأصالة', 'الرياض', 'الزمرد', 'الياقوت',
-      'اللؤلؤ', 'الشراع', 'الأمواج', 'الصواري', 'الفردوس', 'البشائر',
-      'النور', 'المروج', 'المنار', 'السامر', 'الأجواد', 'التيسير',
-      'الفرسان', 'البيان', 'التعاون', 'الدرة', 'الخلود', 'الندى',
-      'الصفا', 'المروة', 'الفيصلية', 'الربوة', 'النزهة', 'البوادي',
-      'الرحاب', 'العزيزية', 'مشرفة', 'الأندلس', 'الحمراء', 'الرويس',
-      'الشرفية', 'بني مالك', 'الورود', 'النسيم', 'السليمانية', 'الفيحاء',
-      'الجامعة', 'الثغر', 'أبرق الرغامة', 'قويزة', 'الحرازات', 'المنتزهات',
-      'كيلو 14', 'كيلو 11', 'كيلو 10', 'كيلو 8', 'كيلو 7', 'النخيل',
-      'المطار القديم', 'البلد', 'الصحيفة', 'العمارية', 'الكندرة', 'السبيل',
-      'الهنداوية', 'البغدادية الشرقية', 'البغدادية الغربية', 'مدائن الفهد', 'النزلة اليمانية', 'النزلة الشرقية',
-      'الروابي', 'العدل', 'الواحة', 'المسرة', 'الراية', 'السالمية',
-      'الوزيرية', 'الأمير فواز الشمالي', 'الأمير فواز الجنوبي', 'السنابل', 'الأجاويد', 'الهدى',
-      'الفضل', 'الجوهرة', 'الإسكان الجنوبي', 'بترومين', 'غليل', 'القريات',
-      'الثعالبة', 'محجر', 'الكرنتينة', 'الخمرة', 'السرورية', 'القرينية',
-      'الخليج', 'البركة', 'المليساء', 'الحميدية', 'الطفيه', 'وادي مريخ',
-      'ذهبان', 'ثول'
-    ];
-
-    function buildFullJeddahDistricts() {
-      return ALL_JEDDAH_DISTRICTS_NAMES.map((name, idx) => {
-        let fee = 20;
-        let minOrder = 25;
-        if (name === 'الصفا') { fee = 10; minOrder = 10; }
-        else if (name === 'المروة') { fee = 15; minOrder = 15; }
-        else if (['الفيصلية', 'الربوة', 'النزهة', 'البوادي', 'الرحاب'].includes(name)) { fee = 15; minOrder = 20; }
-        else if (['السلامة', 'الروضة', 'النعيم', 'العزيزية', 'مشرفة', 'السامر', 'المنار', 'الأجواد'].includes(name)) { fee = 18; minOrder = 25; }
-        else if (['ذهبان', 'ثول', 'الخمرة', 'القرينية', 'الحرازات'].includes(name)) { fee = 30; minOrder = 45; }
-        return {
-          id: `jd-${idx + 1}`,
-          name,
-          code: `JED-${String(idx + 1).padStart(3, '0')}`,
-          fee,
-          minOrder,
-          enabled: true
-        };
-      });
-    }
 
     let state = {
       storeOpen: true,
@@ -1006,10 +873,8 @@
     let draftItemImage = '';
     let currentOrderFilter = 'ALL';
     let orderAlarmInterval = null;
-
-    function sanitizeMantooName(str) {
-      return String(str ?? '').replace(/\s*بخاري/g, '').trim();
-    }
+    let lastKnownOrderIds = new Set();
+    let isFirstCloudSync = true;
 
     function cloneDefaultData() {
       const cats = [
@@ -1036,7 +901,7 @@
           address: 'جدة - حي الصفا - شارع الطائفين',
           mapUrl: 'https://maps.google.com/?q=21.5833,39.2083'
         },
-        districts: buildFullJeddahDistricts(),
+        districts: buildAllowedDistricts(),
         settings: {
           deliveryDuration: '35 - 45 دقيقة',
           pickupDuration: '15 - 20 دقيقة',
@@ -1054,41 +919,126 @@
       };
     }
 
-    function loadState(forceDefault = false) {
-      if (!forceDefault) {
-        try {
-          const saved = localStorage.getItem(DATA_CACHE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            const base = cloneDefaultData();
-            state = {
-              ...base,
-              ...parsed,
-              nextOrderSeq: Number(parsed.nextOrderSeq) || 1001,
-              autoPrintOnAccept: parsed.autoPrintOnAccept !== false,
-              soundAlertEnabled: parsed.soundAlertEnabled !== false,
-              branch: { ...base.branch, ...(parsed.branch || {}) },
-              settings: { ...base.settings, ...(parsed.settings || {}) },
-              districts: (Array.isArray(parsed.districts) && parsed.districts.length >= 100) ? parsed.districts : base.districts,
-              subItems: (Array.isArray(parsed.subItems) && parsed.subItems.length) ? parsed.subItems : base.subItems,
-              items: Array.isArray(parsed.items)
-                ? parsed.items.map(it => ({ ...it, name: sanitizeMantooName(it.name), image: it.image || '' }))
-                : base.items,
-              orders: Array.isArray(parsed.orders) ? parsed.orders : []
-            };
-            applyAutoSchedules();
-            return;
-          }
-        } catch (err) {
-          console.error(err);
+    function mergeSnapshot(parsed) {
+      if (!parsed || typeof parsed !== 'object') return;
+      const base = cloneDefaultData();
+      const remoteOrders = parsed.orders
+        ? (Array.isArray(parsed.orders) ? parsed.orders : Object.values(parsed.orders))
+        : [];
+      const remoteDistricts = parsed.districts
+        ? (Array.isArray(parsed.districts) ? parsed.districts : Object.values(parsed.districts))
+        : [];
+
+      state = {
+        ...base,
+        ...parsed,
+        storeOpen: parsed.storeOpen !== undefined ? Boolean(parsed.storeOpen) : base.storeOpen,
+        deliveryOpen: parsed.deliveryOpen !== undefined ? Boolean(parsed.deliveryOpen) : base.deliveryOpen,
+        pickupOpen: parsed.pickupOpen !== undefined ? Boolean(parsed.pickupOpen) : base.pickupOpen,
+        autoPrintOnAccept: parsed.autoPrintOnAccept !== undefined ? Boolean(parsed.autoPrintOnAccept) : base.autoPrintOnAccept,
+        soundAlertEnabled: parsed.soundAlertEnabled !== undefined ? Boolean(parsed.soundAlertEnabled) : base.soundAlertEnabled,
+        nextOrderSeq: Number(parsed.nextOrderSeq) || base.nextOrderSeq,
+        branch: { ...base.branch, ...(parsed.branch || {}) },
+        settings: { ...base.settings, ...(parsed.settings || {}) },
+        categories: (Array.isArray(parsed.categories) && parsed.categories.length) ? parsed.categories : base.categories,
+        subItems: (Array.isArray(parsed.subItems) && parsed.subItems.length) ? parsed.subItems : base.subItems,
+        items: (Array.isArray(parsed.items) && parsed.items.length) ? parsed.items : base.items,
+        districts: remoteDistricts.length ? remoteDistricts : base.districts,
+        orders: remoteOrders.length ? remoteOrders : (Array.isArray(state.orders) ? state.orders : [])
+      };
+
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+    }
+
+    function loadLocalCache() {
+      try {
+        const saved = localStorage.getItem(DATA_CACHE_KEY);
+        if (saved) {
+          mergeSnapshot(JSON.parse(saved));
+          return;
+        }
+      } catch (err) {}
+      state = cloneDefaultData();
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+    }
+
+    async function pushStateToFirebase() {
+      const statusEl = document.getElementById('cloudSyncStatus');
+      try {
+        const payload = {
+          storeOpen: state.storeOpen,
+          deliveryOpen: state.deliveryOpen,
+          pickupOpen: state.pickupOpen,
+          autoPrintOnAccept: state.autoPrintOnAccept,
+          soundAlertEnabled: state.soundAlertEnabled,
+          nextOrderSeq: state.nextOrderSeq,
+          branch: state.branch,
+          settings: state.settings,
+          categories: state.categories,
+          subItems: state.subItems,
+          items: state.items,
+          districts: state.districts
+        };
+        const res = await fetch(`${FIREBASE_DB_URL}/.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok && statusEl) {
+          statusEl.style.color = '#9ef0b8';
+          statusEl.textContent = `تم الحفظ في Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
+        }
+      } catch (e) {
+        if (statusEl) {
+          statusEl.style.color = '#ffb3b3';
+          statusEl.textContent = 'محفوظ محلياً — تعذر الاتصال بـ Firebase حالياً';
         }
       }
-      state = cloneDefaultData();
-      saveState();
+    }
+
+    async function syncNow(showMessage = false) {
+      const statusEl = document.getElementById('cloudSyncStatus');
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/.json`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const remoteData = await res.json();
+
+        if (!remoteData || typeof remoteData !== 'object') {
+          await pushStateToFirebase();
+          return;
+        }
+
+        const prevNewIds = new Set(state.orders.filter(o => o.status === 'NEW').map(o => o.id));
+        mergeSnapshot(remoteData);
+        applyAutoSchedules();
+
+        const currentNewOrders = state.orders.filter(o => o.status === 'NEW');
+        const hasBrandNewOrder = !isFirstCloudSync && currentNewOrders.some(o => !prevNewIds.has(o.id) && !lastKnownOrderIds.has(o.id));
+        currentNewOrders.forEach(o => lastKnownOrderIds.add(o.id));
+        isFirstCloudSync = false;
+
+        if (hasBrandNewOrder) {
+          startOrderAlarm();
+          toast('وصل طلب جديد من الموقع!');
+        }
+
+        renderAll();
+        if (statusEl) {
+          statusEl.style.color = '#9ef0b8';
+          statusEl.textContent = `مزامنة مباشرة مع Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
+        }
+        if (showMessage) toast('تمت المزامنة مع Firebase');
+      } catch (e) {
+        if (statusEl) {
+          statusEl.style.color = '#f6c36b';
+          statusEl.textContent = 'يعمل من الذاكرة المحلية — سيعاود المزامنة تلقائياً';
+        }
+      }
     }
 
     function saveState() {
       localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      pushStateToFirebase();
     }
 
     function toast(msg) {
@@ -1106,7 +1056,6 @@
       btn.classList.add('active');
     }
 
-    // --- التنبيه الصوتي للطلبات الجديدة ---
     function playBeepChime() {
       if (state.soundAlertEnabled === false) return;
       try {
@@ -1160,7 +1109,6 @@
       btn.textContent = enabled ? '🔔 التنبيه الصوتي: مفعّل' : '🔕 التنبيه الصوتي: مقفل';
     }
 
-    // --- فحص أوقات الدوام التلقائية ---
     function isTimeWithinRange(openStr, closeStr) {
       if (!openStr || !closeStr) return true;
       const now = new Date();
@@ -1193,7 +1141,7 @@
       }
       saveState();
       renderOperationalButtons();
-      toast('تم تحديث حالة التشغيل فوراً');
+      toast('تم تحديث حالة التشغيل وحفظها');
     }
 
     function renderOperationalButtons() {
@@ -1214,34 +1162,51 @@
 
       topPick.className = opsPick.className = state.pickupOpen ? 'btn-success' : 'btn-danger';
       topPick.textContent = state.pickupOpen ? 'الاستلام متاح' : 'الاستلام مقفل';
-      opsPick.textContent = state.pickupOpen ? 'الاستلام من الفرع متاح (اضغط للإيقاف)' : 'الاستلام مقفل الآن (اضغط للتفعيل)';
+      opsPick.textContent = state.pickupOpen ? 'الاستلام من الفرع متاح (اضغط للإيقاف)' : 'الاستلام من الفرع مقفل الآن (اضغط للتفعيل)';
     }
 
-    function resetToDefault() {
-      if (!confirm('هل تريد استعادة البيانات الافتراضية (المنيو المحدّث بالتصنيفات الخمسة + 116 حي في جدة)؟')) return;
+    async function resetToDefault() {
+      if (!confirm('هل تريد استعادة البيانات الافتراضية وحفظها في Firebase؟')) return;
       stopOrderAlarm();
       editingCategoryId = null;
       editingItemId = null;
-      loadState(true);
+      state = cloneDefaultData();
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      await pushStateToFirebase();
       resetCategoryForm();
       resetItemForm();
       renderAll();
-      toast('تمت استعادة البيانات الافتراضية بنجاح');
+      toast('تمت استعادة البيانات الافتراضية وحفظها');
     }
 
-    // --- 1. الطلبات الحالية (ترقيم متسلسل + تنبيه صوتي + قبول/رفض + طباعة حرارية تلقائية) ---
+    // --- 1. الطلبات ---
     function toggleAutoPrint(enabled) {
       state.autoPrintOnAccept = Boolean(enabled);
       saveState();
       toast(state.autoPrintOnAccept ? 'تم تفعيل الطباعة التلقائية عند قبول الطلب' : 'تم إيقاف الطباعة التلقائية');
     }
 
-    function addDemoOrder(type) {
-      const seqNum = state.nextOrderSeq || 1001;
+    async function syncOrderToFirebase(ord) {
+      try {
+        await fetch(`${FIREBASE_DB_URL}/orders/${encodeURIComponent(ord.id)}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(ord)
+        });
+        await fetch(`${FIREBASE_DB_URL}/nextOrderSeq.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state.nextOrderSeq)
+        });
+      } catch (e) {}
+    }
+
+    async function addDemoOrder(type) {
+      const seqNum = Number(state.nextOrderSeq) || 1001;
       state.nextOrderSeq = seqNum + 1;
       const id = String(seqNum);
 
-      state.orders.unshift({
+      const newOrd = {
         id,
         type,
         customer: type === 'DELIVERY' ? 'عميل توصيل - حي الصفا' : 'عميل استلام من الفرع',
@@ -1249,21 +1214,25 @@
         itemsSummary: type === 'DELIVERY'
           ? '• بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• منتو 10 قطع'
           : '• فتة ورق عنب (15 ر.س)\n• كبة 4 حبات (ميكس لحم ودجاج)',
-        total: type === 'DELIVERY' ? 78 : 20,
+        total: type === 'DELIVERY' ? 68 : 20,
         status: 'NEW',
         createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
-      });
-      saveState();
+      };
+
+      state.orders.unshift(newOrd);
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      await syncOrderToFirebase(newOrd);
       renderOrders();
       startOrderAlarm();
       toast(`وصل طلب جديد رقم #${id}`);
     }
 
-    function acceptOrderAndPrint(orderId) {
+    async function acceptOrderAndPrint(orderId) {
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord) return;
       ord.status = 'PREPARING';
-      saveState();
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      await syncOrderToFirebase(ord);
       renderOrders();
       if (!state.orders.some(o => o.status === 'NEW')) {
         stopOrderAlarm();
@@ -1274,12 +1243,13 @@
       }
     }
 
-    function rejectOrder(orderId) {
+    async function rejectOrder(orderId) {
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord) return;
       if (!confirm(`هل تريد رفض الطلب رقم #${ord.id}؟`)) return;
       ord.status = 'REJECTED';
-      saveState();
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      await syncOrderToFirebase(ord);
       renderOrders();
       if (!state.orders.some(o => o.status === 'NEW')) {
         stopOrderAlarm();
@@ -1287,14 +1257,15 @@
       toast(`تم رفض الطلب #${ord.id}`);
     }
 
-    function advanceOrderStatus(orderId, nextStatus) {
+    async function advanceOrderStatus(orderId, nextStatus) {
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord) return;
       if (ord.type === 'PICKUP' && nextStatus === 'OUT') {
         nextStatus = 'READY';
       }
       ord.status = nextStatus;
-      saveState();
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      await syncOrderToFirebase(ord);
       renderOrders();
       toast('تم تحديث حالة الطلب');
     }
@@ -1325,9 +1296,7 @@
         </div>
       `;
 
-      setTimeout(() => {
-        window.print();
-      }, 120);
+      setTimeout(() => { window.print(); }, 120);
     }
 
     function filterOrders(filter, btn) {
@@ -1352,7 +1321,7 @@
       renderSoundButton();
 
       const container = document.getElementById('ordersContainer');
-      let list = [...state.orders];
+      let list = [...state.orders].sort((a, b) => Number(b.id) - Number(a.id));
 
       if (currentOrderFilter === 'NEW') list = list.filter(o => o.status === 'NEW');
       else if (currentOrderFilter === 'DELIVERY_ONLY') list = list.filter(o => o.type === 'DELIVERY');
@@ -1439,7 +1408,7 @@
       if (!sub) return;
       const newName = prompt('تعديل اسم المكوّن الفرعي:', sub.name);
       if (!newName || !newName.trim()) return;
-      sub.name = sanitizeMantooName(newName);
+      sub.name = newName.trim();
       saveState();
       renderSubItems();
       renderComponentCheckboxes(getSelectedComponentIds());
@@ -1467,7 +1436,7 @@
     function handleAddSubItem(e) {
       e.preventDefault();
       const input = document.getElementById('newSubItemName');
-      const name = sanitizeMantooName(input.value);
+      const name = input.value.trim();
       if (!name) return;
       state.subItems.push({ id: 'sub-' + Date.now(), name, available: true });
       input.value = '';
@@ -1505,7 +1474,6 @@
       }).join('');
     }
 
-    // --- صور الأصناف ---
     function showImagePreview(src) {
       const box = document.getElementById('itemImagePreviewBox');
       const img = document.getElementById('itemImagePreview');
@@ -1548,7 +1516,6 @@
       showImagePreview('');
     }
 
-    // --- مجموعات الخيارات والأحجام/الكميات المسعّرة ---
     function normalizeChoice(ch) {
       if (typeof ch === 'string') return { label: ch, price: 0 };
       return { label: ch.label || '', price: Number(ch.price) || 0 };
@@ -1559,9 +1526,7 @@
         draftOptionGroups.push({
           id: 'grp-' + Date.now(),
           title: 'اختيار الورق عنب / الملفوف',
-          minSelect: 1,
-          maxSelect: 1,
-          priced: false,
+          minSelect: 1, maxSelect: 1, priced: false,
           choices: [
             { label: 'ورق عنب فقط', price: 0 },
             { label: 'ملفوف فقط', price: 0 },
@@ -1572,9 +1537,7 @@
         draftOptionGroups.push({
           id: 'grp-' + Date.now(),
           title: 'اختيار الحرارة (عادي / سبايسي / ميكس)',
-          minSelect: 1,
-          maxSelect: 1,
-          priced: false,
+          minSelect: 1, maxSelect: 1, priced: false,
           choices: [
             { label: 'عادي بالكامل', price: 0 },
             { label: 'سبايسي بالكامل', price: 0 },
@@ -1585,9 +1548,7 @@
         draftOptionGroups.push({
           id: 'grp-' + Date.now(),
           title: 'اختيار نوع الكبة',
-          minSelect: 1,
-          maxSelect: 1,
-          priced: false,
+          minSelect: 1, maxSelect: 1, priced: false,
           choices: [
             { label: 'كبة لحم', price: 0 },
             { label: 'كبة دجاج', price: 0 },
@@ -1598,16 +1559,14 @@
         draftOptionGroups.push({
           id: 'grp-' + Date.now(),
           title: 'اختيار حشوات السمبوسة',
-          minSelect: 1,
-          maxSelect: 3,
-          priced: false,
+          minSelect: 1, maxSelect: 3, priced: false,
           choices: [
             { label: 'لحم', price: 0 },
             { label: 'دجاج', price: 0 },
             { label: 'أجبان مشكلة', price: 0 },
-            { label: 'جبنة شيدر', price: 0 },
+            { label: 'جبنة شدر', price: 0 },
             { label: 'جبنة بيضاء', price: 0 },
-            { label: 'جبنة سائلة', price: 0 },
+            { label: 'جبنة سائل', price: 0 },
             { label: 'خضار', price: 0 }
           ]
         });
@@ -1615,9 +1574,7 @@
         draftOptionGroups.push({
           id: 'grp-' + Date.now(),
           title: 'اختر الحجم (إلزامي)',
-          minSelect: 1,
-          maxSelect: 1,
-          priced: true,
+          minSelect: 1, maxSelect: 1, priced: true,
           choices: [
             { label: 'فتة صغيرة (10 ر.س)', price: 10 },
             { label: 'فتة كبيرة (15 ر.س)', price: 15 }
@@ -1631,9 +1588,7 @@
       draftOptionGroups.push({
         id: 'grp-' + Date.now(),
         title: 'مجموعة خيارات / أحجام',
-        minSelect: 1,
-        maxSelect: 1,
-        priced: false,
+        minSelect: 1, maxSelect: 1, priced: false,
         choices: [{ label: 'خيار 1', price: 0 }]
       });
       renderOptionGroupsBuilder();
@@ -1713,7 +1668,6 @@
       }).join('');
     }
 
-    // --- التصنيفات ---
     function getSortedCategories() {
       return [...state.categories].sort((a, b) => (Number(a.sortOrder) || 999) - (Number(b.sortOrder) || 999));
     }
@@ -1731,10 +1685,7 @@
 
       if (editingCategoryId) {
         const cat = state.categories.find(c => c.id === editingCategoryId);
-        if (cat) {
-          cat.name = name;
-          cat.sortOrder = sortOrder;
-        }
+        if (cat) { cat.name = name; cat.sortOrder = sortOrder; }
         toast('تم تحديث التصنيف');
       } else {
         state.categories.push({ id: 'cat-' + Date.now(), name, sortOrder });
@@ -1777,7 +1728,6 @@
       document.getElementById('catCancelBtn').style.display = 'none';
     }
 
-    // --- الأصناف ---
     function getSelectedComponentIds() {
       return Array.from(document.querySelectorAll('#itemComponentsSelector input[type="checkbox"]:checked'))
         .map(cb => cb.value);
@@ -1802,7 +1752,7 @@
 
     function handleItemSubmit(e) {
       e.preventDefault();
-      const name = sanitizeMantooName(document.getElementById('itemName').value);
+      const name = document.getElementById('itemName').value.trim();
       const categoryId = document.getElementById('itemCategory').value;
       const price = Number(document.getElementById('itemPrice').value);
       const calories = Number(document.getElementById('itemCalories').value) || 0;
@@ -1816,9 +1766,7 @@
 
       if (editingItemId) {
         const item = state.items.find(it => it.id === editingItemId);
-        if (item) {
-          Object.assign(item, { name, categoryId, price, calories, description, available, components, optionGroups, image });
-        }
+        if (item) Object.assign(item, { name, categoryId, price, calories, description, available, components, optionGroups, image });
         toast('تم تحديث الصنف');
       } else {
         state.items.push({ id: 'item-' + Date.now(), categoryId, name, description, price, calories, image, available, components, optionGroups });
@@ -1900,13 +1848,11 @@
       selectEl.innerHTML = sortedCats.length
         ? sortedCats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')
         : `<option value="">أضف تصنيفاً أولاً</option>`;
-
       if (prevSelect && sortedCats.some(c => c.id === prevSelect)) selectEl.value = prevSelect;
 
       filterEl.innerHTML = `<option value="ALL">كل التصنيفات</option>` + sortedCats
         .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
         .join('');
-
       if (prevFilter && (prevFilter === 'ALL' || sortedCats.some(c => c.id === prevFilter))) filterEl.value = prevFilter;
     }
 
@@ -1959,9 +1905,7 @@
         const groupBadges = (Array.isArray(item.optionGroups) && item.optionGroups.length)
           ? item.optionGroups.map(g => {
               const normalized = (g.choices || []).map(normalizeChoice);
-              const previewList = normalized.length > 5
-                ? `${normalized.slice(0, 3).map(c => c.label).join(' ، ')} ... حتى ${normalized[normalized.length - 1].label} (${normalized.length} خيار)`
-                : normalized.map(c => c.label).join(' / ');
+              const previewList = normalized.map(c => c.label).join(' / ');
               return `<div style="font-size:11px; color:#f6c36b; margin-top:4px;">• <strong>${escapeHtml(g.title)}</strong> (${g.minSelect}-${g.maxSelect}): ${escapeHtml(previewList)}</div>`;
             }).join('')
           : '';
@@ -1997,21 +1941,27 @@
       }).join('');
     }
 
-    // --- 3. الفروع وأحياء جدة ---
+    // --- 3. الفروع وأحياء التوصيل ---
     function saveBranchInfo() {
       state.branch.name = document.getElementById('branchName').value.trim();
       state.branch.address = document.getElementById('branchAddress').value.trim();
       state.branch.mapUrl = document.getElementById('branchMapUrl').value.trim();
       saveState();
       renderDistricts();
-      toast('تم حفظ بيانات الفرع ورابط الخريطة');
+      toast('تم حفظ بيانات الفرع ورابط الخريطة في Firebase');
     }
 
-    function loadAllJeddahDistricts() {
-      state.districts = buildFullJeddahDistricts();
+    function loadAllowedDistrictsPreset() {
+      if (!confirm('هل تريد استعادة قائمة الأحياء الـ 47 الافتراضية؟')) return;
+      state.districts = buildAllowedDistricts();
       saveState();
       renderDistricts();
-      toast(`تم تحميل ${state.districts.length} حياً من أحياء جدة الرسمية`);
+      toast('تم تحميل قائمة الأحياء الـ 47 وحفظها');
+    }
+
+    function saveAllDistrictsToCloud() {
+      saveState();
+      toast('تم حفظ جميع أسعار الأحياء في Firebase');
     }
 
     function handleAddDistrict(e) {
@@ -2025,7 +1975,7 @@
       e.target.reset();
       saveState();
       renderDistricts();
-      toast('تمت إضافة الحي');
+      toast('تمت إضافة الحي وحفظه');
     }
 
     function updateDistrictField(id, field, val) {
@@ -2082,7 +2032,6 @@
       `).join('');
     }
 
-    // --- 4. إعدادات التشغيل والدوام ---
     function saveOperationalSettings() {
       state.settings.deliveryDuration = document.getElementById('deliveryDuration').value.trim();
       state.settings.pickupDuration = document.getElementById('pickupDuration').value.trim();
@@ -2103,7 +2052,7 @@
       applyAutoSchedules();
       saveState();
       renderOperationalButtons();
-      toast('تم حفظ إعدادات التشغيل وأوقات الدوام التلقائية');
+      toast('تم حفظ إعدادات التشغيل والدوام في Firebase');
     }
 
     function renderSettings() {
@@ -2151,16 +2100,20 @@
       return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
-    loadState(false);
+    loadLocalCache();
     document.getElementById('catSort').value = getSortedCategories().length + 1;
     renderAll();
+    syncNow(false);
+
     if (state.orders.some(o => o.status === 'NEW')) {
       startOrderAlarm();
     }
+
     setInterval(() => {
       applyAutoSchedules();
       renderOperationalButtons();
-    }, 30000);
+      syncNow(false);
+    }, 5000);
   </script>
 </body>
 </html>
