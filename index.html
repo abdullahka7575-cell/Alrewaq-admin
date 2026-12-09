@@ -3,143 +3,369 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>إدارة منيو الرواق العنابي</title>
+  <title>الرواق العنابي — الكاشير والإدارة</title>
   <style>
     * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
-    body { margin: 0; background: #181010; color: #f7f2f2; padding: 20px; }
-    .container { max-width: 1050px; margin: 0 auto; }
-    h1, h2 { margin-top: 0; color: #f6c36b; }
-    .top-bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 20px; background: #261717; padding: 14px 18px; border-radius: 10px; border: 1px solid #472828; }
-    .card { background: #261717; border: 1px solid #472828; border-radius: 10px; padding: 18px; margin-bottom: 20px; }
+    body { margin: 0; background: #140c0c; color: #f7f2f2; padding: 16px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    h1, h2, h3 { margin-top: 0; color: #f6c36b; }
+
+    /* الشريط العلوي */
+    .top-header {
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+      background: #231414; border: 1px solid #4a2929; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px;
+    }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* التبويبات الرئيسية */
+    .nav-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
+      background: #1c1010; padding: 10px; border-radius: 12px; border: 1px solid #3c2222;
+    }
+    .tab-btn {
+      background: #2c1919; color: #e8d8d8; border: 1px solid #4f2d2d;
+      padding: 10px 16px; border-radius: 9px; cursor: pointer; font-weight: bold; font-size: 14px;
+    }
+    .tab-btn.active { background: #c88a2b; color: #160e0e; border-color: #f6c36b; }
+
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* البطاقات والنماذج */
+    .card {
+      background: #231414; border: 1px solid #472828; border-radius: 12px;
+      padding: 18px; margin-bottom: 18px;
+    }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
     label { display: block; margin-bottom: 6px; font-size: 13px; color: #e5d4d4; }
-    input, select, textarea { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #5c3535; background: #190f0f; color: #fff; }
-    button { padding: 10px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+    input, select, textarea {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #5c3535;
+      background: #170d0d; color: #fff; font-size: 14px;
+    }
+
+    /* الأزرار */
+    button { padding: 10px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.15s; }
+    button:hover { opacity: 0.92; }
     .btn-primary { background: #c88a2b; color: #160e0e; }
     .btn-secondary { background: #3b2424; color: #fff; border: 1px solid #6b4141; }
     .btn-danger { background: #8f2424; color: #fff; }
+    .btn-success { background: #236b3b; color: #fff; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
     .actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+    /* التحكم الفوري بالمكونات الفرعية */
+    .subitems-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px;
+    }
+    .subitem-card {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: #190e0e; border: 1px solid #4a2a2a; border-radius: 10px; padding: 12px;
+    }
+    .subitem-card.off { border-color: #7c2424; background: #241010; opacity: 0.82; }
+    .subitem-name { font-weight: bold; font-size: 14px; }
+
+    /* مربعات اختيار المكونات داخل نموذج الصنف */
+    .comp-selector {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+      background: #170d0d; padding: 12px; border-radius: 8px; border: 1px solid #4a2a2a;
+    }
+    .comp-check {
+      display: inline-flex; align-items: center; gap: 6px; background: #291717;
+      padding: 6px 10px; border-radius: 6px; border: 1px solid #523030; cursor: pointer; font-size: 13px;
+    }
+    .comp-check input { width: auto; margin: 0; }
+
+    /* الجداول والشارات */
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { padding: 10px; border-bottom: 1px solid #3c2222; text-align: right; font-size: 14px; }
-    th { color: #f6c36b; background: #1e1212; }
+    th, td { padding: 10px; border-bottom: 1px solid #3c2222; text-align: right; font-size: 14px; vertical-align: middle; }
+    th { color: #f6c36b; background: #1a0f0f; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 12px; background: #3b2424; color: #f6c36b; }
+    .badge-ok { background: #1d4d2e; color: #8ce99a; }
+    .badge-off { background: #5e1b1b; color: #ffa8a8; }
+    .mini-tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin: 2px; background: #2d1b1b; color: #d8c2c2; border: 1px solid #4b2d2d; }
+    .mini-tag.disabled { background: #4a1717; color: #ff9e9e; text-decoration: line-through; border-color: #7d2626; }
+
     .cat-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .cat-pill { display: flex; align-items: center; gap: 8px; background: #1b1010; border: 1px solid #4d2c2c; padding: 8px 12px; border-radius: 8px; }
-    .status-msg { margin-top: 10px; font-size: 13px; color: #8ce99a; min-height: 18px; }
+    .cat-pill { display: flex; align-items: center; gap: 8px; background: #190e0e; border: 1px solid #4d2c2c; padding: 8px 12px; border-radius: 8px; }
+    .status-toast {
+      position: fixed; bottom: 18px; left: 18px; background: #1f5c34; color: #fff;
+      padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 999;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+
+    /* فلاتر الطلبات */
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .empty-box { text-align: center; padding: 28px; color: #bfa6a6; background: #190e0e; border-radius: 10px; border: 1px dashed #472828; }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="top-bar">
+    <!-- الشريط العلوي الشامل -->
+    <div class="top-header">
       <div>
-        <h1>الرواق العنابي — لوحة إدارة المنيو</h1>
-        <small style="color:#cbb4b4;">إدارة التصنيفات والأصناف بشكل هيكلي</small>
+        <h1 style="margin-bottom:4px;">الرواق العنابي — الكاشير والإدارة</h1>
+        <small style="color:#cbb4b4;">إدارة الطلبات، توافر المكونات والأصناف، الفروع، والتشغيل</small>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <div class="header-actions">
+        <button id="storeStatusBtn" class="btn-success" type="button" onclick="toggleStoreOpen()">المطعم مفتوح (يستقبل الطلبات)</button>
         <button class="btn-secondary" type="button" onclick="resetToDefault()">استعادة المنيو الافتراضي</button>
       </div>
     </div>
 
-    <!-- إدارة التصنيفات -->
-    <div class="card">
-      <h2>إدارة التصنيفات</h2>
-      <form id="categoryForm" onsubmit="handleCategorySubmit(event)">
+    <!-- شريط التنقل بين الأقسام -->
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="tab-orders" onclick="switchTab('tab-orders', this)">الطلبات الحالية</button>
+      <button class="tab-btn" data-tab="tab-menu" onclick="switchTab('tab-menu', this)">إدارة المنيو والتصنيفات</button>
+      <button class="tab-btn" data-tab="tab-branches" onclick="switchTab('tab-branches', this)">الفروع وأحياء جدة</button>
+      <button class="tab-btn" data-tab="tab-settings" onclick="switchTab('tab-settings', this)">إعدادات التشغيل</button>
+    </div>
+
+    <!-- ==================== 1. الطلبات الحالية ==================== -->
+    <div id="tab-orders" class="tab-section active">
+      <div class="card">
+        <h2>إدارة الطلبات (توصيل واستلام من الفرع)</h2>
+        <div class="filter-pills">
+          <button class="btn-primary btn-sm" onclick="filterOrders('ALL', this)">الكل</button>
+          <button class="btn-secondary btn-sm" onclick="filterOrders('NEW', this)">جديدة</button>
+          <button class="btn-secondary btn-sm" onclick="filterOrders('PREPARING', this)">قيد التحضير</button>
+          <button class="btn-secondary btn-sm" onclick="filterOrders('OUT', this)">مع المندوب / جاهز</button>
+          <button class="btn-secondary btn-sm" onclick="filterOrders('DONE', this)">تم التسليم</button>
+        </div>
+        <div id="ordersList" class="empty-box">لا توجد طلبات واردة حالياً.</div>
+      </div>
+    </div>
+
+    <!-- ==================== 2. إدارة المنيو والتصنيفات ==================== -->
+    <div id="tab-menu" class="tab-section">
+
+      <!-- التحكم الفوري بالمكونات الفرعية داخل المطعم -->
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <h2 style="margin-bottom:4px;">التحكم السريع بالمكونات الفرعية (للكاشير)</h2>
+            <small style="color:#cbb4b4;">إيقاف أي مكوّن (مثل ورق عنب سبايسي أو كبة) يحدّث البوكسات المرتبطة به فوراً</small>
+          </div>
+          <form onsubmit="handleAddSubItem(event)" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="newSubItemName" type="text" placeholder="مكوّن فرعي جديد..." style="width:200px;" required />
+            <button class="btn-primary btn-sm" type="submit">+ إضافة مكوّن</button>
+          </form>
+        </div>
+        <div class="subitems-grid" id="subItemsContainer"></div>
+      </div>
+
+      <!-- إدارة التصنيفات -->
+      <div class="card">
+        <h2>إدارة التصنيفات</h2>
+        <form id="categoryForm" onsubmit="handleCategorySubmit(event)">
+          <div class="grid">
+            <div>
+              <label for="catName">اسم التصنيف</label>
+              <input id="catName" type="text" placeholder="مثال: المشروبات" required />
+            </div>
+            <div>
+              <label for="catSort">الترتيب</label>
+              <input id="catSort" type="number" min="1" value="1" required />
+            </div>
+          </div>
+          <div class="actions-row">
+            <button class="btn-primary" type="submit" id="catSubmitBtn">إضافة تصنيف</button>
+            <button class="btn-secondary" type="button" id="catCancelBtn" style="display:none;" onclick="resetCategoryForm()">إلغاء التعديل</button>
+          </div>
+        </form>
+        <div class="cat-list" id="categoriesContainer"></div>
+      </div>
+
+      <!-- إضافة / تعديل صنف -->
+      <div class="card">
+        <h2 id="itemFormTitle">إضافة صنف جديد</h2>
+        <form id="itemForm" onsubmit="handleItemSubmit(event)">
+          <div class="grid">
+            <div>
+              <label for="itemName">اسم الصنف</label>
+              <input id="itemName" type="text" placeholder="مثال: بوكس الرواق" required />
+            </div>
+            <div>
+              <label for="itemCategory">التصنيف</label>
+              <select id="itemCategory" required></select>
+            </div>
+            <div>
+              <label for="itemPrice">السعر (ر.س)</label>
+              <input id="itemPrice" type="number" step="0.5" min="0" placeholder="58" required />
+            </div>
+            <div>
+              <label for="itemCalories">السعرات الحرارية</label>
+              <input id="itemCalories" type="number" min="0" placeholder="2080" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <label for="itemDescription">الوصف / المكونات</label>
+            <input id="itemDescription" type="text" placeholder="مثال: 30 ورق عنب - 10 ملفوف - 8 كبة - 6 منتو" />
+          </div>
+
+          <div style="margin-top:12px;">
+            <label>المكونات الفرعية المرتبطة بهذا الصنف (اختياري للبوكسات والأصناف المركبة)</label>
+            <div class="comp-selector" id="itemComponentsSelector"></div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+              <input id="itemAvailable" type="checkbox" checked style="width:auto;" />
+              <span>الصنف متوفر للطلب</span>
+            </label>
+          </div>
+
+          <div class="actions-row">
+            <button class="btn-primary" type="submit" id="itemSubmitBtn">إضافة الصنف</button>
+            <button class="btn-secondary" type="button" id="itemCancelBtn" style="display:none;" onclick="resetItemForm()">إلغاء التعديل</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- جدول الأصناف -->
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">قائمة الأصناف (<span id="itemsCount">0</span>)</h2>
+          <div style="min-width:220px;">
+            <select id="filterCategory" onchange="renderItems()">
+              <option value="ALL">كل التصنيفات</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>الصنف</th>
+                <th>التصنيف</th>
+                <th>المكونات الفرعية وحالتها</th>
+                <th>السعر</th>
+                <th>حالة الصنف</th>
+                <th>الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 3. الفروع وأحياء جدة ==================== -->
+    <div id="tab-branches" class="tab-section">
+      <div class="card">
+        <h2>بيانات الفرع الرئيسي</h2>
         <div class="grid">
           <div>
-            <label for="catName">اسم التصنيف</label>
-            <input id="catName" type="text" placeholder="مثال: المشروبات" required />
+            <label for="branchName">اسم الفرع</label>
+            <input id="branchName" type="text" value="فرع الصفا" />
           </div>
           <div>
-            <label for="catSort">الترتيب</label>
-            <input id="catSort" type="number" min="1" value="1" required />
+            <label for="branchAddress">وصف العنوان</label>
+            <input id="branchAddress" type="text" value="جدة - حي الصفا" />
           </div>
         </div>
         <div class="actions-row">
-          <button class="btn-primary" type="submit" id="catSubmitBtn">إضافة تصنيف</button>
-          <button class="btn-secondary" type="button" id="catCancelBtn" style="display:none;" onclick="resetCategoryForm()">إلغاء التعديل</button>
-        </div>
-      </form>
-      <div class="cat-list" id="categoriesContainer"></div>
-    </div>
-
-    <!-- إضافة / تعديل صنف -->
-    <div class="card">
-      <h2 id="itemFormTitle">إضافة صنف جديد</h2>
-      <form id="itemForm" onsubmit="handleItemSubmit(event)">
-        <div class="grid">
-          <div>
-            <label for="itemName">اسم الصنف</label>
-            <input id="itemName" type="text" placeholder="مثال: بوكس الرواق" required />
-          </div>
-          <div>
-            <label for="itemCategory">التصنيف</label>
-            <select id="itemCategory" required></select>
-          </div>
-          <div>
-            <label for="itemPrice">السعر (ر.س)</label>
-            <input id="itemPrice" type="number" step="0.5" min="0" placeholder="58" required />
-          </div>
-          <div>
-            <label for="itemCalories">السعرات الحرارية</label>
-            <input id="itemCalories" type="number" min="0" placeholder="2080" />
-          </div>
-        </div>
-        <div style="margin-top:12px;">
-          <label for="itemDescription">الوصف / المكونات</label>
-          <input id="itemDescription" type="text" placeholder="مثال: 30 ورق عنب - 10 ملفوف - 8 كبة - 6 منتو" />
-        </div>
-        <div style="margin-top:12px;">
-          <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
-            <input id="itemAvailable" type="checkbox" checked style="width:auto;" />
-            <span>متوفر للطلب</span>
-          </label>
-        </div>
-        <div class="actions-row">
-          <button class="btn-primary" type="submit" id="itemSubmitBtn">إضافة الصنف</button>
-          <button class="btn-secondary" type="button" id="itemCancelBtn" style="display:none;" onclick="resetItemForm()">إلغاء التعديل</button>
-        </div>
-        <div class="status-msg" id="statusMsg"></div>
-      </form>
-    </div>
-
-    <!-- جدول الأصناف -->
-    <div class="card">
-      <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center;">
-        <h2 style="margin:0;">قائمة الأصناف (<span id="itemsCount">0</span>)</h2>
-        <div style="min-width:220px;">
-          <select id="filterCategory" onchange="renderAll()">
-            <option value="ALL">كل التصنيفات</option>
-          </select>
+          <button class="btn-primary" type="button" onclick="saveBranchInfo()">حفظ بيانات الفرع</button>
         </div>
       </div>
 
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>الصنف</th>
-              <th>التصنيف</th>
-              <th>الوصف</th>
-              <th>السعر</th>
-              <th>السعرات</th>
-              <th>الحالة</th>
-              <th>الإجراءات</th>
-            </tr>
-          </thead>
-          <tbody id="itemsTableBody"></tbody>
-        </table>
+      <div class="card">
+        <h2>إضافة حي جديد في جدة</h2>
+        <form onsubmit="handleAddDistrict(event)">
+          <div class="grid">
+            <div>
+              <label for="distName">اسم الحي</label>
+              <input id="distName" type="text" placeholder="مثال: الصفا" required />
+            </div>
+            <div>
+              <label for="distCode">رمز الحي / العنوان الوطني</label>
+              <input id="distCode" type="text" placeholder="مثال: JDNZHA" />
+            </div>
+            <div>
+              <label for="distFee">رسوم التوصيل (ر.س)</label>
+              <input id="distFee" type="number" min="0" value="10" required />
+            </div>
+            <div>
+              <label for="distMin">الحد الأدنى للطلب (ر.س)</label>
+              <input id="distMin" type="number" min="0" value="10" required />
+            </div>
+          </div>
+          <div class="actions-row">
+            <button class="btn-primary" type="submit">+ إضافة حي</button>
+          </div>
+        </form>
+
+        <div style="overflow-x:auto; margin-top:14px;">
+          <table>
+            <thead>
+              <tr>
+                <th>الحي</th>
+                <th>الرمز</th>
+                <th>رسوم التوصيل</th>
+                <th>الحد الأدنى</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="districtsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 4. إعدادات التشغيل ==================== -->
+    <div id="tab-settings" class="tab-section">
+      <div class="card">
+        <h2>إعدادات التشغيل والتوصيل</h2>
+        <div class="grid">
+          <div>
+            <label for="prepTime">مدة التوصيل المتوقعة</label>
+            <input id="prepTime" type="text" value="35 - 45 دقيقة" />
+          </div>
+          <div>
+            <label for="contactPhone">رقم التواصل / واتساب الفرع</label>
+            <input id="contactPhone" type="text" placeholder="05xxxxxxxx" />
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:18px; margin-top:14px;">
+          <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+            <input id="enableDelivery" type="checkbox" checked style="width:auto;" />
+            <span>تفعيل خدمة التوصيل</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+            <input id="enablePickup" type="checkbox" checked style="width:auto;" />
+            <span>تفعيل الاستلام من الفرع</span>
+          </label>
+        </div>
+        <div class="actions-row">
+          <button class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button>
+        </div>
       </div>
     </div>
   </div>
 
+  <div class="status-toast" id="statusToast"></div>
+
   <script src="./store.js"></script>
   <script>
-    const DATA_CACHE_KEY = (typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'ALREWAQ_STORE_V2') + '_DATA';
+    const DATA_CACHE_KEY = (typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'ALREWAQ_STORE_V2') + '_FULL_STATE';
 
     let state = {
+      storeOpen: true,
       categories: [],
-      items: []
+      subItems: [],
+      items: [],
+      branch: { name: 'فرع الصفا', address: 'جدة - حي الصفا' },
+      districts: [
+        { id: 'd-safa', name: 'الصفا', code: 'SAFA', fee: 10, minOrder: 10 },
+        { id: 'd-marwah', name: 'المروة', code: 'MARWAH', fee: 15, minOrder: 15 }
+      ],
+      settings: {
+        prepTime: '35 - 45 دقيقة',
+        phone: '',
+        delivery: true,
+        pickup: true
+      }
     };
 
     let editingCategoryId = null;
@@ -154,6 +380,14 @@
           }))
         : [];
 
+      const subs = (typeof initialSubItems !== 'undefined' && Array.isArray(initialSubItems))
+        ? initialSubItems.map((s, idx) => ({
+            id: s.id || `sub-${Date.now()}-${idx}`,
+            name: s.name || 'مكون',
+            available: s.available !== false
+          }))
+        : [];
+
       const items = Array.isArray(initialMenuItems)
         ? initialMenuItems.map((it, idx) => ({
             id: it.id || `item-${Date.now()}-${idx}`,
@@ -162,11 +396,28 @@
             description: it.description || '',
             price: Number(it.price) || 0,
             calories: Number(it.calories) || 0,
-            available: it.available !== false
+            available: it.available !== false,
+            components: Array.isArray(it.components) ? [...it.components] : []
           }))
         : [];
 
-      return { categories: cats, items };
+      return {
+        storeOpen: true,
+        categories: cats,
+        subItems: subs,
+        items,
+        branch: { name: 'فرع الصفا', address: 'جدة - حي الصفا' },
+        districts: [
+          { id: 'd-safa', name: 'الصفا', code: 'SAFA', fee: 10, minOrder: 10 },
+          { id: 'd-marwah', name: 'المروة', code: 'MARWAH', fee: 15, minOrder: 15 }
+        ],
+        settings: {
+          prepTime: '35 - 45 دقيقة',
+          phone: '',
+          delivery: true,
+          pickup: true
+        }
+      };
     }
 
     function loadState(forceDefault = false) {
@@ -176,7 +427,11 @@
           if (saved) {
             const parsed = JSON.parse(saved);
             if (Array.isArray(parsed.categories) && Array.isArray(parsed.items)) {
-              state = parsed;
+              state = {
+                ...cloneDefaultData(),
+                ...parsed,
+                subItems: Array.isArray(parsed.subItems) ? parsed.subItems : cloneDefaultData().subItems
+              };
               return;
             }
           }
@@ -192,25 +447,98 @@
       localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
     }
 
-    function showStatus(msg) {
-      const el = document.getElementById('statusMsg');
+    function toast(msg) {
+      const el = document.getElementById('statusToast');
       el.textContent = msg;
-      setTimeout(() => {
-        if (el.textContent === msg) el.textContent = '';
-      }, 3000);
+      el.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function toggleStoreOpen() {
+      state.storeOpen = !state.storeOpen;
+      saveState();
+      renderStoreStatus();
+      toast(state.storeOpen ? 'تم فتح المطعم لاستقبال الطلبات' : 'تم إغلاق استقبال الطلبات مؤقتاً');
+    }
+
+    function renderStoreStatus() {
+      const btn = document.getElementById('storeStatusBtn');
+      if (state.storeOpen) {
+        btn.className = 'btn-success';
+        btn.textContent = 'المطعم مفتوح (يستقبل الطلبات)';
+      } else {
+        btn.className = 'btn-danger';
+        btn.textContent = 'المطعم مغلق حالياً';
+      }
     }
 
     function resetToDefault() {
-      if (!confirm('هل تريد استعادة التصنيفات والأصناف الافتراضية من store.js؟')) return;
+      if (!confirm('هل تريد استعادة التصنيفات والأصناف والمكونات الافتراضية من store.js؟')) return;
       editingCategoryId = null;
       editingItemId = null;
+      loadState(true);
       resetCategoryForm();
       resetItemForm();
-      loadState(true);
       renderAll();
-      showStatus('تمت استعادة القائمة الافتراضية بنجاح.');
+      toast('تمت استعادة البيانات الافتراضية بنجاح');
     }
 
+    // --- المكونات الفرعية ---
+    function toggleSubItem(id) {
+      const sub = state.subItems.find(s => s.id === id);
+      if (!sub) return;
+      sub.available = !sub.available;
+      saveState();
+      renderSubItems();
+      renderItems();
+      toast(`${sub.name}: ${sub.available ? 'متوفر الآن' : 'تم الإيقاف مؤقتاً'}`);
+    }
+
+    function handleAddSubItem(e) {
+      e.preventDefault();
+      const input = document.getElementById('newSubItemName');
+      const name = input.value.trim();
+      if (!name) return;
+      const id = 'sub-' + Date.now();
+      state.subItems.push({ id, name, available: true });
+      input.value = '';
+      saveState();
+      renderSubItems();
+      renderComponentCheckboxes(getSelectedComponentIds());
+      toast('تمت إضافة المكوّن الفرعي');
+    }
+
+    function renderSubItems() {
+      const container = document.getElementById('subItemsContainer');
+      if (!state.subItems.length) {
+        container.innerHTML = '<span style="color:#cbb4b4;">لا توجد مكونات فرعية.</span>';
+        return;
+      }
+      container.innerHTML = state.subItems.map(sub => {
+        const isAvailable = sub.available !== false;
+        return `
+          <div class="subitem-card ${isAvailable ? '' : 'off'}">
+            <div>
+              <div class="subitem-name">${escapeHtml(sub.name)}</div>
+              <small style="color:${isAvailable ? '#8ce99a' : '#ffa8a8'};">${isAvailable ? 'متوفر' : 'مقفل / غير متوفر'}</small>
+            </div>
+            <button type="button" class="btn-sm ${isAvailable ? 'btn-success' : 'btn-danger'}" onclick="toggleSubItem('${escapeJs(sub.id)}')">
+              ${isAvailable ? 'مفعّل' : 'مقفل'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- التصنيفات ---
     function getSortedCategories() {
       return [...state.categories].sort((a, b) => (Number(a.sortOrder) || 999) - (Number(b.sortOrder) || 999));
     }
@@ -220,7 +548,6 @@
       return found ? found.name : 'بدون تصنيف';
     }
 
-    // --- إدارة التصنيفات ---
     function handleCategorySubmit(e) {
       e.preventDefault();
       const name = document.getElementById('catName').value.trim();
@@ -233,11 +560,11 @@
           cat.name = name;
           cat.sortOrder = sortOrder;
         }
-        showStatus('تم تحديث التصنيف.');
+        toast('تم تحديث التصنيف');
       } else {
-        const id = 'cat-' + name.toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '-') + '-' + Date.now().toString().slice(-4);
+        const id = 'cat-' + Date.now();
         state.categories.push({ id, name, sortOrder });
-        showStatus('تم إضافة التصنيف.');
+        toast('تم إضافة التصنيف');
       }
 
       saveState();
@@ -256,17 +583,16 @@
     }
 
     function deleteCategory(id) {
-      const hasItems = state.items.some(it => it.categoryId === id);
-      if (hasItems) {
-        alert('لا يمكن حذف تصنيف يحتوي على أصناف. انقل الأصناف أولاً أو عدّل تصنيفها.');
+      if (state.items.some(it => it.categoryId === id)) {
+        alert('لا يمكن حذف تصنيف يحتوي على أصناف. انقل الأصناف أولاً.');
         return;
       }
-      if (!confirm('هل أنت متأكد من حذف هذا التصنيف؟')) return;
+      if (!confirm('هل تريد حذف هذا التصنيف؟')) return;
       state.categories = state.categories.filter(c => c.id !== id);
       if (editingCategoryId === id) resetCategoryForm();
       saveState();
       renderAll();
-      showStatus('تم حذف التصنيف.');
+      toast('تم حذف التصنيف');
     }
 
     function resetCategoryForm() {
@@ -277,7 +603,29 @@
       document.getElementById('catCancelBtn').style.display = 'none';
     }
 
-    // --- إدارة الأصناف ---
+    // --- الأصناف ---
+    function getSelectedComponentIds() {
+      return Array.from(document.querySelectorAll('#itemComponentsSelector input[type="checkbox"]:checked'))
+        .map(cb => cb.value);
+    }
+
+    function renderComponentCheckboxes(selectedIds = []) {
+      const box = document.getElementById('itemComponentsSelector');
+      if (!state.subItems.length) {
+        box.innerHTML = '<span style="color:#cbb4b4; font-size:12px;">لا توجد مكونات فرعية.</span>';
+        return;
+      }
+      box.innerHTML = state.subItems.map(sub => {
+        const checked = selectedIds.includes(sub.id) ? 'checked' : '';
+        return `
+          <label class="comp-check">
+            <input type="checkbox" value="${escapeHtml(sub.id)}" ${checked} />
+            <span>${escapeHtml(sub.name)}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
     function handleItemSubmit(e) {
       e.preventDefault();
       const name = document.getElementById('itemName').value.trim();
@@ -286,24 +634,34 @@
       const calories = Number(document.getElementById('itemCalories').value) || 0;
       const description = document.getElementById('itemDescription').value.trim();
       const available = document.getElementById('itemAvailable').checked;
+      const components = getSelectedComponentIds();
 
       if (!name || !categoryId || Number.isNaN(price)) return;
 
       if (editingItemId) {
         const item = state.items.find(it => it.id === editingItemId);
         if (item) {
-          Object.assign(item, { name, categoryId, price, calories, description, available });
+          Object.assign(item, { name, categoryId, price, calories, description, available, components });
         }
-        showStatus('تم تحديث بيانات الصنف.');
+        toast('تم تحديث الصنف');
       } else {
         const id = 'item-' + Date.now();
-        state.items.push({ id, categoryId, name, description, price, calories, available });
-        showStatus('تم إضافة الصنف الجديد.');
+        state.items.push({ id, categoryId, name, description, price, calories, available, components });
+        toast('تم إضافة الصنف الجديد');
       }
 
       saveState();
       resetItemForm();
       renderAll();
+    }
+
+    function toggleItemAvailability(id) {
+      const item = state.items.find(it => it.id === id);
+      if (!item) return;
+      item.available = !(item.available !== false);
+      saveState();
+      renderItems();
+      toast(`${item.name}: ${item.available ? 'متوفر الآن' : 'تم إيقاف الصنف بالكامل'}`);
     }
 
     function editItem(id) {
@@ -317,6 +675,7 @@
       document.getElementById('itemCalories').value = item.calories || '';
       document.getElementById('itemDescription').value = item.description || '';
       document.getElementById('itemAvailable').checked = item.available !== false;
+      renderComponentCheckboxes(Array.isArray(item.components) ? item.components : []);
       document.getElementById('itemSubmitBtn').textContent = 'حفظ التعديلات';
       document.getElementById('itemCancelBtn').style.display = 'inline-block';
       document.getElementById('itemForm').scrollIntoView({ behavior: 'smooth' });
@@ -328,7 +687,7 @@
       if (editingItemId === id) resetItemForm();
       saveState();
       renderAll();
-      showStatus('تم حذف الصنف.');
+      toast('تم حذف الصنف');
     }
 
     function resetItemForm() {
@@ -339,30 +698,30 @@
       document.getElementById('itemSubmitBtn').textContent = 'إضافة الصنف';
       document.getElementById('itemCancelBtn').style.display = 'none';
       populateCategoryDropdowns();
+      renderComponentCheckboxes([]);
     }
 
-    // --- العرض ---
     function populateCategoryDropdowns() {
       const sortedCats = getSortedCategories();
       const selectEl = document.getElementById('itemCategory');
       const filterEl = document.getElementById('filterCategory');
-      const previousSelectVal = selectEl.value;
-      const previousFilterVal = filterEl.value;
+      const prevSelect = selectEl.value;
+      const prevFilter = filterEl.value;
 
       selectEl.innerHTML = sortedCats.length
         ? sortedCats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')
         : `<option value="">أضف تصنيفاً أولاً</option>`;
 
-      if (previousSelectVal && sortedCats.some(c => c.id === previousSelectVal)) {
-        selectEl.value = previousSelectVal;
+      if (prevSelect && sortedCats.some(c => c.id === prevSelect)) {
+        selectEl.value = prevSelect;
       }
 
       filterEl.innerHTML = `<option value="ALL">كل التصنيفات</option>` + sortedCats
         .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
         .join('');
 
-      if (previousFilterVal && (previousFilterVal === 'ALL' || sortedCats.some(c => c.id === previousFilterVal))) {
-        filterEl.value = previousFilterVal;
+      if (prevFilter && (prevFilter === 'ALL' || sortedCats.some(c => c.id === prevFilter))) {
+        filterEl.value = prevFilter;
       }
     }
 
@@ -397,32 +756,125 @@
       const tbody = document.getElementById('itemsTableBody');
 
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#cbb4b4;">لا توجد أصناف مطابقة.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#cbb4b4;">لا توجد أصناف مطابقة.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = filtered.map(item => `
+      tbody.innerHTML = filtered.map(item => {
+        const isAvailable = item.available !== false;
+        const compBadges = (Array.isArray(item.components) && item.components.length)
+          ? item.components.map(cid => {
+              const sub = state.subItems.find(s => s.id === cid);
+              if (!sub) return '';
+              const subOk = sub.available !== false;
+              return `<span class="mini-tag ${subOk ? '' : 'disabled'}">${escapeHtml(sub.name)}</span>`;
+            }).join('')
+          : `<small style="color:#cbb4b4;">${escapeHtml(item.description || '-')}</small>`;
+
+        return `
+          <tr>
+            <td>
+              <strong>${escapeHtml(item.name)}</strong>
+              ${item.description ? `<div style="font-size:12px; color:#bfa6a6;">${escapeHtml(item.description)}</div>` : ''}
+            </td>
+            <td><span class="badge">${escapeHtml(getCategoryName(item.categoryId))}</span></td>
+            <td>${compBadges}</td>
+            <td>${Number(item.price)} ر.س</td>
+            <td>
+              <button type="button" class="btn-sm ${isAvailable ? 'btn-success' : 'btn-danger'}" onclick="toggleItemAvailability('${escapeJs(item.id)}')">
+                ${isAvailable ? 'متوفر (اضغط للإيقاف)' : 'مقفل بالكامل'}
+              </button>
+            </td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn-secondary btn-sm" type="button" onclick="editItem('${escapeJs(item.id)}')">تعديل</button>
+                <button class="btn-danger btn-sm" type="button" onclick="deleteItem('${escapeJs(item.id)}')">حذف</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // --- الفروع والأحياء ---
+    function saveBranchInfo() {
+      state.branch.name = document.getElementById('branchName').value.trim();
+      state.branch.address = document.getElementById('branchAddress').value.trim();
+      saveState();
+      toast('تم حفظ بيانات الفرع');
+    }
+
+    function handleAddDistrict(e) {
+      e.preventDefault();
+      const name = document.getElementById('distName').value.trim();
+      const code = document.getElementById('distCode').value.trim();
+      const fee = Number(document.getElementById('distFee').value) || 0;
+      const minOrder = Number(document.getElementById('distMin').value) || 0;
+      if (!name) return;
+      state.districts.push({ id: 'dist-' + Date.now(), name, code, fee, minOrder });
+      e.target.reset();
+      saveState();
+      renderDistricts();
+      toast('تمت إضافة الحي');
+    }
+
+    function deleteDistrict(id) {
+      state.districts = state.districts.filter(d => d.id !== id);
+      saveState();
+      renderDistricts();
+      toast('تم حذف الحي');
+    }
+
+    function renderDistricts() {
+      document.getElementById('branchName').value = state.branch.name || '';
+      document.getElementById('branchAddress').value = state.branch.address || '';
+      const tbody = document.getElementById('districtsTableBody');
+      if (!state.districts.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#cbb4b4;">لا توجد أحياء مضافة.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.districts.map(d => `
         <tr>
-          <td><strong>${escapeHtml(item.name)}</strong></td>
-          <td><span class="badge">${escapeHtml(getCategoryName(item.categoryId))}</span></td>
-          <td>${escapeHtml(item.description || '-')}</td>
-          <td>${Number(item.price)} ر.س</td>
-          <td>${item.calories ? Number(item.calories) : '-'}</td>
-          <td>${item.available !== false ? 'متوفر' : 'غير متوفر'}</td>
-          <td>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button class="btn-secondary btn-sm" type="button" onclick="editItem('${escapeJs(item.id)}')">تعديل</button>
-              <button class="btn-danger btn-sm" type="button" onclick="deleteItem('${escapeJs(item.id)}')">حذف</button>
-            </div>
-          </td>
+          <td><strong>${escapeHtml(d.name)}</strong></td>
+          <td>${escapeHtml(d.code || '-')}</td>
+          <td>${Number(d.fee)} ر.س</td>
+          <td>${Number(d.minOrder)} ر.س</td>
+          <td><button class="btn-danger btn-sm" type="button" onclick="deleteDistrict('${escapeJs(d.id)}')">حذف</button></td>
         </tr>
       `).join('');
     }
 
+    // --- إعدادات التشغيل ---
+    function saveOperationalSettings() {
+      state.settings.prepTime = document.getElementById('prepTime').value.trim();
+      state.settings.phone = document.getElementById('contactPhone').value.trim();
+      state.settings.delivery = document.getElementById('enableDelivery').checked;
+      state.settings.pickup = document.getElementById('enablePickup').checked;
+      saveState();
+      toast('تم حفظ إعدادات التشغيل');
+    }
+
+    function renderSettings() {
+      document.getElementById('prepTime').value = state.settings.prepTime || '';
+      document.getElementById('contactPhone').value = state.settings.phone || '';
+      document.getElementById('enableDelivery').checked = state.settings.delivery !== false;
+      document.getElementById('enablePickup').checked = state.settings.pickup !== false;
+    }
+
+    function filterOrders(status, btn) {
+      document.querySelectorAll('#tab-orders .filter-pills button').forEach(b => b.className = 'btn-secondary btn-sm');
+      btn.className = 'btn-primary btn-sm';
+    }
+
     function renderAll() {
+      renderStoreStatus();
       populateCategoryDropdowns();
+      renderSubItems();
       renderCategories();
+      renderComponentCheckboxes(editingItemId ? getSelectedComponentIds() : []);
       renderItems();
+      renderDistricts();
+      renderSettings();
     }
 
     function escapeHtml(str) {
