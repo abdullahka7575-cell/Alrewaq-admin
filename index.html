@@ -3,1677 +3,902 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الرواق العنابي — نظام الطلبات والكاشير</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Tajawal & Cairo -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
-  <!-- Font Awesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Tajawal', 'sans-serif'],
-          },
-          colors: {
-            annabi: {
-              950: '#160609',
-              900: '#240a0f',
-              800: '#381018',
-              700: '#521723',
-              600: '#721f30',
-            },
-            gold: {
-              400: '#facc15',
-              500: '#eab308',
-              600: '#ca8a04',
-            }
-          }
-        }
-      }
-    }
-  </script>
-
+  <title>الرواق العنابي — الكاشير والإدارة (فرع الصفا)</title>
   <style>
+    :root {
+      --bg-main: #1b0b10;
+      --bg-card: #281118;
+      --bg-input: #361721;
+      --gold: #f5b942;
+      --gold-hover: #ffca5c;
+      --green: #16a34a;
+      --red: #dc2626;
+      --text-main: #fff8f0;
+      --text-muted: #d6bfc4;
+      --border: #4d222f;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+
     body {
-      font-family: 'Tajawal', sans-serif;
-      background-color: #160609;
-      color: #f8fafc;
-      overflow-x: hidden;
+      margin: 0;
+      background: var(--bg-main);
+      color: var(--text-main);
+      padding: 16px;
     }
 
-    /* شريط تمرير أنيق */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #240a0f;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #521723;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #eab308;
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
     }
 
-    /* وميض الطلب الجديد */
-    @keyframes pulseBorder {
-      0%, 100% {
-        box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7);
-        border-color: #eab308;
-      }
-      50% {
-        box-shadow: 0 0 0 8px rgba(234, 179, 8, 0);
-        border-color: #ef4444;
-      }
-    }
-    .new-order-alert {
-      animation: pulseBorder 1.5s infinite;
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      color: var(--gold);
     }
 
-    /* =========================================================
-       إعدادات الطباعة الحرارية المباشرة (80mm بدون هوامش)
-       متوافقة مع أجهزة نقاط البيع (هنقرستيشن / تويو / كيتا)
-       ========================================================= */
-    #thermal-receipt-area {
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .tab-btn.active {
+      background: var(--gold);
+      color: #1b0b10;
+      border-color: var(--gold);
+    }
+
+    .section-panel {
       display: none;
     }
 
-    @media print {
-      @page {
-        size: 80mm auto;
-        margin: 0mm !important;
-      }
+    .section-panel.active {
+      display: block;
+    }
 
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card h2, .card h3 {
+      margin-top: 0;
+      color: var(--gold);
+    }
+
+    .status-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
+    .status-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 9px;
+      padding: 9px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+
+    .btn-open { background: var(--green); }
+    .btn-closed { background: var(--red); }
+    .btn-gold { background: var(--gold); color: #1b0b10; }
+    .btn-dark { background: #4a2330; color: var(--text-main); }
+
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    input, select {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      font-size: 0.95rem;
+    }
+
+    .districts-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .districts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+      max-height: 420px;
+      overflow-y: auto;
+      padding-left: 4px;
+    }
+
+    .district-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: #fff;
+    }
+
+    .district-btn.active { background: rgba(22, 163, 74, 0.28); border-color: var(--green); }
+    .district-btn.inactive { background: rgba(220, 38, 38, 0.22); border-color: var(--red); color: #f3c6c6; }
+
+    .category-group {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    .category-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+    }
+
+    .menu-item-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-top {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .item-thumb {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #1b0b10;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .item-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+    }
+
+    .orders-columns {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .order-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .order-card.new-alert {
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 12px rgba(245, 185, 66, 0.35);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: var(--gold);
+      color: #1b0b10;
+    }
+
+    /* إعدادات الطباعة الحرارية المباشرة 80mm بدون هوامش أو ترويسات متصفح */
+    #thermal-receipt {
+      display: none;
+    }
+
+    @page {
+      size: 80mm auto;
+      margin: 0;
+    }
+
+    @media print {
       html, body {
         width: 80mm !important;
         margin: 0 !important;
         padding: 0 !important;
         background: #ffffff !important;
         color: #000000 !important;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
       }
 
-      /* إخفاء كل واجهات التطبيق عند الطباعة */
-      #app-shell, #toast-container, #item-modal, #cart-drawer {
-        display: none !important;
+      body * {
+        visibility: hidden !important;
       }
 
-      /* إظهار إيصال الفاتورة الحرارية فقط */
-      #thermal-receipt-area {
+      #thermal-receipt,
+      #thermal-receipt * {
+        visibility: visible !important;
+      }
+
+      #thermal-receipt {
         display: block !important;
-        width: 76mm !important;
-        margin: 0 auto !important;
-        padding: 2mm 1mm !important;
-        background: #ffffff !important;
-        color: #000000 !important;
-        font-family: 'Tajawal', sans-serif !important;
-        font-size: 12px !important;
-        line-height: 1.4 !important;
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 80mm;
+        padding: 3mm;
+        font-size: 12px;
+        line-height: 1.45;
+        color: #000 !important;
+        background: #fff !important;
       }
 
-      #thermal-receipt-area * {
-        color: #000000 !important;
-        border-color: #000000 !important;
-      }
+      .receipt-center { text-align: center; }
+      .receipt-line { border-top: 1px dashed #000; margin: 6px 0; }
+      .receipt-row { display: flex; justify-content: space-between; margin: 3px 0; }
     }
   </style>
 </head>
-<body class="min-h-screen selection:bg-gold-500 selection:text-annabi-950">
+<body>
 
-  <!-- منطقة الفاتورة الحرارية (تظهر فقط عند الطباعة) -->
-  <div id="thermal-receipt-area"></div>
-
-  <!-- حاوية الإشعارات العائمة (بديل alert) -->
-  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
-
-  <!-- الهيكل الرئيسي للتطبيق -->
-  <div id="app-shell" class="min-h-screen flex flex-col">
-
-    <!-- الشريط العلوي (Header) -->
-    <header class="sticky top-0 z-40 bg-annabi-900/95 backdrop-blur-md border-b border-annabi-700/70 shadow-lg">
-      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <!-- الشعار واسم المطعم -->
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center text-annabi-950 font-black text-xl shadow-md">
-            <i class="fa-solid fa-crown"></i>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-black text-gold-400 tracking-wide">الرواق العنابي</h1>
-              <span id="store-status-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                مفتوح الآن
-              </span>
-            </div>
-            <p class="text-xs text-stone-300 flex items-center gap-1.5 mt-0.5">
-              <i class="fa-solid fa-location-dot text-gold-500"></i>
-              <span>جدة — حي الصفا</span>
-              <a href="https://maps.google.com/?q=Al+Safa+Jeddah" target="_blank" class="text-gold-400 underline hover:text-gold-300 mr-1">
-                (الموقع على الخريطة)
-              </a>
-            </p>
-          </div>
-        </div>
-
-        <!-- أزرار التبديل بين واجهة العميل ولوحة الكاشير + التنبيه الصوتي -->
-        <div class="flex items-center gap-2 flex-wrap">
-          <!-- زر التنبيه الصوتي -->
-          <button id="sound-toggle-btn" onclick="toggleSoundAlert()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all border bg-emerald-600/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-600/30" title="التنبيه الصوتي للطلبات الجديدة">
-            <i id="sound-icon" class="fa-solid fa-volume-high"></i>
-            <span id="sound-label">التنبيه مفعل</span>
-          </button>
-
-          <!-- التبديل بين الواجهات -->
-          <div class="bg-annabi-950 p-1 rounded-xl border border-annabi-700 flex items-center">
-            <button id="tab-customer-btn" onclick="switchMainView('customer')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-gold-500 text-annabi-950 shadow">
-              <i class="fa-solid fa-utensils ml-1"></i> منيو الطلبات
-            </button>
-            <button id="tab-pos-btn" onclick="switchMainView('pos')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-300 hover:text-white relative">
-              <i class="fa-solid fa-cash-register ml-1"></i> الكاشير والإدارة
-              <span id="new-orders-badge" class="hidden absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[11px] font-black flex items-center justify-center animate-bounce">0</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- =========================================================
-         1. واجهة العميل (Customer Ordering View)
-         ========================================================= -->
-    <main id="customer-view" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-28">
-      
-      <!-- بانر حالة المطعم وخيارات الاستلام / التوصيل -->
-      <div class="bg-annabi-900 border border-annabi-700/80 rounded-2xl p-4 mb-6 shadow-xl">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-gold-400">مرحباً بك في مطعم الرواق العنابي</h2>
-            <p class="text-xs sm:text-sm text-stone-300 mt-1">أشهى المأكولات الحجازية والشرقية الطازجة يومياً • الحد الأدنى للطلب <span class="text-gold-400 font-bold">30 ر.س</span></p>
-          </div>
-
-          <!-- اختيار نوع الطلب -->
-          <div class="flex items-center gap-2 bg-annabi-950 p-1.5 rounded-xl border border-annabi-700 self-start md:self-auto">
-            <button id="mode-pickup-btn" onclick="setOrderType('pickup')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-gold-500 text-annabi-950">
-              <i class="fa-solid fa-store ml-1"></i> استلام من الفرع
-            </button>
-            <button id="mode-delivery-btn" onclick="setOrderType('delivery')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-300 hover:text-white">
-              <i class="fa-solid fa-motorcycle ml-1"></i> توصيل للمنزل
-            </button>
-          </div>
-        </div>
-
-        <!-- تفاصيل التوصيل (تظهر عند اختيار التوصيل) -->
-        <div id="delivery-details-box" class="hidden mt-4 pt-4 border-t border-annabi-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-gold-400 mb-1">اختر الحي في جدة *</label>
-            <select id="customer-district" onchange="updateCartUI()" class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-gold-500">
-              <!-- يتم تعبئتها تلقائياً من الإعدادات -->
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-gold-400 mb-1">العنوان الوطني / وصف الموقع (إلزامي للتوصيل) *</label>
-            <input type="text" id="customer-national-address" placeholder="مثال: JEDD1234 - حي الصفا - شارع أم القرى" class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-gold-500" />
-          </div>
-        </div>
-      </div>
-
-      <!-- شريط التصنيفات الخمسة -->
-      <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-5 no-scrollbar" id="customer-categories-bar">
-        <!-- يتم توليد أزرار التصنيفات الخمسة برمجياً -->
-      </div>
-
-      <!-- شبكة عرض الأصناف -->
-      <div id="customer-menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <!-- بطاقات الأصناف -->
-      </div>
-    </main>
-
-    <!-- شريط السلة السفلي العائم للعميل -->
-    <div id="floating-cart-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-2xl">
-      <button onclick="openCartDrawer()" class="w-full bg-gradient-to-r from-gold-500 to-gold-600 hover:from-gold-400 hover:to-gold-500 text-annabi-950 font-black py-3.5 px-5 rounded-2xl shadow-2xl flex items-center justify-between transition-transform active:scale-[0.99]">
-        <div class="flex items-center gap-3">
-          <span id="cart-count-badge" class="bg-annabi-950 text-gold-400 w-8 h-8 rounded-xl flex items-center justify-center text-sm font-black">0</span>
-          <span class="text-sm sm:text-base">عرض سلة الطلبات وإتمام الطلب</span>
-        </div>
-        <div class="text-base sm:text-lg font-black">
-          <span id="cart-bar-total">0</span> <span class="text-xs">ر.س</span>
-        </div>
-      </button>
+  <header class="topbar">
+    <div>
+      <h1>الرواق العنابي — الكاشير والإدارة (فرع الصفا)</h1>
+      <small style="color: var(--text-muted);">لوحة الإدارة المستقلة | طباعة حرارية 80mm</small>
     </div>
 
-    <!-- =========================================================
-         2. لوحة تحكم الكاشير والإدارة (Cashier & Admin POS View)
-         ========================================================= -->
-    <main id="pos-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
-      
-      <!-- شريط التنقل الداخلي للكاشير والإدارة -->
-      <div class="flex flex-wrap items-center justify-between gap-3 bg-annabi-900 p-3 rounded-2xl border border-annabi-700 mb-5">
-        <div class="flex items-center gap-2 flex-wrap">
-          <button onclick="switchPosSubTab('orders')" id="pos-sub-orders" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gold-500 text-annabi-950 transition-all">
-            <i class="fa-solid fa-bell-concierge ml-1"></i> الطلبات الحية
-          </button>
-          <button onclick="switchPosSubTab('menu')" id="pos-sub-menu" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-annabi-950 text-stone-300 hover:text-white border border-annabi-700 transition-all">
-            <i class="fa-solid fa-list-check ml-1"></i> إدارة المنيو والصور
-          </button>
-          <button onclick="switchPosSubTab('settings')" id="pos-sub-settings" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-annabi-950 text-stone-300 hover:text-white border border-annabi-700 transition-all">
-            <i class="fa-solid fa-sliders ml-1"></i> إعدادات المطعم والأحياء
-          </button>
-        </div>
+    <nav class="nav-tabs">
+      <button class="tab-btn active" onclick="switchTab('orders-tab', this)">الطلبات المباشرة</button>
+      <button class="tab-btn" onclick="switchTab('menu-tab', this)">المنيو والتصنيفات</button>
+      <button class="tab-btn" onclick="switchTab('settings-tab', this)">إدارة المطعم والأحياء (116)</button>
+    </nav>
+  </header>
 
-        <!-- أزرار سريعة للكاشير -->
-        <div class="flex items-center gap-2 flex-wrap">
-          <button onclick="simulateIncomingOrder()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-600/20 text-amber-300 border border-amber-500/40 hover:bg-amber-600/30 transition-all">
-            <i class="fa-solid fa-vial ml-1"></i> محاكاة طلب جديد (اختبار الرنين)
-          </button>
-          <label class="flex items-center gap-2 bg-annabi-950 px-3 py-2 rounded-xl border border-annabi-700 cursor-pointer text-xs font-bold text-stone-200">
-            <input type="checkbox" id="auto-print-toggle" checked class="accent-gold-500 w-4 h-4">
-            <span>طباعة تلقائية للطلبات</span>
-          </label>
-        </div>
+  <!-- 1. قسم الطلبات المباشرة -->
+  <main id="orders-tab" class="section-panel active">
+    <div class="card" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+      <div>
+        <strong>تنبيه الطلبات الجديدة:</strong>
+        <span id="alert-status-text" style="color: var(--gold);">مفعل (صوت مستمر حتى القبول)</span>
       </div>
-
-      <!-- القسم الفرعي 1: الطلبات الحية (Live Orders) -->
-      <section id="pos-orders-section">
-        <!-- تنبيه صوتي نشط يظهر عند وجود طلبات جديدة غير مقبولة -->
-        <div id="active-alarm-banner" class="hidden bg-red-600/20 border-2 border-red-500 rounded-2xl p-4 mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center animate-ping">
-              <i class="fa-solid fa-bell"></i>
-            </div>
-            <div>
-              <h3 class="font-black text-red-300 text-sm sm:text-base">يوجد طلب جديد بانتظار القبول!</h3>
-              <p class="text-xs text-red-200">الرنين مستمر حتى يتم قبول الطلب أو إيقاف التنبيه.</p>
-            </div>
-          </div>
-          <button onclick="stopAlarmSound()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs sm:text-sm shadow">
-            <i class="fa-solid fa-bell-slash ml-1"></i> كتم الرنين الحالي
-          </button>
-        </div>
-
-        <!-- تقسيم الطلبات: عمود التوصيل وعمود الاستلام من الفرع -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <!-- عمود طلبات الاستلام من الفرع -->
-          <div class="bg-annabi-900/60 border border-annabi-700/70 rounded-2xl p-4">
-            <div class="flex items-center justify-between pb-3 mb-4 border-b border-annabi-800">
-              <h3 class="font-extrabold text-gold-400 text-base flex items-center gap-2">
-                <i class="fa-solid fa-store"></i> طلبات الاستلام من الفرع
-              </h3>
-              <span id="pickup-orders-count" class="px-2.5 py-0.5 rounded-full bg-annabi-800 text-gold-400 text-xs font-bold">0</span>
-            </div>
-            <div id="pickup-orders-list" class="space-y-3">
-              <!-- بطاقات طلبات الاستلام -->
-            </div>
-          </div>
-
-          <!-- عمود طلبات التوصيل -->
-          <div class="bg-annabi-900/60 border border-annabi-700/70 rounded-2xl p-4">
-            <div class="flex items-center justify-between pb-3 mb-4 border-b border-annabi-800">
-              <h3 class="font-extrabold text-emerald-400 text-base flex items-center gap-2">
-                <i class="fa-solid fa-motorcycle"></i> طلبات التوصيل للمنازل
-              </h3>
-              <span id="delivery-orders-count" class="px-2.5 py-0.5 rounded-full bg-annabi-800 text-emerald-400 text-xs font-bold">0</span>
-            </div>
-            <div id="delivery-orders-list" class="space-y-3">
-              <!-- بطاقات طلبات التوصيل -->
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- القسم الفرعي 2: إدارة المنيو والصور (Menu Management) -->
-      <section id="pos-menu-section" class="hidden space-y-6">
-        <!-- نموذج إضافة / تعديل صنف -->
-        <div class="bg-annabi-900 border border-annabi-700 rounded-2xl p-5 shadow-xl">
-          <div class="flex items-center justify-between mb-4 pb-3 border-b border-annabi-800">
-            <h3 id="menu-form-title" class="text-base sm:text-lg font-black text-gold-400">
-              <i class="fa-solid fa-plus-circle ml-1"></i> إضافة صنف جديد للمنيو
-            </h3>
-            <button id="cancel-edit-btn" onclick="resetMenuForm()" class="hidden px-3 py-1.5 rounded-lg bg-stone-700 text-xs font-bold text-white hover:bg-stone-600">
-              إلغاء التعديل
-            </button>
-          </div>
-
-          <form id="menu-item-form" onsubmit="saveMenuItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <input type="hidden" id="edit-item-id" value="" />
-
-            <div>
-              <label class="block text-xs font-bold text-stone-300 mb-1">اسم الصنف *</label>
-              <input type="text" id="item-name" required placeholder="مثال: منتو، ورق عنب، كبة..." class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-gold-500 focus:outline-none" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-stone-300 mb-1">التصنيف *</label>
-              <select id="item-category" required class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-gold-500 focus:outline-none">
-                <option value="ورق عنب وملفوف">ورق عنب وملفوف</option>
-                <option value="المقليات">المقليات</option>
-                <option value="منتو">منتو</option>
-                <option value="فتة">فتة</option>
-                <option value="البوكسات">البوكسات</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-stone-300 mb-1">السعر الأساسي / الحجم الصغير (ر.س) *</label>
-              <input type="number" id="item-price" required min="1" step="0.5" placeholder="25" class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-gold-500 focus:outline-none" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-stone-300 mb-1">سعر الحجم الكبير (اختياري - للفتة أو الصحون)</label>
-              <input type="number" id="item-price-large" min="0" step="0.5" placeholder="اتركه فارغاً إذا كان سعر واحد" class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-gold-500 focus:outline-none" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-stone-300 mb-1">السعرات الحرارية (اختياري)</label>
-              <input type="number" id="item-calories" min="0" placeholder="450" class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-gold-500 focus:outline-none" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-gold-400 mb-1">رابط الصورة (Image URL) أو اختر صورة</label>
-              <div class="flex items-center gap-2">
-                <input type="text" id="item-image-url" oninput="previewItemImage()" placeholder="https://example.com/image.jpg" class="flex-1 bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-gold-500 focus:outline-none" />
-                <label class="px-3 py-2.5 rounded-xl bg-annabi-800 hover:bg-annabi-700 border border-annabi-600 text-xs font-bold text-gold-400 cursor-pointer shrink-0" title="رفع صورة من الجهاز">
-                  <i class="fa-solid fa-upload"></i>
-                  <input type="file" accept="image/*" onchange="handleImageFileUpload(event)" class="hidden" />
-                </label>
-              </div>
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-stone-300 mb-1">وصف الصنف ومكوناته</label>
-              <input type="text" id="item-desc" placeholder="وصف مختصر يظهر للعميل تحت اسم الصنف..." class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2.5 text-sm text-white focus:border-gold-500 focus:outline-none" />
-            </div>
-
-            <div class="flex items-center justify-between gap-3 bg-annabi-950 p-2.5 rounded-xl border border-annabi-800">
-              <div class="flex items-center gap-3">
-                <img id="item-image-preview" src="https://placehold.co/100x100/381018/eab308?text=صورة" alt="معاينة" class="w-12 h-12 rounded-lg object-cover border border-annabi-700" />
-                <label class="flex items-center gap-2 text-xs font-bold text-stone-200 cursor-pointer">
-                  <input type="checkbox" id="item-has-flavors" checked class="accent-gold-500 w-4 h-4">
-                  <span>تفعيل خيارات النكهة (عادي / سبايسي / ميكس)</span>
-                </label>
-              </div>
-            </div>
-
-            <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
-              <button type="submit" class="px-6 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-annabi-950 font-black text-sm shadow-lg transition-all">
-                <i class="fa-solid fa-floppy-disk ml-1"></i> حفظ الصنف في المنيو
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- فلتر وعرض الأصناف الحالية في الإدارة -->
-        <div class="bg-annabi-900 border border-annabi-700 rounded-2xl p-5">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 class="text-base font-black text-gold-400">قائمة الأصناف الحالية</h3>
-            <select id="admin-category-filter" onchange="renderAdminMenu()" class="bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-white">
-              <option value="ALL">كل التصنيفات (5 تصنيفات)</option>
-              <option value="ورق عنب وملفوف">ورق عنب وملفوف</option>
-              <option value="المقليات">المقليات</option>
-              <option value="منتو">منتو</option>
-              <option value="فتة">فتة</option>
-              <option value="البوكسات">البوكسات</option>
-            </select>
-          </div>
-
-          <div id="admin-menu-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <!-- قائمة الأصناف للإدارة -->
-          </div>
-        </div>
-      </section>
-
-      <!-- القسم الفرعي 3: إعدادات المطعم والأحياء (Settings) -->
-      <section id="pos-settings-section" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <!-- حالة المطعم وساعات العمل -->
-        <div class="bg-annabi-900 border border-annabi-700 rounded-2xl p-5 space-y-4">
-          <h3 class="text-base font-black text-gold-400 border-b border-annabi-800 pb-3">
-            <i class="fa-solid fa-clock ml-1"></i> حالة المطعم وساعات العمل
-          </h3>
-          
-          <div class="flex items-center justify-between bg-annabi-950 p-3.5 rounded-xl border border-annabi-800">
-            <div>
-              <p class="font-bold text-sm text-white">حالة استقبال الطلبات اليدوية</p>
-              <p class="text-xs text-stone-400">يمكنك إغلاق استقبال الطلبات مؤقتاً في أوقات الذروة</p>
-            </div>
-            <button id="toggle-store-open-btn" onclick="toggleStoreOpen()" class="px-4 py-2 rounded-xl font-bold text-xs bg-emerald-600 text-white">
-              المطعم مفتوح
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-stone-300 mb-1">الحد الأدنى للطلب (ر.س)</label>
-              <input type="number" id="setting-min-order" value="30" onchange="saveStoreSettings()" class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2 text-sm text-white" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-stone-300 mb-1">ساعات العمل المعروضة</label>
-              <input type="text" id="setting-hours" value="يومياً من 1:00 ظهراً إلى 1:00 ليلاً" onchange="saveStoreSettings()" class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2 text-sm text-white" />
-            </div>
-          </div>
-        </div>
-
-        <!-- إدارة أحياء التوصيل في جدة -->
-        <div class="bg-annabi-900 border border-annabi-700 rounded-2xl p-5 space-y-4">
-          <h3 class="text-base font-black text-gold-400 border-b border-annabi-800 pb-3">
-            <i class="fa-solid fa-map-location-dot ml-1"></i> أحياء التوصيل ورسومها (جدة)
-          </h3>
-          <div id="districts-settings-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
-            <!-- قائمة الأحياء -->
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- =========================================================
-       نافذة تخصيص الصنف قبل الإضافة للسلة (Item Customization Modal)
-       ========================================================= -->
-  <div id="item-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-annabi-900 border border-annabi-700 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
-      <div class="relative h-44 bg-annabi-950">
-        <img id="modal-item-img" src="" alt="" class="w-full h-full object-cover" />
-        <button onclick="closeItemModal()" class="absolute top-3 left-3 w-9 h-9 rounded-full bg-black/70 text-white hover:bg-red-600 flex items-center justify-center transition-colors">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-gold" onclick="simulateIncomingOrder()">+ محاكاة طلب جديد (تجربة الصوت والطباعة)</button>
+        <button class="btn btn-dark" onclick="stopOrderAlarm()">إيقاف رنين التنبيه</button>
       </div>
+    </div>
 
-      <div class="p-5 space-y-4">
-        <div>
-          <span id="modal-item-cat" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gold-500/20 text-gold-400"></span>
-          <h3 id="modal-item-name" class="text-xl font-black text-white mt-1"></h3>
-          <p id="modal-item-desc" class="text-xs text-stone-300 mt-1"></p>
+    <div class="orders-columns">
+      <section class="card">
+        <h3>طلبات التوصيل (مندوب)</h3>
+        <div id="delivery-orders-list"></div>
+      </section>
+
+      <section class="card">
+        <h3>طلبات الاستلام من الفرع (الصفا)</h3>
+        <div id="pickup-orders-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 2. قسم المنيو والتصنيفات -->
+  <section id="menu-tab" class="section-panel">
+    <div class="card">
+      <h2 id="form-title">إضافة / تعديل صنف في المنيو</h2>
+      <form id="menu-form" class="grid-form" onsubmit="saveMenuItem(event)">
+        <input type="hidden" id="edit-item-id" />
+
+        <label>
+          التصنيف:
+          <select id="item-category" required>
+            <option value="المقليات">المقليات</option>
+            <option value="ورق عنب وملفوف">ورق عنب وملفوف</option>
+            <option value="منتو">منتو</option>
+            <option value="فتة">فتة</option>
+            <option value="البوكسات">البوكسات</option>
+          </select>
+        </label>
+
+        <label>
+          اسم الصنف:
+          <input type="text" id="item-name" placeholder="مثال: منتو" required />
+        </label>
+
+        <label>
+          السعر (ر.س):
+          <input type="number" id="item-price" step="0.5" min="0" required />
+        </label>
+
+        <label>
+          خيار التحضير:
+          <select id="item-spice">
+            <option value="عادي">عادي</option>
+            <option value="سبايسي">سبايسي</option>
+            <option value="ميكس (نصف عادي ونصف سبايسي)">ميكس (نصف عادي ونصف سبايسي)</option>
+          </select>
+        </label>
+
+        <label>
+          رابط صورة الصنف (اختياري):
+          <input type="url" id="item-image-url" placeholder="https://..." />
+        </label>
+
+        <label>
+          أو رفع صورة من الجهاز:
+          <input type="file" id="item-image-file" accept="image/*" onchange="previewUploadedImage(event)" />
+        </label>
+
+        <div style="display:flex; gap:8px; align-items:center;">
+          <img id="form-image-preview" class="item-thumb" style="display:none;" alt="معاينة" />
+          <button type="submit" class="btn btn-gold">حفظ الصنف</button>
+          <button type="button" class="btn btn-dark" onclick="resetMenuForm()">إلغاء</button>
         </div>
+      </form>
+    </div>
 
-        <!-- اختيار الحجم (إذا كان متوفراً مثل الفتة) -->
-        <div id="modal-size-section" class="hidden space-y-2">
-          <label class="block text-xs font-bold text-gold-400">اختر الحجم:</label>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="size-small-btn" onclick="selectModalSize('small')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-gold-500 text-annabi-950 border-gold-500">
-              صغير (<span id="size-small-price">0</span> ر.س)
-            </button>
-            <button type="button" id="size-large-btn" onclick="selectModalSize('large')" class="py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-annabi-950 text-stone-300 border-annabi-700">
-              كبير (<span id="size-large-price">0</span> ر.س)
-            </button>
+    <div id="menu-categories-container"></div>
+  </section>
+
+  <!-- 3. قسم إدارة المطعم والتوصيل وأحياء جدة (116 حي) -->
+  <section id="settings-tab" class="section-panel">
+    <div class="card">
+      <h2>حالة التشغيل والتوصيل — فرع الصفا</h2>
+      <div class="status-controls">
+        <div class="status-box">
+          <div>
+            <strong>حالة المطعم</strong><br />
+            <small id="store-status-desc" style="color:var(--text-muted);">المطعم يستقبل الطلبات</small>
           </div>
+          <button id="store-toggle-btn" class="btn btn-open" onclick="toggleStoreOpen()">مفتوح</button>
         </div>
 
-        <!-- اختيار النكهة: عادي / سبايسي / ميكس (نصف عادي ونصف سبايسي) -->
-        <div id="modal-flavor-section" class="space-y-2">
-          <label class="block text-xs font-bold text-gold-400">اختر النكهة / التحضير:</label>
-          <div class="grid grid-cols-1 gap-2">
-            <button type="button" onclick="selectModalFlavor('عادي')" class="flavor-option-btn text-right py-2.5 px-3.5 rounded-xl border text-xs font-bold transition-all bg-gold-500 text-annabi-950 border-gold-500" data-flavor="عادي">
-              <i class="fa-solid fa-check-circle ml-1"></i> عادي
-            </button>
-            <button type="button" onclick="selectModalFlavor('سبايسي')" class="flavor-option-btn text-right py-2.5 px-3.5 rounded-xl border text-xs font-bold transition-all bg-annabi-950 text-stone-300 border-annabi-700" data-flavor="سبايسي">
-              <i class="fa-solid fa-pepper-hot ml-1 text-red-400"></i> سبايسي
-            </button>
-            <button type="button" onclick="selectModalFlavor('ميكس (نصف عادي ونصف سبايسي)')" class="flavor-option-btn text-right py-2.5 px-3.5 rounded-xl border text-xs font-bold transition-all bg-annabi-950 text-stone-300 border-annabi-700" data-flavor="ميكس (نصف عادي ونصف سبايسي)">
-              <i class="fa-solid fa-circle-half-stroke ml-1 text-amber-400"></i> ميكس <span class="opacity-85 font-normal">(نصف عادي ونصف سبايسي)</span>
-            </button>
+        <div class="status-box">
+          <div>
+            <strong>طلب التوصيل</strong><br />
+            <small id="delivery-status-desc" style="color:var(--text-muted);">التوصيل متاح للأحياء المفعلة</small>
           </div>
+          <button id="delivery-toggle-btn" class="btn btn-open" onclick="toggleDeliveryOpen()">مفتوح</button>
         </div>
 
-        <!-- ملاحظات إضافية -->
-        <div>
-          <label class="block text-xs font-bold text-stone-300 mb-1">ملاحظات خاصة على الصنف (اختياري):</label>
-          <input type="text" id="modal-item-notes" placeholder="مثال: زيادة دبس رمان، بدون بصل..." class="w-full bg-annabi-950 border border-annabi-700 rounded-xl px-3 py-2 text-xs text-white focus:border-gold-500 focus:outline-none" />
-        </div>
-
-        <!-- الكمية وزر الإضافة -->
-        <div class="flex items-center gap-3 pt-2">
-          <div class="flex items-center bg-annabi-950 border border-annabi-700 rounded-xl p-1">
-            <button type="button" onclick="changeModalQty(-1)" class="w-9 h-9 rounded-lg bg-annabi-800 text-white font-black hover:bg-annabi-700">-</button>
-            <span id="modal-item-qty" class="w-10 text-center font-black text-sm">1</span>
-            <button type="button" onclick="changeModalQty(1)" class="w-9 h-9 rounded-lg bg-annabi-800 text-white font-black hover:bg-annabi-700">+</button>
+        <div class="status-box">
+          <div>
+            <strong>الحد الأدنى للطلب (ر.س)</strong><br />
+            <small style="color:var(--text-muted);">الصفا: 10 ر.س | المروة: 15 ر.س</small>
           </div>
-          <button type="button" onclick="confirmAddToCart()" class="flex-1 bg-gold-500 hover:bg-gold-400 text-annabi-950 font-black py-3 px-4 rounded-xl text-sm shadow-lg transition-all">
-            إضافة للسلة • <span id="modal-total-price">0</span> ر.س
-          </button>
+          <input type="number" id="min-order-input" style="width:90px;" onchange="updateMinOrder(this.value)" />
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- =========================================================
-       نافذة سلة الطلبات وإرسال الطلب (Cart Drawer Modal)
-       ========================================================= -->
-  <div id="cart-drawer" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex justify-end">
-    <div class="bg-annabi-900 border-r border-annabi-700 w-full max-w-md h-full flex flex-col justify-between shadow-2xl">
-      <!-- رأس السلة -->
-      <div class="p-4 border-b border-annabi-800 flex items-center justify-between">
-        <h3 class="text-lg font-black text-gold-400 flex items-center gap-2">
-          <i class="fa-solid fa-bag-shopping"></i> سلة طلباتك
-        </h3>
-        <button onclick="closeCartDrawer()" class="w-9 h-9 rounded-xl bg-annabi-950 text-stone-300 hover:text-white flex items-center justify-center">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
+    <div class="card">
+      <h2>أحياء جدة للتوصيل (<span id="active-districts-count">116</span> / 116 حي)</h2>
+      <div class="districts-toolbar">
+        <input type="text" id="district-search" placeholder="ابحث باسم الحي..." oninput="renderDistricts()" />
+        <button class="btn btn-open" onclick="toggleAllDistricts(true)">فتح جميع الأحياء (116)</button>
+        <button class="btn btn-closed" onclick="toggleAllDistricts(false)">إغلاق جميع الأحياء</button>
       </div>
-
-      <!-- محتوى السلة -->
-      <div id="cart-items-list" class="flex-1 overflow-y-auto p-4 space-y-3">
-        <!-- عناصر السلة -->
-      </div>
-
-      <!-- بيانات العميل والملخص المالي -->
-      <div class="p-4 bg-annabi-950 border-t border-annabi-800 space-y-3">
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[11px] font-bold text-stone-300 mb-1">الاسم *</label>
-            <input type="text" id="customer-name" placeholder="اسم العميل" class="w-full bg-annabi-900 border border-annabi-700 rounded-xl px-3 py-2 text-xs text-white" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold text-stone-300 mb-1">رقم الجوال *</label>
-            <input type="tel" id="customer-phone" placeholder="05xxxxxxxx" class="w-full bg-annabi-900 border border-annabi-700 rounded-xl px-3 py-2 text-xs text-white" />
-          </div>
-        </div>
-
-        <div class="space-y-1 text-xs border-t border-annabi-800 pt-2">
-          <div class="flex justify-between text-stone-300">
-            <span>المجموع الفرعي:</span>
-            <span><span id="summary-subtotal">0</span> ر.س</span>
-          </div>
-          <div id="summary-delivery-row" class="hidden flex justify-between text-stone-300">
-            <span>رسوم التوصيل:</span>
-            <span><span id="summary-delivery-fee">0</span> ر.س</span>
-          </div>
-          <div class="flex justify-between text-base font-black text-gold-400 pt-1">
-            <span>الإجمالي النهائي:</span>
-            <span><span id="summary-grand-total">0</span> ر.س</span>
-          </div>
-        </div>
-
-        <button onclick="submitOrder()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg transition-all flex items-center justify-center gap-2">
-          <i class="fa-solid fa-paper-plane"></i> تأكيد وإرسال الطلب للكاشير
-        </button>
-      </div>
+      <div id="districts-grid" class="districts-grid"></div>
     </div>
-  </div>
+  </section>
 
-  <!-- =========================================================
-       البرمجة والمنطق الكامل (JavaScript)
-       ========================================================= -->
+  <!-- قالب الفاتورة الحرارية 80mm -->
+  <div id="thermal-receipt"></div>
+
   <script>
-    // 1. التصنيفات الخمسة المعتمدة
-    const CATEGORIES = [
-      "ورق عنب وملفوف",
-      "المقليات",
-      "منتو",
-      "فتة",
-      "البوكسات"
-    ];
-
-    // صورة افتراضية أنيقة عند عدم وجود صورة
-    const DEFAULT_IMG = "https://placehold.co/400x260/381018/eab308?text=الرواق+العنابي";
-
-    // 2. البيانات الافتراضية للمنيو (مرتبة حسب التصنيفات الخمسة المطلوبة)
-    const INITIAL_MENU = [
-      // 1. ورق عنب وملفوف
-      {
-        id: "item_1",
-        name: "ورق عنب بدبس الرمان",
-        category: "ورق عنب وملفوف",
-        price: 22,
-        priceLarge: null,
-        calories: 380,
-        desc: "ورق عنب محشي بالأرز المصري والخلطة الخاصة مطبوخ بزيت الزيتون ودبس الرمان الفاخر.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=ورق+عنب",
-        hasFlavors: true,
-        active: true
-      },
-      {
-        id: "item_2",
-        name: "ملفوف محشي",
-        category: "ورق عنب وملفوف",
-        price: 20,
-        priceLarge: null,
-        calories: 340,
-        desc: "أوراق الملفوف الطرية محشوة بالأرز المتبل والبهارات الخاصة.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=ملفوف",
-        hasFlavors: true,
-        active: true
-      },
-      // 2. المقليات
-      {
-        id: "item_3",
-        name: "سمبوسة مقرمشة (5 حبات)",
-        category: "المقليات",
-        price: 15,
-        priceLarge: null,
-        calories: 420,
-        desc: "سمبوسة مقلية ذهبية ومقرمشة بحشوة اللحم المفروم المتبل أو الجبن.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=سمبوسة",
-        hasFlavors: true,
-        active: true
-      },
-      {
-        id: "item_4",
-        name: "كبة مقلية (4 حبات)",
-        category: "المقليات",
-        price: 18,
-        priceLarge: null,
-        calories: 460,
-        desc: "كبة برغل مقرمشة محشوة باللحم المفروم والصنوبر والبهارات الشامية.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=كبة",
-        hasFlavors: true,
-        active: true
-      },
-      // 3. منتو (اسم الصنف "منتو" فقط بدون كلمة بخاري)
-      {
-        id: "item_5",
-        name: "منتو",
-        category: "منتو",
-        price: 25,
-        priceLarge: null,
-        calories: 510,
-        desc: "عجينة رقيقة مطهوة على البخار محشوة باللحم المفروم الطازج والبصل والكمون.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=منتو",
-        hasFlavors: true,
-        active: true
-      },
-      // 4. فتة (صنف مستقل بخياري الحجم صغير / كبير)
-      {
-        id: "item_6",
-        name: "فتة ورق عنب",
-        category: "فتة",
-        price: 26,
-        priceLarge: 42,
-        calories: 620,
-        desc: "طبقات الخبز المحمص مع ورق العنب وصوص الزبادي والطحينة ودبس الرمان والمكسرات.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=فتة",
-        hasFlavors: true,
-        active: true
-      },
-      // 5. البوكسات (بوكس الرواق، بوكس العنابي، بوكس العائلة)
-      {
-        id: "item_7",
-        name: "بوكس الرواق",
-        category: "البوكسات",
-        price: 55,
-        priceLarge: null,
-        calories: 980,
-        desc: "تشكيلة مميزة تجمع ورق العنب والملفوف والسمبوسة والكبة مع صوصات الرواق.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=بوكس+الرواق",
-        hasFlavors: true,
-        active: true
-      },
-      {
-        id: "item_8",
-        name: "بوكس العنابي",
-        category: "البوكسات",
-        price: 75,
-        priceLarge: null,
-        calories: 1350,
-        desc: "بوكس فاخر يكفي 3-4 أشخاص يضم ورق عنب، ملفوف، منتو، ومقليات مشكلة.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=بوكس+العنابي",
-        hasFlavors: true,
-        active: true
-      },
-      {
-        id: "item_9",
-        name: "بوكس العائلة",
-        category: "البوكسات",
-        price: 115,
-        priceLarge: null,
-        calories: 2100,
-        desc: "البوكس الكبير للجمعات والعائلة: ورق عنب، ملفوف، فتة، منتو، وسمبوسة وكبة.",
-        image: "https://placehold.co/400x260/4a121d/facc15?text=بوكس+العائلة",
-        hasFlavors: true,
-        active: true
-      }
-    ];
-
-    // الأحياء الافتراضية في جدة
-    const INITIAL_DISTRICTS = [
-      { name: "حي الصفا", fee: 10, active: true },
-      { name: "حي المروة", fee: 15, active: true },
-      { name: "حي الفيصلية", fee: 15, active: true },
-      { name: "حي الربوة", fee: 15, active: true },
-      { name: "حي الرحاب", fee: 15, active: true },
-      { name: "حي النزهة", fee: 18, active: true },
-      { name: "حي البوادي", fee: 15, active: true }
-    ];
-
-    // حالة التطبيق العامة (State)
-    let state = {
-      menu: JSON.parse(localStorage.getItem("ruwaq_menu_v2")) || INITIAL_MENU,
-      orders: JSON.parse(localStorage.getItem("ruwaq_orders_v2")) || [],
-      districts: JSON.parse(localStorage.getItem("ruwaq_districts_v2")) || INITIAL_DISTRICTS,
-      settings: JSON.parse(localStorage.getItem("ruwaq_settings_v2")) || {
-        isOpen: true,
-        minOrder: 30,
-        hours: "يومياً من 1:00 ظهراً إلى 1:00 ليلاً"
-      },
-      orderCounter: parseInt(localStorage.getItem("ruwaq_counter_v2") || "1001", 10),
-      selectedCategory: "ALL",
-      orderType: "pickup", // 'pickup' | 'delivery'
-      cart: [],
-      soundEnabled: true,
-      alarmInterval: null,
-      audioCtx: null
+    const STORAGE_KEYS = {
+      SETTINGS: 'alruwaq_admin_settings_v2',
+      MENU: 'alruwaq_admin_menu_v2',
+      ORDERS: 'alruwaq_admin_orders_v2',
+      COUNTER: 'alruwaq_order_counter_v2'
     };
 
-    // متغيرات نافذة تخصيص الصنف
-    let currentModalItem = null;
-    let modalSize = "small";
-    let modalFlavor = "عادي";
-    let modalQty = 1;
+    const CATEGORIES = [
+      'المقليات',
+      'ورق عنب وملفوف',
+      'منتو',
+      'فتة',
+      'البوكسات'
+    ];
 
-    // حفظ البيانات في LocalStorage
-    function persistData() {
-      localStorage.setItem("ruwaq_menu_v2", JSON.stringify(state.menu));
-      localStorage.setItem("ruwaq_orders_v2", JSON.stringify(state.orders));
-      localStorage.setItem("ruwaq_districts_v2", JSON.stringify(state.districts));
-      localStorage.setItem("ruwaq_settings_v2", JSON.stringify(state.settings));
-      localStorage.setItem("ruwaq_counter_v2", state.orderCounter.toString());
-    }
+    const JEDDAH_116_DISTRICTS = [
+      "الصفا", "المروة", "الرحاب", "النزهة", "الربوة", "السلامة", "البوادي", "الروضة", "الفيصلية", "المحمدية",
+      "الشاطئ", "الزهراء", "النعيم", "الأندلس", "الحمراء", "العزيزية", "الرحمانية", "الورود", "الثغر", "الجامعة",
+      "الفيحاء", "النسيم", "بني مالك", "السبيل", "الهنداوية", "البلد", "الصحيفة", "الكندرة", "البغدادية الشرقية", "البغدادية الغربية",
+      "العمارية", "العيينة", "الريان", "المنار", "السامر", "الأجواد", "التوفيق", "الهدى", "الفلاح", "المنتزهات",
+      "الواحة", "الخمرة", "القرينية", "المدينة الصناعية", "أم السلم", "قويزة", "العبلاء", "الفرسان", "الطلعة", "الرياض",
+      "السلطانة", "النهضة", "المرجان", "البساتين", "أبحر الشمالية", "أبحر الجنوبية", "الزمرد", "اللؤلؤ", "الشراع", "الرياضية",
+      "طلال", "الفيصل", "النسيم الشرقي", "النسيم الغربي", "الحرمين", "المنارات", "الندى", "الواحة الخضراء", "الروابي", "العقيق",
+      "الصالحية", "الوفاء", "المسرة", "المشرفة", "الورسان", "النور", "الضاحية", "الميناء", "الرويس", "السبعين",
+      "الأمير فواز", "الجنادرية", "العصلا", "البركة", "الدرة", "الحميدانية", "البدائع", "الحرازات", "ثول", "ذهبان",
+      "السرورية", "الوسام", "البتراء", "الرياحين", "الشميسي", "اليرموك", "الغدير", "الفاخرية", "القرية", "المطار",
+      "البحيرة", "الجزيرة", "السليمانية", "القدس", "الفتح", "الأمل", "المجيد", "العلا", "الخالدية", "السياحة",
+      "الكورنيش", "الواجهة البحرية", "الرصيفة", "القادسية", "الشفاء", "الطيبة"
+    ];
 
-    // إشعارات عائمة بديلة لـ alert()
-    function showToast(message, type = "info") {
-      const container = document.getElementById("toast-container");
-      const toast = document.createElement("div");
-      const colors = {
-        success: "bg-emerald-600 border-emerald-400 text-white",
-        error: "bg-red-600 border-red-400 text-white",
-        warning: "bg-amber-500 border-amber-300 text-annabi-950",
-        info: "bg-annabi-800 border-gold-500 text-gold-300"
-      };
-      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-2xl text-xs sm:text-sm font-bold flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
-      toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100"><i class="fa-solid fa-xmark"></i></button>`;
-      container.appendChild(toast);
-      setTimeout(() => {
-        if (toast.parentElement) toast.remove();
-      }, 4000);
-    }
+    const DEFAULT_MENU = [
+      { id: 101, category: 'المقليات', name: 'سمبوسة', price: 15, spice: 'عادي', available: true, image: '' },
+      { id: 102, category: 'المقليات', name: 'كبة', price: 18, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
+      { id: 201, category: 'ورق عنب وملفوف', name: 'ورق عنب', price: 24, spice: 'عادي', available: true, image: '' },
+      { id: 202, category: 'ورق عنب وملفوف', name: 'ملفوف', price: 22, spice: 'عادي', available: true, image: '' },
+      { id: 301, category: 'منتو', name: 'منتو', price: 20, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
+      { id: 401, category: 'فتة', name: 'فتة', price: 25, spice: 'عادي', available: true, image: '' },
+      { id: 501, category: 'البوكسات', name: 'بوكس الرواق', price: 85, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
+      { id: 502, category: 'البوكسات', name: 'بوكس العنابي', price: 95, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' },
+      { id: 503, category: 'البوكسات', name: 'بوكس العائلة', price: 120, spice: 'ميكس (نصف عادي ونصف سبايسي)', available: true, image: '' }
+    ];
 
-    // =========================================================
-    // نظام التنبيه الصوتي المستمر (Web Audio API)
-    // =========================================================
-    function playBeepTone() {
-      if (!state.soundEnabled) return;
-      try {
-        if (!state.audioCtx) {
-          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (state.audioCtx.state === "suspended") {
-          state.audioCtx.resume();
-        }
-        const now = state.audioCtx.currentTime;
-        // نغمة مزدوجة واضحة شبيهة بأجهزة نقاط البيع
-        [880, 1174.66].forEach((freq, idx) => {
-          const osc = state.audioCtx.createOscillator();
-          const gain = state.audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, now + idx * 0.18);
-          gain.gain.setValueAtTime(0.3, now + idx * 0.18);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.18 + 0.16);
-          osc.connect(gain);
-          gain.connect(state.audioCtx.destination);
-          osc.start(now + idx * 0.18);
-          osc.stop(now + idx * 0.18 + 0.17);
-        });
-      } catch (e) {
-        console.warn("Audio context blocked until user interaction:", e);
+    let settings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS)) || {
+      storeOpen: true,
+      deliveryOpen: true,
+      minOrder: 30,
+      districts: Object.fromEntries(JEDDAH_116_DISTRICTS.map(d => [d, true]))
+    };
+
+    // ضمان وجود جميع الأحياء الـ 116
+    JEDDAH_116_DISTRICTS.forEach(d => {
+      if (typeof settings.districts[d] !== 'boolean') {
+        settings.districts[d] = true;
       }
+    });
+
+    let menuItems = JSON.parse(localStorage.getItem(STORAGE_KEYS.MENU)) || DEFAULT_MENU;
+    let orders = JSON.parse(localStorage.getItem(STORAGE_KEYS.ORDERS)) || [];
+    let orderCounter = Number(localStorage.getItem(STORAGE_KEYS.COUNTER)) || 1001;
+    let uploadedBase64 = '';
+    let alarmInterval = null;
+
+    function cleanItemName(name) {
+      const noBukhara = (name || '').replace(/بخاري/g, '').trim();
+      return /^منتو/.test(noBukhara) ? 'منتو' : noBukhara;
     }
 
-    function startAlarmSound() {
-      if (!state.soundEnabled) return;
-      document.getElementById("active-alarm-banner").classList.remove("hidden");
-      if (state.alarmInterval) return;
-      playBeepTone();
-      state.alarmInterval = setInterval(() => {
-        // التحقق هل لا يزال هناك طلبات بحالة 'new'
-        const hasNew = state.orders.some(o => o.status === "new");
-        if (!hasNew || !state.soundEnabled) {
-          stopAlarmSound();
-          return;
-        }
-        playBeepTone();
-      }, 2200);
+    // تصحيح أي مسمى قديم تلقائياً
+    menuItems = menuItems.map(item => ({
+      ...item,
+      name: cleanItemName(item.name)
+    }));
+
+    function saveAll() {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+      localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+      localStorage.setItem(STORAGE_KEYS.COUNTER, String(orderCounter));
     }
 
-    function stopAlarmSound() {
-      if (state.alarmInterval) {
-        clearInterval(state.alarmInterval);
-        state.alarmInterval = null;
-      }
-      document.getElementById("active-alarm-banner").classList.add("hidden");
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.section-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
     }
 
-    function toggleSoundAlert() {
-      state.soundEnabled = !state.soundEnabled;
-      const btn = document.getElementById("sound-toggle-btn");
-      const icon = document.getElementById("sound-icon");
-      const label = document.getElementById("sound-label");
-
-      if (state.soundEnabled) {
-        btn.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all border bg-emerald-600/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-600/30";
-        icon.className = "fa-solid fa-volume-high";
-        label.textContent = "التنبيه مفعل";
-        playBeepTone();
-        if (state.orders.some(o => o.status === "new")) startAlarmSound();
-      } else {
-        btn.className = "px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all border bg-red-600/20 text-red-300 border-red-500/40 hover:bg-red-600/30";
-        icon.className = "fa-solid fa-volume-xmark";
-        label.textContent = "التنبيه مكتوم";
-        stopAlarmSound();
-      }
+    /* ================= إدارة المطعم والتوصيل والأحياء ================= */
+    function toggleStoreOpen() {
+      settings.storeOpen = !settings.storeOpen;
+      saveAll();
+      renderSettings();
     }
 
-    // =========================================================
-    // الطباعة الحرارية المباشرة (80mm بدون هوامش)
-    // =========================================================
-    function printThermalReceipt(order) {
-      const receiptEl = document.getElementById("thermal-receipt-area");
-      const itemsHtml = order.items.map(item => `
-        <div style="border-bottom: 1px dashed #000; padding: 4px 0;">
-          <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:13px;">
-            <span>${item.qty}x ${item.name} ${item.sizeLabel ? `(${item.sizeLabel})` : ""}</span>
-            <span>${item.total} ر.س</span>
-          </div>
-          ${item.flavor ? `<div style="font-size:11px;">• النكهة: ${item.flavor}</div>` : ""}
-          ${item.notes ? `<div style="font-size:11px; font-weight:bold;">• ملاحظة: ${item.notes}</div>` : ""}
-        </div>
-      `).join("");
-
-      receiptEl.innerHTML = `
-        <div style="text-align:center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 6px;">
-          <div style="font-size:18px; font-weight:900;">الرواق العنابي</div>
-          <div style="font-size:12px; font-weight:bold;">فرع الصفا — جدة</div>
-          <div style="font-size:11px; margin-top:2px;">${order.createdAt}</div>
-        </div>
-
-        <div style="text-align:center; background:#000; color:#fff !important; padding:4px; font-size:15px; font-weight:900; margin-bottom:6px;">
-          طلب رقم #${order.orderNumber}
-        </div>
-
-        <div style="border-bottom: 1px solid #000; padding-bottom: 5px; margin-bottom: 6px; font-size:12px;">
-          <div><strong>نوع الطلب:</strong> ${order.type === "delivery" ? "توصيل للمنزل" : "استلام من الفرع"}</div>
-          <div><strong>العميل:</strong> ${order.customerName}</div>
-          <div><strong>الجوال:</strong> ${order.customerPhone}</div>
-          ${order.type === "delivery" ? `
-            <div><strong>الحي:</strong> ${order.district}</div>
-            <div><strong>العنوان الوطني:</strong> ${order.nationalAddress}</div>
-          ` : ""}
-        </div>
-
-        <div style="margin-bottom: 6px;">
-          ${itemsHtml}
-        </div>
-
-        <div style="border-top: 2px solid #000; padding-top: 5px; font-size:12px;">
-          <div style="display:flex; justify-content:space-between;">
-            <span>المجموع الفرعي:</span>
-            <span>${order.subtotal} ر.س</span>
-          </div>
-          ${order.type === "delivery" ? `
-            <div style="display:flex; justify-content:space-between;">
-              <span>رسوم التوصيل:</span>
-              <span>${order.deliveryFee} ر.س</span>
-            </div>
-          ` : ""}
-          <div style="display:flex; justify-content:space-between; font-size:15px; font-weight:900; margin-top:4px; border-top:1px dashed #000; padding-top:4px;">
-            <span>الإجمالي:</span>
-            <span>${order.total} ر.س</span>
-          </div>
-        </div>
-
-        <div style="text-align:center; margin-top:10px; font-size:11px; border-top:1px solid #000; padding-top:4px;">
-          شكراً لطلبكم من الرواق العنابي
-        </div>
-      `;
-
-      setTimeout(() => {
-        window.print();
-      }, 100);
+    function toggleDeliveryOpen() {
+      settings.deliveryOpen = !settings.deliveryOpen;
+      saveAll();
+      renderSettings();
     }
 
-    // =========================================================
-    // واجهة العميل (عرض المنيو والسلة)
-    // =========================================================
-    function renderCustomerCategories() {
-      const bar = document.getElementById("customer-categories-bar");
-      const allBtn = `
-        <button onclick="filterCustomerCategory('ALL')" class="shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${state.selectedCategory === 'ALL' ? 'bg-gold-500 text-annabi-950 shadow-md' : 'bg-annabi-900 text-stone-300 border border-annabi-700 hover:border-gold-500'}">
-          الكل
-        </button>
-      `;
-      const catBtns = CATEGORIES.map(cat => `
-        <button onclick="filterCustomerCategory('${cat}')" class="shrink-0 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${state.selectedCategory === cat ? 'bg-gold-500 text-annabi-950 shadow-md' : 'bg-annabi-900 text-stone-300 border border-annabi-700 hover:border-gold-500'}">
-          ${cat}
-        </button>
-      `).join("");
-      bar.innerHTML = allBtn + catBtns;
+    function updateMinOrder(val) {
+      settings.minOrder = Math.max(0, Number(val) || 0);
+      saveAll();
     }
 
-    function filterCustomerCategory(cat) {
-      state.selectedCategory = cat;
-      renderCustomerCategories();
-      renderCustomerMenu();
+    function toggleDistrict(districtName) {
+      settings.districts[districtName] = !settings.districts[districtName];
+      saveAll();
+      renderSettings();
     }
 
-    function renderCustomerMenu() {
-      const grid = document.getElementById("customer-menu-grid");
-      const filtered = state.menu.filter(item => {
-        if (!item.active) return false;
-        if (state.selectedCategory !== "ALL" && item.category !== state.selectedCategory) return false;
-        return true;
+    function toggleAllDistricts(state) {
+      JEDDAH_116_DISTRICTS.forEach(d => {
+        settings.districts[d] = state;
       });
+      saveAll();
+      renderSettings();
+    }
 
-      if (filtered.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-12 text-stone-400 bg-annabi-900/50 rounded-2xl border border-annabi-800">لا توجد أصناف متاحة في هذا التصنيف حالياً.</div>`;
-        return;
-      }
+    function renderSettings() {
+      const storeBtn = document.getElementById('store-toggle-btn');
+      const storeDesc = document.getElementById('store-status-desc');
+      storeBtn.textContent = settings.storeOpen ? 'مفتوح' : 'مغلق';
+      storeBtn.className = `btn ${settings.storeOpen ? 'btn-open' : 'btn-closed'}`;
+      storeDesc.textContent = settings.storeOpen ? 'المطعم مفتوح ويستقبل الطلبات' : 'المطعم مغلق حالياً';
 
-      grid.innerHTML = filtered.map(item => {
-        const imgSrc = item.image && item.image.trim() !== "" ? item.image : DEFAULT_IMG;
-        const priceDisplay = item.priceLarge
-          ? `${item.price} - ${item.priceLarge} ر.س`
-          : `${item.price} ر.س`;
+      const delBtn = document.getElementById('delivery-toggle-btn');
+      const delDesc = document.getElementById('delivery-status-desc');
+      delBtn.textContent = settings.deliveryOpen ? 'مفتوح' : 'مغلق';
+      delBtn.className = `btn ${settings.deliveryOpen ? 'btn-open' : 'btn-closed'}`;
+      delDesc.textContent = settings.deliveryOpen ? 'طلب التوصيل مفتوح' : 'طلب التوصيل مغلق حالياً';
 
+      document.getElementById('min-order-input').value = settings.minOrder;
+
+      const activeCount = JEDDAH_116_DISTRICTS.filter(d => settings.districts[d]).length;
+      document.getElementById('active-districts-count').textContent = activeCount;
+      renderDistricts();
+    }
+
+    function renderDistricts() {
+      const query = (document.getElementById('district-search').value || '').trim();
+      const grid = document.getElementById('districts-grid');
+      const filtered = JEDDAH_116_DISTRICTS.filter(d => d.includes(query));
+
+      grid.innerHTML = filtered.map(d => {
+        const isOpen = settings.districts[d];
         return `
-          <div class="bg-annabi-900 border border-annabi-700/80 hover:border-gold-500/70 rounded-2xl overflow-hidden shadow-lg flex flex-col justify-between transition-all group">
-            <div>
-              <div class="relative h-44 bg-annabi-950 overflow-hidden">
-                <img src="${imgSrc}" onerror="this.src='${DEFAULT_IMG}'" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-annabi-950/85 backdrop-blur-sm text-gold-400 text-[11px] font-bold border border-annabi-700">
-                  ${item.category}
-                </span>
-                ${item.calories ? `<span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-stone-300 text-[10px]">${item.calories} سعرة</span>` : ""}
-              </div>
-              <div class="p-4">
-                <div class="flex items-start justify-between gap-2">
-                  <h3 class="text-base sm:text-lg font-extrabold text-white">${item.name}</h3>
-                  <span class="text-sm sm:text-base font-black text-gold-400 shrink-0">${priceDisplay}</span>
-                </div>
-                <p class="text-xs text-stone-300 mt-1.5 line-clamp-2 leading-relaxed">${item.desc || ""}</p>
-              </div>
-            </div>
-
-            <div class="px-4 pb-4 pt-1">
-              <button onclick="openItemModal('${item.id}')" class="w-full py-2.5 rounded-xl bg-annabi-800 hover:bg-gold-500 text-gold-400 hover:text-annabi-950 font-extrabold text-xs sm:text-sm border border-annabi-700 hover:border-gold-500 transition-all flex items-center justify-center gap-2">
-                <i class="fa-solid fa-plus"></i> تخصيص وإضافة للسلة
-              </button>
-            </div>
-          </div>
+          <button type="button" class="district-btn ${isOpen ? 'active' : 'inactive'}" onclick="toggleDistrict('${d.replace(/'/g, "\\'")}')">
+            <span>${d}</span>
+            <span>${isOpen ? 'مفتوح' : 'مغلق'}</span>
+          </button>
         `;
-      }).join("");
+      }).join('');
     }
 
-    // نافذة تخصيص الصنف
-    function openItemModal(itemId) {
-      if (!state.settings.isOpen) {
-        showToast("عذراً، المطعم مغلق حالياً ولا يستقبل طلبات.", "error");
-        return;
-      }
-      const item = state.menu.find(i => i.id === itemId);
-      if (!item) return;
-
-      currentModalItem = item;
-      modalSize = "small";
-      modalFlavor = "عادي";
-      modalQty = 1;
-
-      document.getElementById("modal-item-img").src = item.image || DEFAULT_IMG;
-      document.getElementById("modal-item-cat").textContent = item.category;
-      document.getElementById("modal-item-name").textContent = item.name;
-      document.getElementById("modal-item-desc").textContent = item.desc || "";
-      document.getElementById("modal-item-notes").value = "";
-      document.getElementById("modal-item-qty").textContent = "1";
-
-      // الحجم (للفتة أو أي صنف بسعرين)
-      const sizeSec = document.getElementById("modal-size-section");
-      if (item.priceLarge && Number(item.priceLarge) > 0) {
-        sizeSec.classList.remove("hidden");
-        document.getElementById("size-small-price").textContent = item.price;
-        document.getElementById("size-large-price").textContent = item.priceLarge;
-        selectModalSize("small");
-      } else {
-        sizeSec.classList.add("hidden");
-      }
-
-      // النكهات
-      const flavorSec = document.getElementById("modal-flavor-section");
-      if (item.hasFlavors) {
-        flavorSec.classList.remove("hidden");
-        selectModalFlavor("عادي");
-      } else {
-        flavorSec.classList.add("hidden");
-        modalFlavor = "";
-      }
-
-      updateModalPrice();
-      document.getElementById("item-modal").classList.remove("hidden");
-    }
-
-    function closeItemModal() {
-      document.getElementById("item-modal").classList.add("hidden");
-      currentModalItem = null;
-    }
-
-    function selectModalSize(size) {
-      modalSize = size;
-      const smallBtn = document.getElementById("size-small-btn");
-      const largeBtn = document.getElementById("size-large-btn");
-      if (size === "small") {
-        smallBtn.className = "py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-gold-500 text-annabi-950 border-gold-500";
-        largeBtn.className = "py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-annabi-950 text-stone-300 border-annabi-700";
-      } else {
-        largeBtn.className = "py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-gold-500 text-annabi-950 border-gold-500";
-        smallBtn.className = "py-2.5 px-3 rounded-xl border text-xs font-bold transition-all bg-annabi-950 text-stone-300 border-annabi-700";
-      }
-      updateModalPrice();
-    }
-
-    function selectModalFlavor(flavor) {
-      modalFlavor = flavor;
-      document.querySelectorAll(".flavor-option-btn").forEach(btn => {
-        if (btn.dataset.flavor === flavor) {
-          btn.className = "flavor-option-btn text-right py-2.5 px-3.5 rounded-xl border text-xs font-bold transition-all bg-gold-500 text-annabi-950 border-gold-500";
-        } else {
-          btn.className = "flavor-option-btn text-right py-2.5 px-3.5 rounded-xl border text-xs font-bold transition-all bg-annabi-950 text-stone-300 border-annabi-700";
-        }
-      });
-    }
-
-    function changeModalQty(delta) {
-      modalQty = Math.max(1, modalQty + delta);
-      document.getElementById("modal-item-qty").textContent = modalQty;
-      updateModalPrice();
-    }
-
-    function updateModalPrice() {
-      if (!currentModalItem) return;
-      const unitPrice = (modalSize === "large" && currentModalItem.priceLarge)
-        ? Number(currentModalItem.priceLarge)
-        : Number(currentModalItem.price);
-      document.getElementById("modal-total-price").textContent = (unitPrice * modalQty).toFixed(0);
-    }
-
-    function confirmAddToCart() {
-      if (!currentModalItem) return;
-      const hasSizes = currentModalItem.priceLarge && Number(currentModalItem.priceLarge) > 0;
-      const unitPrice = (hasSizes && modalSize === "large")
-        ? Number(currentModalItem.priceLarge)
-        : Number(currentModalItem.price);
-
-      state.cart.push({
-        cartId: Date.now() + Math.random(),
-        itemId: currentModalItem.id,
-        name: currentModalItem.name,
-        sizeLabel: hasSizes ? (modalSize === "large" ? "كبير" : "صغير") : "",
-        flavor: modalFlavor,
-        notes: document.getElementById("modal-item-notes").value.trim(),
-        unitPrice: unitPrice,
-        qty: modalQty,
-        total: unitPrice * modalQty
-      });
-
-      closeItemModal();
-      updateCartUI();
-      showToast(`تمت إضافة "${currentModalItem.name}" إلى السلة`, "success");
-    }
-
-    // نوع الطلب (استلام / توصيل)
-    function setOrderType(type) {
-      state.orderType = type;
-      const pickupBtn = document.getElementById("mode-pickup-btn");
-      const deliveryBtn = document.getElementById("mode-delivery-btn");
-      const deliveryBox = document.getElementById("delivery-details-box");
-
-      if (type === "pickup") {
-        pickupBtn.className = "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-gold-500 text-annabi-950";
-        deliveryBtn.className = "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-300 hover:text-white";
-        deliveryBox.classList.add("hidden");
-      } else {
-        deliveryBtn.className = "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-gold-500 text-annabi-950";
-        pickupBtn.className = "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-300 hover:text-white";
-        deliveryBox.classList.remove("hidden");
-      }
-      updateCartUI();
-    }
-
-    function populateDistrictsSelect() {
-      const sel = document.getElementById("customer-district");
-      sel.innerHTML = state.districts
-        .filter(d => d.active)
-        .map(d => `<option value="${d.name}" data-fee="${d.fee}">${d.name} (رسوم التوصيل: ${d.fee} ر.س)</option>`)
-        .join("");
-    }
-
-    function updateCartUI() {
-      const count = state.cart.reduce((acc, item) => acc + item.qty, 0);
-      const subtotal = state.cart.reduce((acc, item) => acc + item.total, 0);
-
-      let deliveryFee = 0;
-      if (state.orderType === "delivery") {
-        const sel = document.getElementById("customer-district");
-        const selectedOpt = sel.options[sel.selectedIndex];
-        deliveryFee = selectedOpt ? Number(selectedOpt.dataset.fee || 0) : 0;
-      }
-
-      const grandTotal = subtotal + deliveryFee;
-
-      document.getElementById("cart-count-badge").textContent = count;
-      document.getElementById("cart-bar-total").textContent = grandTotal;
-      document.getElementById("summary-subtotal").textContent = subtotal;
-      document.getElementById("summary-delivery-fee").textContent = deliveryFee;
-      document.getElementById("summary-grand-total").textContent = grandTotal;
-
-      const delRow = document.getElementById("summary-delivery-row");
-      if (state.orderType === "delivery") {
-        delRow.classList.remove("hidden");
-      } else {
-        delRow.classList.add("hidden");
-      }
-
-      // تحديث قائمة السلة داخل الدرج
-      const listEl = document.getElementById("cart-items-list");
-      if (state.cart.length === 0) {
-        listEl.innerHTML = `<div class="text-center py-12 text-stone-400 text-sm">السلة فارغة حالياً</div>`;
-      } else {
-        listEl.innerHTML = state.cart.map((item, idx) => `
-          <div class="bg-annabi-950 border border-annabi-800 rounded-2xl p-3 flex items-start justify-between gap-2">
-            <div>
-              <h4 class="font-bold text-sm text-white">${item.qty}x ${item.name} ${item.sizeLabel ? `(${item.sizeLabel})` : ""}</h4>
-              ${item.flavor ? `<p class="text-[11px] text-gold-400 mt-0.5">النكهة: ${item.flavor}</p>` : ""}
-              ${item.notes ? `<p class="text-[11px] text-stone-400 mt-0.5">ملاحظة: ${item.notes}</p>` : ""}
-              <p class="text-xs font-extrabold text-emerald-400 mt-1">${item.total} ر.س</p>
-            </div>
-            <button onclick="removeCartItem(${idx})" class="text-red-400 hover:text-red-300 p-1.5" title="حذف">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
-          </div>
-        `).join("");
-      }
-    }
-
-    function removeCartItem(index) {
-      state.cart.splice(index, 1);
-      updateCartUI();
-    }
-
-    function openCartDrawer() {
-      updateCartUI();
-      document.getElementById("cart-drawer").classList.remove("hidden");
-    }
-
-    function closeCartDrawer() {
-      document.getElementById("cart-drawer").classList.add("hidden");
-    }
-
-    function submitOrder() {
-      if (state.cart.length === 0) {
-        showToast("السلة فارغة! أضف أصنافاً أولاً.", "error");
-        return;
-      }
-
-      const subtotal = state.cart.reduce((acc, item) => acc + item.total, 0);
-      if (subtotal < state.settings.minOrder) {
-        showToast(`الحد الأدنى للطلب هو ${state.settings.minOrder} ر.س`, "warning");
-        return;
-      }
-
-      const name = document.getElementById("customer-name").value.trim();
-      const phone = document.getElementById("customer-phone").value.trim();
-      if (!name || !phone) {
-        showToast("يرجى إدخال الاسم ورقم الجوال لإتمام الطلب.", "error");
-        return;
-      }
-
-      let district = "";
-      let nationalAddress = "";
-      let deliveryFee = 0;
-
-      if (state.orderType === "delivery") {
-        const sel = document.getElementById("customer-district");
-        district = sel.value;
-        deliveryFee = Number(sel.options[sel.selectedIndex]?.dataset.fee || 0);
-        nationalAddress = document.getElementById("customer-national-address").value.trim();
-        if (!nationalAddress) {
-          showToast("العنوان الوطني إلزامي لطلبات التوصيل.", "error");
-          return;
-        }
-      }
-
-      const newOrder = {
-        id: "ord_" + Date.now(),
-        orderNumber: state.orderCounter++,
-        type: state.orderType,
-        customerName: name,
-        customerPhone: phone,
-        district,
-        nationalAddress,
-        items: [...state.cart],
-        subtotal,
-        deliveryFee,
-        total: subtotal + deliveryFee,
-        status: "new", // 'new' | 'preparing' | 'ready' | 'completed'
-        createdAt: new Date().toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })
-      };
-
-      state.orders.unshift(newOrder);
-      state.cart = [];
-      persistData();
-      updateCartUI();
-      closeCartDrawer();
-      renderPosOrders();
-
-      showToast(`تم إرسال طلبك بنجاح! رقم الطلب #${newOrder.orderNumber}`, "success");
-      startAlarmSound();
-
-      if (document.getElementById("auto-print-toggle").checked) {
-        printThermalReceipt(newOrder);
-      }
-    }
-
-    // =========================================================
-    // لوحة تحكم الكاشير والإدارة (POS & Admin)
-    // =========================================================
-    function switchMainView(view) {
-      const custView = document.getElementById("customer-view");
-      const cartBar = document.getElementById("floating-cart-bar");
-      const posView = document.getElementById("pos-view");
-      const custBtn = document.getElementById("tab-customer-btn");
-      const posBtn = document.getElementById("tab-pos-btn");
-
-      if (view === "customer") {
-        custView.classList.remove("hidden");
-        cartBar.classList.remove("hidden");
-        posView.classList.add("hidden");
-        custBtn.className = "px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-gold-500 text-annabi-950 shadow";
-        posBtn.className = "px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-300 hover:text-white relative";
-      } else {
-        custView.classList.add("hidden");
-        cartBar.classList.add("hidden");
-        posView.classList.remove("hidden");
-        posBtn.className = "px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-gold-500 text-annabi-950 shadow relative";
-        custBtn.className = "px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition-all text-stone-300 hover:text-white";
-        renderPosOrders();
-        renderAdminMenu();
-        renderSettingsUI();
-      }
-    }
-
-    function switchPosSubTab(tab) {
-      ["orders", "menu", "settings"].forEach(t => {
-        document.getElementById(`pos-${t}-section`).classList.toggle("hidden", t !== tab);
-        const btn = document.getElementById(`pos-sub-${t}`);
-        btn.className = t === tab
-          ? "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-gold-500 text-annabi-950 transition-all"
-          : "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-annabi-950 text-stone-300 hover:text-white border border-annabi-700 transition-all";
-      });
-    }
-
-    // محاكاة طلب جديد لاختبار الرنين والطباعة
-    function simulateIncomingOrder() {
-      const sampleOrder = {
-        id: "ord_" + Date.now(),
-        orderNumber: state.orderCounter++,
-        type: Math.random() > 0.5 ? "delivery" : "pickup",
-        customerName: "عبدالله الحربي",
-        customerPhone: "0551234567",
-        district: "حي الصفا",
-        nationalAddress: "JEDD4512 - حي الصفا - شارع الشاكرين",
-        items: [
-          {
-            name: "منتو",
-            sizeLabel: "",
-            flavor: "ميكس (نصف عادي ونصف سبايسي)",
-            notes: "زيادة شطة وكمون",
-            qty: 2,
-            total: 50
-          },
-          {
-            name: "فتة ورق عنب",
-            sizeLabel: "كبير",
-            flavor: "عادي",
-            notes: "",
-            qty: 1,
-            total: 42
-          }
-        ],
-        subtotal: 92,
-        deliveryFee: 10,
-        total: 102,
-        status: "new",
-        createdAt: new Date().toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" })
-      };
-      if (sampleOrder.type === "pickup") {
-        sampleOrder.deliveryFee = 0;
-        sampleOrder.total = 92;
-      }
-
-      state.orders.unshift(sampleOrder);
-      persistData();
-      renderPosOrders();
-      startAlarmSound();
-      showToast(`وصل طلب جديد #${sampleOrder.orderNumber}!`, "warning");
-    }
-
-    function renderPosOrders() {
-      const pickupList = document.getElementById("pickup-orders-list");
-      const deliveryList = document.getElementById("delivery-orders-list");
-
-      const pickupOrders = state.orders.filter(o => o.type === "pickup" && o.status !== "completed");
-      const deliveryOrders = state.orders.filter(o => o.type === "delivery" && o.status !== "completed");
-      const newCount = state.orders.filter(o => o.status === "new").length;
-
-      document.getElementById("pickup-orders-count").textContent = pickupOrders.length;
-      document.getElementById("delivery-orders-count").textContent = deliveryOrders.length;
-
-      const badge = document.getElementById("new-orders-badge");
-      if (newCount > 0) {
-        badge.textContent = newCount;
-        badge.classList.remove("hidden");
-      } else {
-        badge.classList.add("hidden");
-        stopAlarmSound();
-      }
-
-      const renderCard = (order) => {
-        const isNew = order.status === "new";
-        const statusBadges = {
-          new: `<span class="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-black animate-pulse">طلب جديد</span>`,
-          preparing: `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold">قيد التحضير</span>`,
-          ready: `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold">جاهز</span>`
-        };
-
-        return `
-          <div class="bg-annabi-950 border-2 ${isNew ? 'new-order-alert' : 'border-annabi-800'} rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between border-b border-annabi-800 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="text-base font-black text-gold-400">#${order.orderNumber}</span>
-                ${statusBadges[order.status] || ""}
-              </div>
-              <span class="text-xs text-stone-400"><i class="fa-regular fa-clock ml-1"></i>${order.createdAt}</span>
-            </div>
-
-            <div class="text-xs text-stone-300 space-y-1">
-              <p><strong class="text-white">العميل:</strong> ${order.customerName} (${order.customerPhone})</p>
-              ${order.type === "delivery" ? `<p class="text-emerald-300"><strong>العنوان:</strong> ${order.district} — ${order.nationalAddress}</p>` : ""}
-            </div>
-
-            <div class="bg-annabi-900/80 rounded-xl p-2.5 space-y-1.5 border border-annabi-800/80">
-              ${order.items.map(i => `
-                <div class="text-xs">
-                  <div class="flex justify-between font-bold text-white">
-                    <span>${i.qty}x ${i.name} ${i.sizeLabel ? `(${i.sizeLabel})` : ""}</span>
-                    <span class="text-gold-400">${i.total} ر.س</span>
-                  </div>
-                  ${i.flavor ? `<span class="text-[11px] text-amber-300 block">• ${i.flavor}</span>` : ""}
-                  ${i.notes ? `<span class="text-[11px] text-red-300 block">• ملاحظة: ${i.notes}</span>` : ""}
-                </div>
-              `).join("")}
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span class="font-black text-sm text-gold-400">الإجمالي: ${order.total} ر.س</span>
-
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <button onclick='printThermalReceipt(${JSON.stringify(order).replace(/'/g, "&#39;")})' class="px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white text-xs font-bold border border-stone-600" title="طباعة حرارية 80mm">
-                  <i class="fa-solid fa-print ml-1"></i> طباعة
-                </button>
-
-                ${order.status === "new" ? `
-                  <button onclick="updateOrderStatus('${order.id}', 'preparing')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow">
-                    <i class="fa-solid fa-check ml-1"></i> قبول وبدء التحضير
-                  </button>
-                ` : ""}
-
-                ${order.status === "preparing" ? `
-                  <button onclick="updateOrderStatus('${order.id}', 'ready')" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-annabi-950 text-xs font-black">
-                    تحديد كـ جاهز
-                  </button>
-                ` : ""}
-
-                ${order.status === "ready" ? `
-                  <button onclick="updateOrderStatus('${order.id}', 'completed')" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black">
-                    تسليم وإغلاق
-                  </button>
-                ` : ""}
-              </div>
-            </div>
-          </div>
-        `;
-      };
-
-      pickupList.innerHTML = pickupOrders.length ? pickupOrders.map(renderCard).join("") : `<p class="text-center text-xs text-stone-400 py-8">لا توجد طلبات استلام نشطة</p>`;
-      deliveryList.innerHTML = deliveryOrders.length ? deliveryOrders.map(renderCard).join("") : `<p class="text-center text-xs text-stone-400 py-8">لا توجد طلبات توصيل نشطة</p>`;
-    }
-
-    function updateOrderStatus(orderId, newStatus) {
-      const order = state.orders.find(o => o.id === orderId);
-      if (!order) return;
-      order.status = newStatus;
-      persistData();
-      renderPosOrders();
-      if (newStatus === "preparing" && document.getElementById("auto-print-toggle").checked) {
-        printThermalReceipt(order);
-      }
-    }
-
-    // =========================================================
-    // إدارة المنيو وإضافة الصور (Menu CRUD + Images)
-    // =========================================================
-    function previewItemImage() {
-      const url = document.getElementById("item-image-url").value.trim();
-      const prev = document.getElementById("item-image-preview");
-      prev.src = url || DEFAULT_IMG;
-    }
-
-    function handleImageFileUpload(event) {
-      const file = event.target.files[0];
+    /* ================= إدارة المنيو والتصنيفات ================= */
+    function previewUploadedImage(event) {
+      const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
-        document.getElementById("item-image-url").value = e.target.result;
-        previewItemImage();
-        showToast("تم تحميل الصورة بنجاح وجاهزة للحفظ", "success");
+      reader.onload = () => {
+        uploadedBase64 = String(reader.result || '');
+        const img = document.getElementById('form-image-preview');
+        img.src = uploadedBase64;
+        img.style.display = 'block';
       };
       reader.readAsDataURL(file);
     }
 
-    function saveMenuItem(e) {
-      e.preventDefault();
-      const editId = document.getElementById("edit-item-id").value;
-      const name = document.getElementById("item-name").value.trim();
-      const category = document.getElementById("item-category").value;
-      const price = Number(document.getElementById("item-price").value);
-      const priceLargeVal = document.getElementById("item-price-large").value;
-      const priceLarge = priceLargeVal ? Number(priceLargeVal) : null;
-      const caloriesVal = document.getElementById("item-calories").value;
-      const calories = caloriesVal ? Number(caloriesVal) : null;
-      const image = document.getElementById("item-image-url").value.trim() || DEFAULT_IMG;
-      const desc = document.getElementById("item-desc").value.trim();
-      const hasFlavors = document.getElementById("item-has-flavors").checked;
+    function saveMenuItem(event) {
+      event.preventDefault();
+      const editId = Number(document.getElementById('edit-item-id').value);
+      const category = document.getElementById('item-category').value;
+      const name = cleanItemName(document.getElementById('item-name').value);
+      const price = Number(document.getElementById('item-price').value || 0);
+      const spice = document.getElementById('item-spice').value;
+      const urlVal = document.getElementById('item-image-url').value.trim();
 
       if (editId) {
-        const idx = state.menu.findIndex(i => i.id === editId);
+        const idx = menuItems.findIndex(i => i.id === editId);
         if (idx !== -1) {
-          state.menu[idx] = { ...state.menu[idx], name, category, price, priceLarge, calories, image, desc, hasFlavors };
-          showToast(`تم تحديث صنف "${name}" بنجاح`, "success");
+          menuItems[idx] = {
+            ...menuItems[idx],
+            category,
+            name,
+            price,
+            spice,
+            image: uploadedBase64 || urlVal || menuItems[idx].image
+          };
         }
       } else {
-        state.menu.push({
-          id: "item_" + Date.now(),
-          name,
+        menuItems.push({
+          id: Date.now(),
           category,
+          name,
           price,
-          priceLarge,
-          calories,
-          image,
-          desc,
-          hasFlavors,
-          active: true
+          spice,
+          available: true,
+          image: uploadedBase64 || urlVal || ''
         });
-        showToast(`تمت إضافة "${name}" إلى المنيو`, "success");
       }
 
+      saveAll();
       resetMenuForm();
-      persistData();
-      renderAdminMenu();
-      renderCustomerMenu();
+      renderMenu();
     }
 
     function editMenuItem(id) {
-      const item = state.menu.find(i => i.id === id);
+      const item = menuItems.find(i => i.id === id);
       if (!item) return;
 
-      document.getElementById("edit-item-id").value = item.id;
-      document.getElementById("item-name").value = item.name;
-      document.getElementById("item-category").value = item.category;
-      document.getElementById("item-price").value = item.price;
-      document.getElementById("item-price-large").value = item.priceLarge || "";
-      document.getElementById("item-calories").value = item.calories || "";
-      document.getElementById("item-image-url").value = item.image || "";
-      document.getElementById("item-desc").value = item.desc || "";
-      document.getElementById("item-has-flavors").checked = !!item.hasFlavors;
-      previewItemImage();
+      document.getElementById('edit-item-id').value = item.id;
+      document.getElementById('item-category').value = item.category;
+      document.getElementById('item-name').value = item.name;
+      document.getElementById('item-price').value = item.price;
+      document.getElementById('item-spice').value = item.spice;
+      document.getElementById('item-image-url').value = item.image.startsWith('http') ? item.image : '';
 
-      document.getElementById("menu-form-title").innerHTML = `<i class="fa-solid fa-pen-to-square ml-1"></i> تعديل الصنف: ${item.name}`;
-      document.getElementById("cancel-edit-btn").classList.remove("hidden");
-      document.getElementById("menu-item-form").scrollIntoView({ behavior: "smooth" });
+      const preview = document.getElementById('form-image-preview');
+      if (item.image) {
+        preview.src = item.image;
+        preview.style.display = 'block';
+      } else {
+        preview.style.display = 'none';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function resetMenuForm() {
-      document.getElementById("menu-item-form").reset();
-      document.getElementById("edit-item-id").value = "";
-      document.getElementById("item-image-preview").src = DEFAULT_IMG;
-      document.getElementById("menu-form-title").innerHTML = `<i class="fa-solid fa-plus-circle ml-1"></i> إضافة صنف جديد للمنيو`;
-      document.getElementById("cancel-edit-btn").classList.add("hidden");
-    }
-
-    function toggleItemActive(id) {
-      const item = state.menu.find(i => i.id === id);
+    function toggleItemAvailability(id) {
+      const item = menuItems.find(i => i.id === id);
       if (!item) return;
-      item.active = !item.active;
-      persistData();
-      renderAdminMenu();
-      renderCustomerMenu();
+      item.available = !item.available;
+      saveAll();
+      renderMenu();
     }
 
     function deleteMenuItem(id) {
-      state.menu = state.menu.filter(i => i.id !== id);
-      persistData();
-      renderAdminMenu();
-      renderCustomerMenu();
-      showToast("تم حذف الصنف من المنيو", "info");
+      menuItems = menuItems.filter(i => i.id !== id);
+      saveAll();
+      renderMenu();
     }
 
-    function renderAdminMenu() {
-      const list = document.getElementById("admin-menu-list");
-      const filterCat = document.getElementById("admin-category-filter").value;
-      const items = state.menu.filter(i => filterCat === "ALL" || i.category === filterCat);
+    function resetMenuForm() {
+      document.getElementById('menu-form').reset();
+      document.getElementById('edit-item-id').value = '';
+      uploadedBase64 = '';
+      const preview = document.getElementById('form-image-preview');
+      preview.src = '';
+      preview.style.display = 'none';
+    }
 
-      list.innerHTML = items.map(item => `
-        <div class="bg-annabi-950 border border-annabi-800 rounded-2xl p-3 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <img src="${item.image || DEFAULT_IMG}" onerror="this.src='${DEFAULT_IMG}'" alt="${item.name}" class="w-16 h-16 rounded-xl object-cover border border-annabi-700 shrink-0" />
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <h4 class="font-bold text-sm text-white truncate">${item.name}</h4>
-                <span class="px-2 py-0.5 rounded-md bg-annabi-800 text-gold-400 text-[10px] font-bold shrink-0">${item.category}</span>
-              </div>
-              <p class="text-xs text-emerald-400 font-bold mt-0.5">
-                ${item.price} ر.س ${item.priceLarge ? `/ كبير: ${item.priceLarge} ر.س` : ""}
-              </p>
-              <p class="text-[11px] text-stone-400 truncate mt-0.5">${item.desc || ""}</p>
+    function renderMenu() {
+      const container = document.getElementById('menu-categories-container');
+      container.innerHTML = CATEGORIES.map(cat => {
+        const items = menuItems.filter(i => i.category === cat);
+        return `
+          <div class="category-group">
+            <div class="category-header">
+              <h3 style="margin:0;">${cat} (${items.length})</h3>
+            </div>
+            <div class="items-grid">
+              ${items.map(item => `
+                <div class="menu-item-card">
+                  <div class="item-top">
+                    ${item.image ? `<img src="${item.image}" class="item-thumb" alt="${item.name}" />` : ''}
+                    <div>
+                      <strong>${item.name}</strong><br />
+                      <span style="color:var(--gold); font-weight:700;">${item.price} ر.س</span><br />
+                      <small style="color:var(--text-muted);">${item.spice}</small>
+                    </div>
+                  </div>
+                  <div class="item-actions">
+                    <button class="btn ${item.available ? 'btn-open' : 'btn-closed'}" onclick="toggleItemAvailability(${item.id})">
+                      ${item.available ? 'متاح' : 'غير متاح'}
+                    </button>
+                    <button class="btn btn-gold" onclick="editMenuItem(${item.id})">تعديل</button>
+                    <button class="btn btn-dark" onclick="deleteMenuItem(${item.id})">حذف</button>
+                  </div>
+                </div>
+              `).join('')}
             </div>
           </div>
-
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="toggleItemActive('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${item.active ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30' : 'bg-stone-800 text-stone-400'}">
-              ${item.active ? "متاح" : "مخفي"}
-            </button>
-            <button onclick="editMenuItem('${item.id}')" class="p-2 rounded-lg bg-amber-500/20 text-amber-300 hover:bg-amber-500/30" title="تعديل">
-              <i class="fa-solid fa-pen"></i>
-            </button>
-            <button onclick="deleteMenuItem('${item.id}')" class="p-2 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/30" title="حذف">
-              <i class="fa-solid fa-trash"></i>
-            </button>
-          </div>
-        </div>
-      `).join("");
+        `;
+      }).join('');
     }
 
-    // =========================================================
-    // إعدادات المطعم والأحياء
-    // =========================================================
-    function renderSettingsUI() {
-      const openBtn = document.getElementById("toggle-store-open-btn");
-      const badge = document.getElementById("store-status-badge");
-      if (state.settings.isOpen) {
-        openBtn.textContent = "المطعم مفتوح";
-        openBtn.className = "px-4 py-2 rounded-xl font-bold text-xs bg-emerald-600 text-white";
-        badge.textContent = "مفتوح الآن";
-        badge.className = "px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30";
-      } else {
-        openBtn.textContent = "المطعم مغلق";
-        openBtn.className = "px-4 py-2 rounded-xl font-bold text-xs bg-red-600 text-white";
-        badge.textContent = "مغلق حالياً";
-        badge.className = "px-2.5 py-0.5 text-xs font-bold rounded-full bg-red-500/20 text-red-400 border border-red-500/30";
+    /* ================= التنبيه الصوتي + الطلبات + الطباعة 80mm ================= */
+    function playBeepTone() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        [880, 1174.66].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          gain.gain.value = 0.25;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.2);
+          osc.stop(ctx.currentTime + idx * 0.2 + 0.16);
+        });
+      } catch (e) {}
+    }
+
+    function startOrderAlarm() {
+      if (alarmInterval) return;
+      playBeepTone();
+      alarmInterval = setInterval(playBeepTone, 2500);
+    }
+
+    function stopOrderAlarm() {
+      if (alarmInterval) {
+        clearInterval(alarmInterval);
+        alarmInterval = null;
       }
+    }
 
-      document.getElementById("setting-min-order").value = state.settings.minOrder;
-      document.getElementById("setting-hours").value = state.settings.hours;
+    function simulateIncomingOrder() {
+      const isDelivery = Math.random() > 0.4;
+      const newOrder = {
+        id: orderCounter++,
+        type: isDelivery ? 'توصيل' : 'استلام من الفرع',
+        district: isDelivery ? 'الصفا' : 'فرع الصفا',
+        nationalAddress: isDelivery ? 'JEDA1234 - شارع الأمير متعب' : 'استلام مباشر',
+        status: 'جديد',
+        time: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }),
+        items: [
+          { name: 'منتو', spice: 'ميكس (نصف عادي ونصف سبايسي)', qty: 2, price: 20 },
+          { name: 'ورق عنب', spice: 'عادي', qty: 1, price: 24 }
+        ],
+        deliveryFee: isDelivery ? 10 : 0
+      };
 
-      const distList = document.getElementById("districts-settings-list");
-      distList.innerHTML = state.districts.map((d, idx) => `
-        <div class="flex items-center justify-between bg-annabi-950 p-2.5 rounded-xl border border-annabi-800">
-          <div class="flex items-center gap-2">
-            <input type="checkbox" ${d.active ? "checked" : ""} onchange="toggleDistrict(${idx})" class="accent-gold-500 w-4 h-4">
-            <span class="text-xs font-bold text-white">${d.name}</span>
+      orders.unshift(newOrder);
+      saveAll();
+      renderOrders();
+      startOrderAlarm();
+      printThermalReceipt(newOrder.id);
+    }
+
+    function acceptOrder(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+      order.status = 'قيد التحضير';
+      saveAll();
+      renderOrders();
+      if (!orders.some(o => o.status === 'جديد')) {
+        stopOrderAlarm();
+      }
+    }
+
+    function completeOrder(id) {
+      const order = orders.find(o => o.id === id);
+      if (!order) return;
+      order.status = 'مكتمل';
+      saveAll();
+      renderOrders();
+    }
+
+    function printThermalReceipt(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+
+      const subtotal = order.items.reduce((sum, i) => sum + i.qty * i.price, 0);
+      const total = subtotal + (order.deliveryFee || 0);
+
+      const receiptEl = document.getElementById('thermal-receipt');
+      receiptEl.innerHTML = `
+        <div class="receipt-center">
+          <strong>الرواق العنابي — فرع الصفا</strong><br />
+          <span>طلب رقم #${order.id}</span><br />
+          <span>${order.type} | ${order.time}</span>
+        </div>
+        <div class="receipt-line"></div>
+        <div>
+          <strong>الحي:</strong> ${order.district}<br />
+          <strong>العنوان:</strong> ${order.nationalAddress}
+        </div>
+        <div class="receipt-line"></div>
+        ${order.items.map(i => `
+          <div class="receipt-row">
+            <span>${i.qty}x ${i.name} (${i.spice})</span>
+            <span>${i.qty * i.price} ر.س</span>
           </div>
-          <div class="flex items-center gap-1.5">
-            <input type="number" value="${d.fee}" onchange="updateDistrictFee(${idx}, this.value)" class="w-16 bg-annabi-900 border border-annabi-700 rounded-lg px-2 py-1 text-xs text-center text-gold-400 font-bold" />
-            <span class="text-[11px] text-stone-400">ر.س</span>
+        `).join('')}
+        <div class="receipt-line"></div>
+        <div class="receipt-row"><span>المجموع:</span><span>${subtotal} ر.س</span></div>
+        <div class="receipt-row"><span>التوصيل:</span><span>${order.deliveryFee} ر.س</span></div>
+        <div class="receipt-row"><strong>الإجمالي:</strong><strong>${total} ر.س</strong></div>
+        <div class="receipt-line"></div>
+        <div class="receipt-center">شكراً لطلبكم من الرواق العنابي</div>
+      `;
+
+      window.print();
+    }
+
+    function renderOrderCard(o) {
+      const total = o.items.reduce((s, i) => s + i.qty * i.price, 0) + (o.deliveryFee || 0);
+      return `
+        <div class="order-card ${o.status === 'جديد' ? 'new-alert' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>طلب #${o.id} — ${o.district}</strong>
+            <span class="badge">${o.status}</span>
+          </div>
+          <small style="color:var(--text-muted);">${o.time} | ${o.nationalAddress}</small>
+          <ul style="padding-right:18px; margin:8px 0;">
+            ${o.items.map(i => `<li>${i.qty}x ${i.name} — <small>${i.spice}</small></li>`).join('')}
+          </ul>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <strong>الإجمالي: ${total} ر.س</strong>
+            <div style="display:flex; gap:6px;">
+              ${o.status === 'جديد' ? `<button class="btn btn-open" onclick="acceptOrder(${o.id})">قبول وإيقاف الصوت</button>` : ''}
+              ${o.status === 'قيد التحضير' ? `<button class="btn btn-gold" onclick="completeOrder(${o.id})">تم التسليم</button>` : ''}
+              <button class="btn btn-dark" onclick="printThermalReceipt(${o.id})">طباعة 80mm</button>
+            </div>
           </div>
         </div>
-      `).join("");
+      `;
     }
 
-    function toggleStoreOpen() {
-      state.settings.isOpen = !state.settings.isOpen;
-      persistData();
-      renderSettingsUI();
+    function renderOrders() {
+      const deliveryList = document.getElementById('delivery-orders-list');
+      const pickupList = document.getElementById('pickup-orders-list');
+
+      const deliveryOrders = orders.filter(o => o.type === 'توصيل');
+      const pickupOrders = orders.filter(o => o.type !== 'توصيل');
+
+      deliveryList.innerHTML = deliveryOrders.length
+        ? deliveryOrders.map(renderOrderCard).join('')
+        : '<p style="color:var(--text-muted);">لا توجد طلبات توصيل حالياً.</p>';
+
+      pickupList.innerHTML = pickupOrders.length
+        ? pickupOrders.map(renderOrderCard).join('')
+        : '<p style="color:var(--text-muted);">لا توجد طلبات استلام من الفرع حالياً.</p>';
     }
 
-    function saveStoreSettings() {
-      state.settings.minOrder = Number(document.getElementById("setting-min-order").value) || 30;
-      state.settings.hours = document.getElementById("setting-hours").value;
-      persistData();
-      showToast("تم حفظ الإعدادات", "success");
-    }
-
-    function toggleDistrict(idx) {
-      state.districts[idx].active = !state.districts[idx].active;
-      persistData();
-      populateDistrictsSelect();
-    }
-
-    function updateDistrictFee(idx, val) {
-      state.districts[idx].fee = Number(val) || 0;
-      persistData();
-      populateDistrictsSelect();
-    }
-
-    // التهيئة عند تحميل الصفحة
-    window.addEventListener("DOMContentLoaded", () => {
-      populateDistrictsSelect();
-      renderCustomerCategories();
-      renderCustomerMenu();
-      updateCartUI();
-      renderPosOrders();
-      renderAdminMenu();
-      renderSettingsUI();
-    });
+    // التشغيل الأولي
+    saveAll();
+    renderSettings();
+    renderMenu();
+    renderOrders();
   </script>
 </body>
 </html>
