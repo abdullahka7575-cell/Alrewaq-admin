@@ -363,11 +363,11 @@
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
           <div>
             <h2 style="margin-bottom:4px;">أحياء التوصيل المعتمدة (<span id="districtsCount">0</span> حي)</h2>
-            <small style="color:#cbb4b4;">عدّل السعر أو الحد الأدنى أو التفعيل لأي حي — يُحفظ مباشرة في Firebase ويظهر فوراً لعملاء الموقع</small>
+            <small style="color:#cbb4b4;">عدّل السعر أو الحد الأدنى أو التفعيل لأي حي ثم اضغط «حفظ أسعار الأحياء في Firebase»</small>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <input id="districtSearch" type="text" placeholder="ابحث باسم الحي..." oninput="renderDistricts()" style="width:200px;" />
-            <button class="btn-primary btn-sm" type="button" onclick="saveAllDistrictsToCloud()">حفظ أسعار الأحياء في Firebase</button>
+            <button id="saveDistrictsBtn" class="btn-primary btn-sm" type="button" onclick="saveAllDistrictsToCloud()">حفظ أسعار الأحياء في Firebase</button>
             <button class="btn-secondary btn-sm" type="button" onclick="loadAllowedDistrictsPreset()">استعادة قائمة الـ 47 حي</button>
           </div>
         </div>
@@ -875,6 +875,7 @@
     let orderAlarmInterval = null;
     let lastKnownOrderIds = new Set();
     let isFirstCloudSync = true;
+    let hasUnsavedDistrictEdits = false;
 
     function cloneDefaultData() {
       const cats = [
@@ -929,6 +930,10 @@
         ? (Array.isArray(parsed.districts) ? parsed.districts : Object.values(parsed.districts))
         : [];
 
+      const activeEl = document.activeElement;
+      const isEditingDistrictTable = Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
+      const keepLocalDistricts = hasUnsavedDistrictEdits || isEditingDistrictTable;
+
       state = {
         ...base,
         ...parsed,
@@ -943,7 +948,9 @@
         categories: (Array.isArray(parsed.categories) && parsed.categories.length) ? parsed.categories : base.categories,
         subItems: (Array.isArray(parsed.subItems) && parsed.subItems.length) ? parsed.subItems : base.subItems,
         items: (Array.isArray(parsed.items) && parsed.items.length) ? parsed.items : base.items,
-        districts: remoteDistricts.length ? remoteDistricts : base.districts,
+        districts: keepLocalDistricts
+          ? (state.districts.length ? state.districts : (remoteDistricts.length ? remoteDistricts : base.districts))
+          : (remoteDistricts.length ? remoteDistricts : base.districts),
         orders: remoteOrders.length ? remoteOrders : (Array.isArray(state.orders) ? state.orders : [])
       };
 
@@ -984,9 +991,13 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (res.ok && statusEl) {
-          statusEl.style.color = '#9ef0b8';
-          statusEl.textContent = `تم الحفظ في Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
+        if (res.ok) {
+          hasUnsavedDistrictEdits = false;
+          if (statusEl) {
+            statusEl.style.color = '#9ef0b8';
+            statusEl.textContent = `تم الحفظ في Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
+          }
+          return true;
         }
       } catch (e) {
         if (statusEl) {
@@ -994,10 +1005,14 @@
           statusEl.textContent = 'محفوظ محلياً — تعذر الاتصال بـ Firebase حالياً';
         }
       }
+      return false;
     }
 
     async function syncNow(showMessage = false) {
       const statusEl = document.getElementById('cloudSyncStatus');
+      const activeEl = document.activeElement;
+      const isEditingDistrictTable = Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
+
       try {
         const res = await fetch(`${FIREBASE_DB_URL}/.json`, { cache: 'no-store' });
         if (!res.ok) return;
@@ -1022,7 +1037,13 @@
           toast('وصل طلب جديد من الموقع!');
         }
 
-        renderAll();
+        if (!isEditingDistrictTable && !hasUnsavedDistrictEdits) {
+          renderAll();
+        } else {
+          renderOperationalButtons();
+          renderOrders();
+        }
+
         if (statusEl) {
           statusEl.style.color = '#9ef0b8';
           statusEl.textContent = `مزامنة مباشرة مع Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
@@ -1170,6 +1191,7 @@
       stopOrderAlarm();
       editingCategoryId = null;
       editingItemId = null;
+      hasUnsavedDistrictEdits = false;
       state = cloneDefaultData();
       localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
       await pushStateToFirebase();
@@ -1954,14 +1976,25 @@
     function loadAllowedDistrictsPreset() {
       if (!confirm('هل تريد استعادة قائمة الأحياء الـ 47 الافتراضية؟')) return;
       state.districts = buildAllowedDistricts();
+      hasUnsavedDistrictEdits = false;
       saveState();
       renderDistricts();
       toast('تم تحميل قائمة الأحياء الـ 47 وحفظها');
     }
 
-    function saveAllDistrictsToCloud() {
-      saveState();
-      toast('تم حفظ جميع أسعار الأحياء في Firebase');
+    async function saveAllDistrictsToCloud() {
+      const btn = document.getElementById('saveDistrictsBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'جاري الحفظ...';
+      }
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      const ok = await pushStateToFirebase();
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'حفظ أسعار الأحياء في Firebase';
+      }
+      toast(ok ? 'تم حفظ جميع أسعار الأحياء في Firebase بنجاح' : 'تم الحفظ محلياً وسيتم الرفع عند توفر الاتصال');
     }
 
     function handleAddDistrict(e) {
@@ -1978,11 +2011,20 @@
       toast('تمت إضافة الحي وحفظه');
     }
 
-    function updateDistrictField(id, field, val) {
+    function updateDistrictField(id, field, val, persistCloud = false) {
       const d = state.districts.find(item => item.id === id);
       if (!d) return;
-      d[field] = field === 'enabled' ? Boolean(val) : Number(val);
-      saveState();
+      if (field === 'enabled') {
+        d.enabled = Boolean(val);
+      } else {
+        const parsedNum = Number(val);
+        d[field] = Number.isNaN(parsedNum) ? 0 : Math.max(0, parsedNum);
+      }
+      hasUnsavedDistrictEdits = true;
+      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      if (persistCloud) {
+        pushStateToFirebase();
+      }
     }
 
     function deleteDistrict(id) {
@@ -2022,10 +2064,35 @@
         <tr>
           <td><strong>${escapeHtml(d.name)}</strong></td>
           <td>${escapeHtml(d.code || '-')}</td>
-          <td><input type="number" min="0" value="${Number(d.fee)}" style="width:90px; padding:6px;" onchange="updateDistrictField('${escapeJs(d.id)}', 'fee', this.value)" /></td>
-          <td><input type="number" min="0" value="${Number(d.minOrder)}" style="width:90px; padding:6px;" onchange="updateDistrictField('${escapeJs(d.id)}', 'minOrder', this.value)" /></td>
           <td>
-            <input type="checkbox" ${d.enabled !== false ? 'checked' : ''} style="width:auto;" onchange="updateDistrictField('${escapeJs(d.id)}', 'enabled', this.checked)" />
+            <input
+              type="number"
+              min="0"
+              inputmode="numeric"
+              value="${Number(d.fee)}"
+              style="width:90px; padding:6px;"
+              oninput="updateDistrictField('${escapeJs(d.id)}', 'fee', this.value, false)"
+              onchange="updateDistrictField('${escapeJs(d.id)}', 'fee', this.value, false)"
+            />
+          </td>
+          <td>
+            <input
+              type="number"
+              min="0"
+              inputmode="numeric"
+              value="${Number(d.minOrder)}"
+              style="width:90px; padding:6px;"
+              oninput="updateDistrictField('${escapeJs(d.id)}', 'minOrder', this.value, false)"
+              onchange="updateDistrictField('${escapeJs(d.id)}', 'minOrder', this.value, false)"
+            />
+          </td>
+          <td>
+            <input
+              type="checkbox"
+              ${d.enabled !== false ? 'checked' : ''}
+              style="width:auto;"
+              onchange="updateDistrictField('${escapeJs(d.id)}', 'enabled', this.checked, true)"
+            />
           </td>
           <td><button class="btn-danger btn-sm" type="button" onclick="deleteDistrict('${escapeJs(d.id)}')">حذف</button></td>
         </tr>
