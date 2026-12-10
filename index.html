@@ -997,223 +997,6 @@
       };
     }
 
-    function mergeSnapshot(parsed) {
-      if (!parsed || typeof parsed !== 'object') return;
-      const base = cloneDefaultData();
-      const remoteOrders = parsed.orders
-        ? (Array.isArray(parsed.orders) ? parsed.orders : Object.values(parsed.orders))
-        : [];
-      const remoteDistricts = parsed.districts
-        ? (Array.isArray(parsed.districts) ? parsed.districts : Object.values(parsed.districts))
-        : [];
-
-      const activeEl = document.activeElement;
-      const isEditingDistrictTable = Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
-      const keepLocalDistricts = hasUnsavedDistrictEdits || isEditingDistrictTable;
-
-      const prevItemsById = new Map((state.items || []).map(it => [it.id, it]));
-      const rawRemoteItems = parsed.items
-        ? (Array.isArray(parsed.items) ? parsed.items : Object.values(parsed.items).filter(Boolean))
-        : [];
-      let mergedItems = rawRemoteItems.length ? rawRemoteItems : base.items;
-
-      mergedItems = mergedItems.map(remoteItem => {
-        const localItem = prevItemsById.get(remoteItem.id);
-        const hasRemoteImage = typeof remoteItem.image === 'string' && remoteItem.image.trim().length > 0;
-        const hasLocalImage = localItem && typeof localItem.image === 'string' && localItem.image.trim().length > 0;
-
-        if (!hasRemoteImage && hasLocalImage) {
-          return { ...remoteItem, image: localItem.image };
-        }
-        return remoteItem;
-      });
-
-      const localOnlyItems = (state.items || []).filter(
-        loc => loc && loc.id && !mergedItems.some(rem => rem && rem.id === loc.id)
-      );
-      if (localOnlyItems.length && (Date.now() - lastLocalMutationAt < 20000)) {
-        mergedItems = [...mergedItems, ...localOnlyItems];
-      }
-
-      state = {
-        ...base,
-        ...parsed,
-        storeOpen: parsed.storeOpen !== undefined ? Boolean(parsed.storeOpen) : base.storeOpen,
-        deliveryOpen: parsed.deliveryOpen !== undefined ? Boolean(parsed.deliveryOpen) : base.deliveryOpen,
-        pickupOpen: parsed.pickupOpen !== undefined ? Boolean(parsed.pickupOpen) : base.pickupOpen,
-        autoPrintOnAccept: parsed.autoPrintOnAccept !== undefined ? Boolean(parsed.autoPrintOnAccept) : base.autoPrintOnAccept,
-        soundAlertEnabled: parsed.soundAlertEnabled !== undefined ? Boolean(parsed.soundAlertEnabled) : base.soundAlertEnabled,
-        nextOrderSeq: Number(parsed.nextOrderSeq) || base.nextOrderSeq,
-        branch: { ...base.branch, ...(parsed.branch || {}) },
-        settings: { ...base.settings, ...(parsed.settings || {}) },
-        categories: (Array.isArray(parsed.categories) && parsed.categories.length) ? parsed.categories : base.categories,
-        subItems: (Array.isArray(parsed.subItems) && parsed.subItems.length) ? parsed.subItems : base.subItems,
-        items: mergedItems,
-        districts: keepLocalDistricts
-          ? (state.districts.length ? state.districts : (remoteDistricts.length ? remoteDistricts : base.districts))
-          : (remoteDistricts.length ? remoteDistricts : base.districts),
-        orders: remoteOrders.length ? remoteOrders : (Array.isArray(state.orders) ? state.orders : [])
-      };
-
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
-    }
-
-    function loadLocalCache() {
-      try {
-        const saved = localStorage.getItem(DATA_CACHE_KEY);
-        if (saved) {
-          mergeSnapshot(JSON.parse(saved));
-          return;
-        }
-      } catch (err) {}
-      state = cloneDefaultData();
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
-    }
-
-    async function verifySavedItemInFirebase(itemId) {
-      if (!itemId) return true;
-      const idx = state.items.findIndex(it => it && it.id === itemId);
-      if (idx === -1) return true;
-      try {
-        const res = await fetch(`${FIREBASE_DB_URL}/items/${idx}.json`, { cache: 'no-store' });
-        if (!res.ok) return false;
-        const serverItem = await res.json();
-        return Boolean(serverItem && serverItem.id === itemId);
-      } catch (e) {
-        return false;
-      }
-    }
-
-    async function pushStateToFirebase(targetItemId = null) {
-      const statusEl = document.getElementById('cloudSyncStatus');
-      isPushingToCloud = true;
-      lastLocalMutationAt = Date.now();
-      suppressAutoSyncUntil = Date.now() + 12000;
-      if (statusEl) {
-        statusEl.style.color = '#ffd48a';
-        statusEl.textContent = 'جاري رفع التعديلات وحفظها في Firebase...';
-      }
-
-      try {
-        const payload = {
-          storeOpen: state.storeOpen,
-          deliveryOpen: state.deliveryOpen,
-          pickupOpen: state.pickupOpen,
-          autoPrintOnAccept: state.autoPrintOnAccept,
-          soundAlertEnabled: state.soundAlertEnabled,
-          nextOrderSeq: state.nextOrderSeq,
-          branch: state.branch,
-          settings: state.settings,
-          categories: state.categories,
-          subItems: state.subItems,
-          items: state.items,
-          districts: state.districts
-        };
-        const res = await fetch(`${FIREBASE_DB_URL}/.json`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          const verified = targetItemId ? await verifySavedItemInFirebase(targetItemId) : true;
-          hasUnsavedDistrictEdits = false;
-          if (statusEl) {
-            statusEl.style.color = verified ? '#9ef0b8' : '#ffd48a';
-            statusEl.textContent = verified
-              ? `تم الحفظ والتحقق في Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`
-              : 'تم إرسال الحفظ — بانتظار تأكيد القراءة من Firebase';
-          }
-          return true;
-        } else {
-          const errText = await res.text().catch(() => '');
-          if (statusEl) {
-            statusEl.style.color = '#ff8a8a';
-            statusEl.textContent = `فشل الحفظ في Firebase (رمز الخطأ ${res.status})`;
-          }
-          alert(`تعذر حفظ التعديلات في Firebase (كود ${res.status}). تأكد من أن حجم الصورة صغير أو أن قواعد Firebase تسمح بالكتابة.\n${errText}`);
-        }
-      } catch (e) {
-        if (statusEl) {
-          statusEl.style.color = '#ffb3b3';
-          statusEl.textContent = 'محفوظ محلياً — تعذر الاتصال بـ Firebase حالياً';
-        }
-      } finally {
-        isPushingToCloud = false;
-        suppressAutoSyncUntil = Date.now() + 8000;
-      }
-      return false;
-    }
-
-    async function syncNow(showMessage = false) {
-      if (!showMessage && isAnyFormEditing()) {
-        return;
-      }
-
-      const statusEl = document.getElementById('cloudSyncStatus');
-      const activeEl = document.activeElement;
-      const isEditingAnyField = Boolean(
-        activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')
-      );
-
-      if (isEditingAnyField && !showMessage) {
-        return;
-      }
-
-      try {
-        const res = await fetch(`${FIREBASE_DB_URL}/.json`, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const remoteData = await res.json();
-
-        if (!remoteData || typeof remoteData !== 'object') {
-          await pushStateToFirebase();
-          return;
-        }
-
-        const prevNewIds = new Set(state.orders.filter(o => o.status === 'NEW').map(o => o.id));
-        mergeSnapshot(remoteData);
-        applyAutoSchedules();
-
-        const currentNewOrders = state.orders.filter(o => o.status === 'NEW');
-        const hasBrandNewOrder = !isFirstCloudSync && currentNewOrders.some(o => !prevNewIds.has(o.id) && !lastKnownOrderIds.has(o.id));
-        currentNewOrders.forEach(o => lastKnownOrderIds.add(o.id));
-        isFirstCloudSync = false;
-
-        if (hasBrandNewOrder) {
-          startOrderAlarm();
-          toast('وصل طلب جديد من الموقع!');
-        }
-
-        if (!hasUnsavedDistrictEdits) {
-          renderAll();
-        } else {
-          renderOperationalButtons();
-          renderOrders();
-        }
-
-        if (statusEl && !isAnyFormEditing()) {
-          statusEl.style.color = '#9ef0b8';
-          statusEl.textContent = `مزامنة مباشرة مع Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
-        }
-        if (showMessage) toast('تمت المزامنة مع Firebase');
-      } catch (e) {
-        if (statusEl && !isAnyFormEditing()) {
-          statusEl.style.color = '#f6c36b';
-          statusEl.textContent = 'يعمل من الذاكرة المحلية — سيعاود المزامنة تلقائياً';
-        }
-      }
-    }
-
-    async function saveState(exitEditMode = true, targetItemId = null) {
-      lastLocalMutationAt = Date.now();
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
-      const ok = await pushStateToFirebase(targetItemId);
-      if (exitEditMode && editModeActive) {
-        editModeActive = false;
-      }
-      updateEditModeUI();
-      return ok;
-    }
-
     function toast(msg) {
       const el = document.getElementById('statusToast');
       el.textContent = msg;
@@ -1266,14 +1049,6 @@
       if (stopBtn) stopBtn.style.display = 'none';
     }
 
-    function toggleSoundEnabled() {
-      state.soundAlertEnabled = !(state.soundAlertEnabled !== false);
-      if (!state.soundAlertEnabled) stopOrderAlarm();
-      saveState(false);
-      renderSoundButton();
-      toast(state.soundAlertEnabled ? 'تم تفعيل التنبيه الصوتي للطلبات' : 'تم إيقاف التنبيه الصوتي');
-    }
-
     function renderSoundButton() {
       const btn = document.getElementById('soundToggleBtn');
       if (!btn) return;
@@ -1301,20 +1076,6 @@
       if (s.storeAutoSchedule) state.storeOpen = isTimeWithinRange(s.storeOpenTime, s.storeCloseTime);
       if (s.deliveryAutoSchedule) state.deliveryOpen = state.storeOpen && isTimeWithinRange(s.deliveryOpenTime, s.deliveryCloseTime);
       if (s.pickupAutoSchedule) state.pickupOpen = state.storeOpen && isTimeWithinRange(s.pickupOpenTime, s.pickupCloseTime);
-    }
-
-    function toggleManualFlag(key) {
-      state[key] = !state[key];
-      if (key === 'storeOpen' && !state.storeOpen) {
-        state.deliveryOpen = false;
-        state.pickupOpen = false;
-      } else if (key === 'storeOpen' && state.storeOpen) {
-        state.deliveryOpen = true;
-        state.pickupOpen = true;
-      }
-      saveState(false);
-      renderOperationalButtons();
-      toast('تم تحديث حالة التشغيل وحفظها');
     }
 
     function renderOperationalButtons() {
@@ -1347,7 +1108,9 @@
       editModeActive = false;
       updateEditModeUI();
       state = cloneDefaultData();
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      remoteLoaded = true;
+      localRev++;
+      cacheState();
       await pushStateToFirebase();
       resetCategoryForm();
       resetItemForm();
@@ -1356,24 +1119,11 @@
     }
 
     // --- 1. الطلبات ---
-    function toggleAutoPrint(enabled) {
-      state.autoPrintOnAccept = Boolean(enabled);
-      saveState(false);
-      toast(state.autoPrintOnAccept ? 'تم تفعيل الطباعة التلقائية عند قبول الطلب' : 'تم إيقاف الطباعة التلقائية');
-    }
-
     async function syncOrderToFirebase(ord) {
       try {
-        await fetch(`${FIREBASE_DB_URL}/orders/${encodeURIComponent(ord.id)}.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(ord)
-        });
-        await fetch(`${FIREBASE_DB_URL}/nextOrderSeq.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state.nextOrderSeq)
-        });
+        await fb(`orders/${encodeURIComponent(ord.id)}`, 'PUT', ord);
+        await fb('nextOrderSeq', 'PUT', state.nextOrderSeq);
+        await fb('meta/rev', 'PUT', Date.now());
       } catch (e) {}
     }
 
@@ -1396,7 +1146,8 @@
       };
 
       state.orders.unshift(newOrd);
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      localRev++;
+      cacheState();
       await syncOrderToFirebase(newOrd);
       renderOrders();
       startOrderAlarm();
@@ -1407,7 +1158,8 @@
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord) return;
       ord.status = 'PREPARING';
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      localRev++;
+      cacheState();
       await syncOrderToFirebase(ord);
       renderOrders();
       if (!state.orders.some(o => o.status === 'NEW')) {
@@ -1424,7 +1176,8 @@
       if (!ord) return;
       if (!confirm(`هل تريد رفض الطلب رقم #${ord.id}؟`)) return;
       ord.status = 'REJECTED';
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      localRev++;
+      cacheState();
       await syncOrderToFirebase(ord);
       renderOrders();
       if (!state.orders.some(o => o.status === 'NEW')) {
@@ -1440,7 +1193,8 @@
         nextStatus = 'READY';
       }
       ord.status = nextStatus;
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      localRev++;
+      cacheState();
       await syncOrderToFirebase(ord);
       renderOrders();
       toast('تم تحديث حالة الطلب');
@@ -1573,7 +1327,7 @@
       const sub = state.subItems.find(s => s.id === id);
       if (!sub) return;
       sub.available = !(sub.available !== false);
-      await saveState(false);
+      await saveKeys(['subItems']);
       renderSubItems();
       renderItems();
       toast(`${sub.name}: ${sub.available ? 'متوفر الآن' : 'تم الإيقاف مؤقتاً'}`);
@@ -1585,7 +1339,7 @@
       const newName = prompt('تعديل اسم المكوّن الفرعي:', sub.name);
       if (!newName || !newName.trim()) return;
       sub.name = newName.trim();
-      await saveState(false);
+      await saveKeys(['subItems']);
       renderSubItems();
       renderComponentCheckboxes(getSelectedComponentIds());
       renderItems();
@@ -1616,7 +1370,7 @@
       if (!name) return;
       state.subItems.push({ id: 'sub-' + Date.now(), name, available: true });
       input.value = '';
-      await saveState(false);
+      await saveKeys(['subItems']);
       renderSubItems();
       renderComponentCheckboxes(getSelectedComponentIds());
       toast('تمت إضافة المكوّن الفرعي');
@@ -1911,7 +1665,8 @@
       }
 
       resetCategoryForm();
-      const ok = await saveState(true);
+      const ok = await saveKeys(['categories']);
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderAll();
       toast(ok ? 'تم حفظ التصنيف في Firebase' : 'تم الحفظ محلياً');
     }
@@ -1935,7 +1690,8 @@
       if (!confirm('هل تريد حذف هذا التصنيف؟')) return;
       state.categories = state.categories.filter(c => c.id !== id);
       if (editingCategoryId === id) resetCategoryForm();
-      await saveState(true);
+      await saveKeys(['categories']);
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderAll();
       toast('تم حذف التصنيف');
     }
@@ -2057,7 +1813,7 @@
       if (!confirm('هل أنت متأكد من حذف هذا الصنف؟')) return;
       state.items = state.items.filter(it => it.id !== id);
       if (editingItemId === id) resetItemForm();
-      await saveState(true);
+      await saveState(true, null);
       renderAll();
       toast('تم حذف الصنف');
     }
@@ -2186,7 +1942,8 @@
       state.branch.name = document.getElementById('branchName').value.trim();
       state.branch.address = document.getElementById('branchAddress').value.trim();
       state.branch.mapUrl = document.getElementById('branchMapUrl').value.trim();
-      const ok = await saveState(true);
+      const ok = await saveKeys(['branch']);
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderDistricts();
       toast(ok
         ? 'تم حفظ بيانات الفرع والرابط في Firebase وإعادة المزامنة'
@@ -2197,7 +1954,8 @@
       if (!confirm('هل تريد استعادة قائمة الأحياء الـ 47 الافتراضية؟')) return;
       state.districts = buildAllowedDistricts();
       hasUnsavedDistrictEdits = false;
-      await saveState(true);
+      await saveKeys(['districts']);
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderDistricts();
       toast('تم تحميل قائمة الأحياء الـ 47 وحفظها');
     }
@@ -2208,7 +1966,9 @@
         btn.disabled = true;
         btn.textContent = 'جاري الحفظ...';
       }
-      const ok = await saveState(true);
+      const ok = await saveKeys(['districts']);
+      if (ok) hasUnsavedDistrictEdits = false;
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       if (btn) {
         btn.disabled = false;
         btn.textContent = 'حفظ أسعار الأحياء في Firebase';
@@ -2225,7 +1985,9 @@
       if (!name) return;
       state.districts.unshift({ id: 'dist-' + Date.now(), name, code, fee, minOrder, enabled: true });
       e.target.reset();
-      await saveState(true);
+      const ok = await saveKeys(['districts']);
+      if (ok) hasUnsavedDistrictEdits = false;
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderDistricts();
       toast('تمت إضافة الحي وحفظه');
     }
@@ -2240,16 +2002,19 @@
         d[field] = Number.isNaN(parsedNum) ? 0 : Math.max(0, parsedNum);
       }
       hasUnsavedDistrictEdits = true;
+      localRev++;
       lastLocalMutationAt = Date.now();
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+      cacheState();
       if (persistCloud) {
-        pushStateToFirebase();
+        saveKeys(['districts']).then(ok => { if (ok) hasUnsavedDistrictEdits = false; });
       }
     }
 
     async function deleteDistrict(id) {
       state.districts = state.districts.filter(d => d.id !== id);
-      await saveState(true);
+      const ok = await saveKeys(['districts']);
+      if (ok) hasUnsavedDistrictEdits = false;
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderDistricts();
       toast('تم حذف الحي');
     }
@@ -2337,7 +2102,8 @@
       state.settings.pickupCloseTime = document.getElementById('pickupCloseTime').value;
 
       applyAutoSchedules();
-      await saveState(true);
+      await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen']);
+      if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderOperationalButtons();
       toast('تم حفظ إعدادات التشغيل والدوام في Firebase');
     }
@@ -2385,6 +2151,298 @@
 
     function escapeJs(str) {
       return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    /* =====================================================================
+       FIX PACK — نظام الكاش والمزامنة والرفع المحسّن
+       ===================================================================== */
+    var ITEMS_AS_OBJECT = true;
+
+    var localRev = 0;          // يزيد مع كل حفظ محلي لإبطال أي سحب قديم
+    var syncing = false;       // قفل المزامنة
+    var remoteLoaded = false;  // هل نجح أول تحميل كامل من Firebase؟
+    var liteCache = false;     // هل الكاش المحلي بلا صور؟
+    var itemsFormatOk = false; // هل /items في Firebase بصيغة object؟
+    var lastSeenRev = null;
+    var lastFullSync = 0;
+
+    function setStatus(msg, color) {
+      const el = document.getElementById('cloudSyncStatus');
+      if (el) { el.textContent = msg; el.style.color = color || '#9ef0b8'; }
+    }
+    function nowLabel() {
+      return new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+    }
+    function toArr(v) {
+      return !v ? [] : Array.isArray(v) ? v.filter(Boolean) : Object.values(v).filter(Boolean);
+    }
+    async function fb(path, method, body) {
+      const opts = { method: method || 'GET' };
+      if (opts.method === 'GET') {
+        opts.cache = 'no-store';
+      } else {
+        opts.headers = { 'Content-Type': 'application/json' };
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, opts);
+      if (!res.ok) {
+        const t = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} ${t}`.trim());
+      }
+      return res.json().catch(() => null);
+    }
+    function itemsObj() {
+      const o = {};
+      state.items.filter(Boolean).forEach((it, i) => { o[it.id] = { ...it, _i: i }; });
+      return o;
+    }
+
+    function cacheState() {
+      const lite = () => ({ ...state, items: state.items.map(({ image, ...r }) => r), _lite: true });
+      try {
+        if (liteCache && !remoteLoaded) {
+          localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(lite()));
+          return;
+        }
+        localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
+        if (remoteLoaded) liteCache = false;
+      } catch (e) {
+        try {
+          localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(lite()));
+          liteCache = true;
+        } catch (e2) { console.warn('local cache full', e2); }
+      }
+    }
+
+    function loadLocalCache() {
+      try {
+        const saved = localStorage.getItem(DATA_CACHE_KEY);
+        if (saved) {
+          const p = JSON.parse(saved);
+          liteCache = !!p._lite;
+          delete p._lite;
+          mergeSnapshot(p);
+          return;
+        }
+      } catch (e) { console.warn(e); }
+      state = cloneDefaultData();
+      cacheState();
+    }
+
+    function mergeSnapshot(parsed) {
+      if (!parsed || typeof parsed !== 'object') return;
+      const base = cloneDefaultData();
+      const remoteOrders = toArr(parsed.orders);
+      const remoteDistricts = toArr(parsed.districts);
+
+      const activeEl = document.activeElement;
+      const isEditingDistrictTable = Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
+      const keepLocalDistricts = hasUnsavedDistrictEdits || isEditingDistrictTable;
+
+      let mergedItems = toArr(parsed.items).sort((a, b) => (a._i ?? 1e9) - (b._i ?? 1e9));
+      if (!mergedItems.length) mergedItems = base.items;
+
+      const localOnly = (state.items || []).filter(l => l && l.id && !mergedItems.some(r => r.id === l.id));
+      if (localOnly.length && (Date.now() - lastLocalMutationAt < 20000)) mergedItems = [...mergedItems, ...localOnly];
+
+      state = {
+        ...base,
+        ...parsed,
+        storeOpen: parsed.storeOpen !== undefined ? Boolean(parsed.storeOpen) : base.storeOpen,
+        deliveryOpen: parsed.deliveryOpen !== undefined ? Boolean(parsed.deliveryOpen) : base.deliveryOpen,
+        pickupOpen: parsed.pickupOpen !== undefined ? Boolean(parsed.pickupOpen) : base.pickupOpen,
+        autoPrintOnAccept: parsed.autoPrintOnAccept !== undefined ? Boolean(parsed.autoPrintOnAccept) : base.autoPrintOnAccept,
+        soundAlertEnabled: parsed.soundAlertEnabled !== undefined ? Boolean(parsed.soundAlertEnabled) : base.soundAlertEnabled,
+        nextOrderSeq: Number(parsed.nextOrderSeq) || base.nextOrderSeq,
+        branch: { ...base.branch, ...(parsed.branch || {}) },
+        settings: { ...base.settings, ...(parsed.settings || {}) },
+        categories: toArr(parsed.categories).length ? toArr(parsed.categories) : base.categories,
+        subItems: toArr(parsed.subItems).length ? toArr(parsed.subItems) : base.subItems,
+        items: mergedItems,
+        districts: keepLocalDistricts
+          ? (state.districts.length ? state.districts : (remoteDistricts.length ? remoteDistricts : base.districts))
+          : (remoteDistricts.length ? remoteDistricts : base.districts),
+        orders: remoteOrders.length ? remoteOrders : (Array.isArray(state.orders) ? state.orders : [])
+      };
+      delete state._lite;
+      delete state.meta;
+      cacheState();
+    }
+
+    async function pushStateToFirebase(targetItemId = null) {
+      if (liteCache && !remoteLoaded) {
+        setStatus('لم يكتمل تحميل البيانات من السحابة بعد — لن يُرفع شيء حتى لا تُمسح الصور', '#ffd48a');
+        return false;
+      }
+      isPushingToCloud = true;
+      lastLocalMutationAt = Date.now();
+      suppressAutoSyncUntil = Date.now() + 12000;
+      setStatus('جاري رفع التعديلات وحفظها في Firebase...', '#ffd48a');
+
+      try {
+        const idx = targetItemId ? state.items.findIndex(it => it && it.id === targetItemId) : -1;
+
+        if (idx > -1 && ITEMS_AS_OBJECT && itemsFormatOk) {
+          const it = { ...state.items[idx], _i: idx, updatedAt: Date.now() };
+          const echo = await fb('items/' + encodeURIComponent(it.id), 'PUT', it);
+          if (!echo || echo.updatedAt !== it.updatedAt) throw new Error('لم يؤكد الخادم حفظ الصنف');
+          state.items[idx].updatedAt = it.updatedAt;
+          await fb('categories', 'PUT', state.categories);
+        } else {
+          await fb('', 'PATCH', {
+            storeOpen: state.storeOpen,
+            deliveryOpen: state.deliveryOpen,
+            pickupOpen: state.pickupOpen,
+            autoPrintOnAccept: state.autoPrintOnAccept,
+            soundAlertEnabled: state.soundAlertEnabled,
+            nextOrderSeq: state.nextOrderSeq,
+            branch: state.branch,
+            settings: state.settings,
+            categories: state.categories,
+            subItems: state.subItems,
+            items: ITEMS_AS_OBJECT ? itemsObj() : state.items,
+            districts: state.districts
+          });
+          if (ITEMS_AS_OBJECT) itemsFormatOk = true;
+        }
+
+        await fb('meta/rev', 'PUT', Date.now());
+        hasUnsavedDistrictEdits = false;
+        setStatus(`تم الحفظ وتأكيده من Firebase (${nowLabel()})`, '#9ef0b8');
+        return true;
+      } catch (e) {
+        console.error('push failed', e);
+        const isNet = e instanceof TypeError;
+        setStatus(isNet ? 'محفوظ محلياً — تعذر الاتصال بـ Firebase حالياً' : `فشل الحفظ: ${e.message}`, '#ff8a8a');
+        if (!isNet) alert(`تعذر الحفظ في Firebase:\n${e.message}`);
+        return false;
+      } finally {
+        isPushingToCloud = false;
+        suppressAutoSyncUntil = Date.now() + 8000;
+      }
+    }
+
+    async function saveState(exitEditMode = true, targetItemId = null) {
+      localRev++;
+      lastLocalMutationAt = Date.now();
+      cacheState();
+      const ok = await pushStateToFirebase(targetItemId);
+      if (exitEditMode && editModeActive) editModeActive = false;
+      updateEditModeUI();
+      return ok;
+    }
+
+    async function saveKeys(keys) {
+      localRev++;
+      lastLocalMutationAt = Date.now();
+      cacheState();
+      isPushingToCloud = true;
+      suppressAutoSyncUntil = Date.now() + 8000;
+      try {
+        const p = {};
+        keys.forEach(k => { p[k] = state[k]; });
+        await fb('', 'PATCH', p);
+        await fb('meta/rev', 'PUT', Date.now());
+        setStatus(`تم الحفظ وتأكيده من Firebase (${nowLabel()})`, '#9ef0b8');
+        return true;
+      } catch (e) {
+        console.error(e);
+        setStatus(e instanceof TypeError ? 'محفوظ محلياً — تعذر الاتصال' : `فشل الحفظ: ${e.message}`, '#ff8a8a');
+        return false;
+      } finally {
+        isPushingToCloud = false;
+      }
+    }
+
+    function toggleManualFlag(key) {
+      state[key] = !state[key];
+      if (key === 'storeOpen') {
+        state.deliveryOpen = state.storeOpen;
+        state.pickupOpen = state.storeOpen;
+      }
+      saveKeys(['storeOpen', 'deliveryOpen', 'pickupOpen']);
+      renderOperationalButtons();
+      toast('تم تحديث حالة التشغيل وحفظها');
+    }
+    function toggleSoundEnabled() {
+      state.soundAlertEnabled = !(state.soundAlertEnabled !== false);
+      if (!state.soundAlertEnabled) stopOrderAlarm();
+      saveKeys(['soundAlertEnabled']);
+      renderSoundButton();
+      toast(state.soundAlertEnabled ? 'تم تفعيل التنبيه الصوتي للطلبات' : 'تم إيقاف التنبيه الصوتي');
+    }
+    function toggleAutoPrint(enabled) {
+      state.autoPrintOnAccept = Boolean(enabled);
+      saveKeys(['autoPrintOnAccept']);
+      toast(state.autoPrintOnAccept ? 'تم تفعيل الطباعة التلقائية عند قبول الطلب' : 'تم إيقاف الطباعة التلقائية');
+    }
+
+    function handleNewOrders(prevNewIds) {
+      const current = state.orders.filter(o => o.status === 'NEW');
+      const hasNew = !isFirstCloudSync && current.some(o => !prevNewIds.has(o.id) && !lastKnownOrderIds.has(o.id));
+      current.forEach(o => lastKnownOrderIds.add(o.id));
+      isFirstCloudSync = false;
+      if (hasNew) { startOrderAlarm(); toast('وصل طلب جديد من الموقع!'); }
+    }
+
+    async function syncNow(showMessage = false) {
+      if (syncing) return;
+      if (!showMessage && isAnyFormEditing()) return;
+      const ae = document.activeElement;
+      if (!showMessage && ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName)) return;
+
+      syncing = true;
+      const startRev = localRev;
+      try {
+        const cloudRev = await fb('meta/rev', 'GET');
+        const needFull = showMessage || !remoteLoaded || cloudRev !== lastSeenRev || (Date.now() - lastFullSync > 120000);
+        const prevNewIds = new Set(state.orders.filter(o => o.status === 'NEW').map(o => o.id));
+
+        if (needFull) {
+          const data = await fb('', 'GET');
+          if (localRev !== startRev || isAnyFormEditing()) return;
+          if (!data || typeof data !== 'object') {
+            remoteLoaded = true;
+            await pushStateToFirebase();
+            return;
+          }
+          remoteLoaded = true;
+          lastFullSync = Date.now();
+          lastSeenRev = cloudRev;
+          itemsFormatOk = !Array.isArray(data.items);
+          mergeSnapshot(data);
+          applyAutoSchedules();
+
+          if (ITEMS_AS_OBJECT && Array.isArray(data.items)) {
+            await fb('items', 'PUT', itemsObj());
+            await fb('meta/rev', 'PUT', Date.now());
+            itemsFormatOk = true;
+            toast('تم ترحيل الأصناف إلى الصيغة الجديدة');
+          }
+
+          handleNewOrders(prevNewIds);
+          if (!hasUnsavedDistrictEdits) renderAll();
+          else { renderOperationalButtons(); renderOrders(); }
+        } else {
+          const orders = await fb('orders', 'GET');
+          if (localRev !== startRev) return;
+          const arr = toArr(orders);
+          if (arr.length) state.orders = arr;
+          handleNewOrders(prevNewIds);
+          renderOrders();
+        }
+
+        if (!isAnyFormEditing()) setStatus(`مزامنة مباشرة مع Firebase (${nowLabel()})`, '#9ef0b8');
+        if (showMessage) toast('تمت المزامنة مع Firebase');
+      } catch (e) {
+        console.error('sync failed', e);
+        if (!isAnyFormEditing()) {
+          const isNet = e instanceof TypeError;
+          setStatus(isNet ? 'يعمل من الذاكرة المحلية — سيعاود المزامنة تلقائياً' : `خطأ في المزامنة: ${e.message}`, '#f6c36b');
+        }
+      } finally {
+        syncing = false;
+      }
     }
 
     loadLocalCache();
