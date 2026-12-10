@@ -42,6 +42,7 @@
 
     button { padding: 10px 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.15s; }
     button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: #c88a2b; color: #160e0e; }
     .btn-secondary { background: #3b2424; color: #fff; border: 1px solid #6b4141; }
     .btn-danger { background: #8f2424; color: #fff; }
@@ -285,13 +286,14 @@
               <input id="itemImageUrl" type="url" placeholder="https://..." oninput="handleImageUrlPreview(this.value)" />
             </div>
             <div>
-              <label for="itemImageFile">أو رفع صورة من الجهاز</label>
+              <label for="itemImageFile">أو رفع صورة من الجهاز (تُضغط تلقائياً)</label>
               <input id="itemImageFile" type="file" accept="image/*" onchange="handleItemImageUpload(event)" />
             </div>
           </div>
 
           <div id="itemImagePreviewBox" style="display:none; margin-top:10px; align-items:center; gap:10px;">
             <img id="itemImagePreview" class="item-thumb" alt="معاينة الصورة" />
+            <small id="imageSizeBadge" style="color:#9ef0b8;"></small>
             <button type="button" class="btn-danger btn-sm" onclick="clearItemImage()">إزالة الصورة</button>
           </div>
 
@@ -899,29 +901,42 @@
     let isFirstCloudSync = true;
     let hasUnsavedDistrictEdits = false;
     let editModeActive = false;
+    let isPushingToCloud = false;
+    let suppressAutoSyncUntil = 0;
+
+    function isAnyFormEditing() {
+      return Boolean(editModeActive || editingItemId || editingCategoryId || isPushingToCloud || Date.now() < suppressAutoSyncUntil);
+    }
 
     function updateEditModeUI() {
       const btn = document.getElementById('editModeBtn');
       const banner = document.getElementById('editModeBanner');
       const statusEl = document.getElementById('cloudSyncStatus');
+      const locked = Boolean(editModeActive || editingItemId || editingCategoryId);
 
       if (btn) {
-        btn.className = editModeActive ? 'btn-warning' : 'btn-secondary';
-        btn.textContent = editModeActive
+        btn.className = locked ? 'btn-warning' : 'btn-secondary';
+        btn.textContent = locked
           ? 'وضع التعديل نشط (اضغط لإعادة المزامنة)'
           : 'وضع التعديل (إيقاف المزامنة)';
       }
       if (banner) {
-        banner.style.display = editModeActive ? 'flex' : 'none';
+        banner.style.display = locked ? 'flex' : 'none';
       }
-      if (editModeActive && statusEl) {
+      if (locked && statusEl) {
         statusEl.style.color = '#ffd48a';
-        statusEl.textContent = 'المزامنة التلقائية متوقفة مؤقتاً (وضع التعديل نشط)';
+        statusEl.textContent = 'المزامنة التلقائية متوقفة مؤقتاً أثناء التعديل حتى تضغط حفظ';
       }
     }
 
     function toggleEditMode(forceState) {
       editModeActive = typeof forceState === 'boolean' ? forceState : !editModeActive;
+      if (!editModeActive && editingItemId) {
+        resetItemForm();
+      }
+      if (!editModeActive && editingCategoryId) {
+        resetCategoryForm();
+      }
       updateEditModeUI();
       if (editModeActive) {
         toast('تم تفعيل وضع التعديل وإيقاف المزامنة التلقائية');
@@ -1025,6 +1040,13 @@
 
     async function pushStateToFirebase() {
       const statusEl = document.getElementById('cloudSyncStatus');
+      isPushingToCloud = true;
+      suppressAutoSyncUntil = Date.now() + 8000;
+      if (statusEl) {
+        statusEl.style.color = '#ffd48a';
+        statusEl.textContent = 'جاري رفع التعديلات وحفظها في Firebase...';
+      }
+
       try {
         const payload = {
           storeOpen: state.storeOpen,
@@ -1049,21 +1071,31 @@
           hasUnsavedDistrictEdits = false;
           if (statusEl) {
             statusEl.style.color = '#9ef0b8';
-            statusEl.textContent = `تم الحفظ في Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
+            statusEl.textContent = `تم الحفظ في Firebase بنجاح (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
           }
           return true;
+        } else {
+          const errText = await res.text().catch(() => '');
+          if (statusEl) {
+            statusEl.style.color = '#ff8a8a';
+            statusEl.textContent = `فشل الحفظ في Firebase (رمز الخطأ ${res.status})`;
+          }
+          alert(`تعذر حفظ التعديلات في Firebase (كود ${res.status}). تأكد من أن حجم الصورة صغير أو أن قواعد Firebase تسمح بالكتابة.\n${errText}`);
         }
       } catch (e) {
         if (statusEl) {
           statusEl.style.color = '#ffb3b3';
           statusEl.textContent = 'محفوظ محلياً — تعذر الاتصال بـ Firebase حالياً';
         }
+      } finally {
+        isPushingToCloud = false;
+        suppressAutoSyncUntil = Date.now() + 6000;
       }
       return false;
     }
 
     async function syncNow(showMessage = false) {
-      if (editModeActive && !showMessage) {
+      if (!showMessage && isAnyFormEditing()) {
         return;
       }
 
@@ -1108,7 +1140,7 @@
           renderOrders();
         }
 
-        if (statusEl) {
+        if (statusEl && !isAnyFormEditing()) {
           statusEl.style.color = '#9ef0b8';
           statusEl.textContent = `مزامنة مباشرة مع Firebase (${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })})`;
         }
@@ -1126,8 +1158,8 @@
       const ok = await pushStateToFirebase();
       if (exitEditMode && editModeActive) {
         editModeActive = false;
-        updateEditModeUI();
       }
+      updateEditModeUI();
       return ok;
     }
 
@@ -1136,7 +1168,7 @@
       el.textContent = msg;
       el.style.display = 'block';
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2800);
+      window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3000);
     }
 
     function switchTab(tabId, btn) {
@@ -1486,30 +1518,30 @@
     }
 
     // --- 2. المكونات الفرعية ---
-    function toggleSubItem(id) {
+    async function toggleSubItem(id) {
       const sub = state.subItems.find(s => s.id === id);
       if (!sub) return;
       sub.available = !(sub.available !== false);
-      saveState();
+      await saveState(false);
       renderSubItems();
       renderItems();
       toast(`${sub.name}: ${sub.available ? 'متوفر الآن' : 'تم الإيقاف مؤقتاً'}`);
     }
 
-    function editSubItem(id) {
+    async function editSubItem(id) {
       const sub = state.subItems.find(s => s.id === id);
       if (!sub) return;
       const newName = prompt('تعديل اسم المكوّن الفرعي:', sub.name);
       if (!newName || !newName.trim()) return;
       sub.name = newName.trim();
-      saveState();
+      await saveState(false);
       renderSubItems();
       renderComponentCheckboxes(getSelectedComponentIds());
       renderItems();
       toast('تم تعديل اسم المكوّن الفرعي');
     }
 
-    function deleteSubItem(id) {
+    async function deleteSubItem(id) {
       const sub = state.subItems.find(s => s.id === id);
       if (!sub) return;
       if (!confirm(`هل تريد حذف المكوّن "${sub.name}" نهائياً؟`)) return;
@@ -1519,21 +1551,21 @@
           it.components = it.components.filter(cid => cid !== id);
         }
       });
-      saveState();
+      await saveState(false);
       renderSubItems();
       renderComponentCheckboxes(getSelectedComponentIds());
       renderItems();
       toast('تم حذف المكوّن الفرعي');
     }
 
-    function handleAddSubItem(e) {
+    async function handleAddSubItem(e) {
       e.preventDefault();
       const input = document.getElementById('newSubItemName');
       const name = input.value.trim();
       if (!name) return;
       state.subItems.push({ id: 'sub-' + Date.now(), name, available: true });
       input.value = '';
-      saveState();
+      await saveState(false);
       renderSubItems();
       renderComponentCheckboxes(getSelectedComponentIds());
       toast('تمت إضافة المكوّن الفرعي');
@@ -1570,12 +1602,22 @@
     function showImagePreview(src) {
       const box = document.getElementById('itemImagePreviewBox');
       const img = document.getElementById('itemImagePreview');
+      const sizeBadge = document.getElementById('imageSizeBadge');
       if (src) {
         img.src = src;
         box.style.display = 'flex';
+        if (sizeBadge) {
+          if (src.startsWith('data:image')) {
+            const kb = Math.round((src.length * 3) / 4 / 1024);
+            sizeBadge.textContent = `جاهزة للرفع (${kb} KB)`;
+          } else {
+            sizeBadge.textContent = 'رابط خارجي';
+          }
+        }
       } else {
         img.src = '';
         box.style.display = 'none';
+        if (sizeBadge) sizeBadge.textContent = '';
       }
     }
 
@@ -1590,16 +1632,50 @@
       }
     }
 
-    function handleItemImageUpload(e) {
+    function compressImageFile(file, maxDimension = 720, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('تعذر قراءة الملف'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('ملف صورة غير صالح'));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleItemImageUpload(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        draftItemImage = String(reader.result || '');
+      try {
+        toast('جاري ضغط الصورة وتجهيزها...');
+        const compressedDataUrl = await compressImageFile(file, 720, 0.72);
+        draftItemImage = compressedDataUrl;
         document.getElementById('itemImageUrl').value = '';
         showImagePreview(draftItemImage);
-      };
-      reader.readAsDataURL(file);
+        toast('تم تجهيز الصورة بنجاح — اضغط «حفظ التعديلات» بالأسفل');
+      } catch (err) {
+        alert('تعذر معالجة الصورة المختارة. جرب صورة أخرى.');
+      }
     }
 
     function clearItemImage() {
@@ -1770,7 +1846,7 @@
       return found ? found.name : 'بدون تصنيف';
     }
 
-    function handleCategorySubmit(e) {
+    async function handleCategorySubmit(e) {
       e.preventDefault();
       const name = document.getElementById('catName').value.trim();
       const sortOrder = Number(document.getElementById('catSort').value) || 1;
@@ -1779,28 +1855,28 @@
       if (editingCategoryId) {
         const cat = state.categories.find(c => c.id === editingCategoryId);
         if (cat) { cat.name = name; cat.sortOrder = sortOrder; }
-        toast('تم تحديث التصنيف');
       } else {
         state.categories.push({ id: 'cat-' + Date.now(), name, sortOrder });
-        toast('تم إضافة التصنيف');
       }
 
-      saveState();
       resetCategoryForm();
+      const ok = await saveState(true);
       renderAll();
+      toast(ok ? 'تم حفظ التصنيف في Firebase' : 'تم الحفظ محلياً');
     }
 
     function editCategory(id) {
       const cat = state.categories.find(c => c.id === id);
       if (!cat) return;
       editingCategoryId = id;
+      updateEditModeUI();
       document.getElementById('catName').value = cat.name;
       document.getElementById('catSort').value = cat.sortOrder || 1;
       document.getElementById('catSubmitBtn').textContent = 'حفظ تعديل التصنيف';
       document.getElementById('catCancelBtn').style.display = 'inline-block';
     }
 
-    function deleteCategory(id) {
+    async function deleteCategory(id) {
       if (state.items.some(it => it.categoryId === id)) {
         alert('لا يمكن حذف تصنيف يحتوي على أصناف. انقل الأصناف أولاً.');
         return;
@@ -1808,7 +1884,7 @@
       if (!confirm('هل تريد حذف هذا التصنيف؟')) return;
       state.categories = state.categories.filter(c => c.id !== id);
       if (editingCategoryId === id) resetCategoryForm();
-      saveState();
+      await saveState(true);
       renderAll();
       toast('تم حذف التصنيف');
     }
@@ -1819,6 +1895,7 @@
       document.getElementById('catSort').value = getSortedCategories().length + 1;
       document.getElementById('catSubmitBtn').textContent = 'إضافة تصنيف';
       document.getElementById('catCancelBtn').style.display = 'none';
+      updateEditModeUI();
     }
 
     function getSelectedComponentIds() {
@@ -1843,8 +1920,9 @@
       }).join('');
     }
 
-    function handleItemSubmit(e) {
+    async function handleItemSubmit(e) {
       e.preventDefault();
+      const submitBtn = document.getElementById('itemSubmitBtn');
       const name = document.getElementById('itemName').value.trim();
       const categoryId = document.getElementById('itemCategory').value;
       const price = Number(document.getElementById('itemPrice').value);
@@ -1857,25 +1935,39 @@
 
       if (!name || !categoryId || Number.isNaN(price)) return;
 
-      if (editingItemId) {
-        const item = state.items.find(it => it.id === editingItemId);
-        if (item) Object.assign(item, { name, categoryId, price, calories, description, available, components, optionGroups, image });
-        toast('تم تحديث الصنف');
-      } else {
-        state.items.push({ id: 'item-' + Date.now(), categoryId, name, description, price, calories, image, available, components, optionGroups });
-        toast('تم إضافة الصنف الجديد');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'جاري الحفظ في السحابة...';
       }
 
-      saveState();
+      if (editingItemId) {
+        const item = state.items.find(it => it.id === editingItemId);
+        if (item) {
+          Object.assign(item, { name, categoryId, price, calories, description, available, components, optionGroups, image });
+        }
+      } else {
+        state.items.push({ id: 'item-' + Date.now(), categoryId, name, description, price, calories, image, available, components, optionGroups });
+      }
+
+      const wasEditing = Boolean(editingItemId);
       resetItemForm();
       renderAll();
+
+      const ok = await saveState(true);
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'إضافة الصنف';
+      }
+      toast(ok
+        ? (wasEditing ? 'تم حفظ تعديلات الصنف والصورة في Firebase بنجاح ✓' : 'تمت إضافة الصنف وحفظه في Firebase بنجاح ✓')
+        : 'تم الحفظ محلياً — اضغط «مزامنة الآن» عند عودة الإنترنت');
     }
 
-    function toggleItemAvailability(id) {
+    async function toggleItemAvailability(id) {
       const item = state.items.find(it => it.id === id);
       if (!item) return;
       item.available = !(item.available !== false);
-      saveState();
+      await saveState(false);
       renderItems();
       toast(`${item.name}: ${item.available ? 'متوفر الآن' : 'تم إيقاف الصنف بالكامل'}`);
     }
@@ -1884,7 +1976,8 @@
       const item = state.items.find(it => it.id === id);
       if (!item) return;
       editingItemId = id;
-      document.getElementById('itemFormTitle').textContent = 'تعديل صنف';
+      updateEditModeUI();
+      document.getElementById('itemFormTitle').textContent = `تعديل صنف: ${item.name}`;
       document.getElementById('itemName').value = item.name;
       document.getElementById('itemCategory').value = item.categoryId;
       document.getElementById('itemPrice').value = item.price;
@@ -1907,11 +2000,11 @@
       document.getElementById('itemForm').scrollIntoView({ behavior: 'smooth' });
     }
 
-    function deleteItem(id) {
+    async function deleteItem(id) {
       if (!confirm('هل أنت متأكد من حذف هذا الصنف؟')) return;
       state.items = state.items.filter(it => it.id !== id);
       if (editingItemId === id) resetItemForm();
-      saveState();
+      await saveState(true);
       renderAll();
       toast('تم حذف الصنف');
     }
@@ -1929,6 +2022,7 @@
       populateCategoryDropdowns();
       renderComponentCheckboxes([]);
       renderOptionGroupsBuilder();
+      updateEditModeUI();
     }
 
     function populateCategoryDropdowns() {
@@ -2046,11 +2140,11 @@
         : 'تم الحفظ محلياً وسيتم الرفع عند توفر الاتصال');
     }
 
-    function loadAllowedDistrictsPreset() {
+    async function loadAllowedDistrictsPreset() {
       if (!confirm('هل تريد استعادة قائمة الأحياء الـ 47 الافتراضية؟')) return;
       state.districts = buildAllowedDistricts();
       hasUnsavedDistrictEdits = false;
-      saveState();
+      await saveState(true);
       renderDistricts();
       toast('تم تحميل قائمة الأحياء الـ 47 وحفظها');
     }
@@ -2069,7 +2163,7 @@
       toast(ok ? 'تم حفظ جميع أسعار الأحياء في Firebase بنجاح' : 'تم الحفظ محلياً وسيتم الرفع عند توفر الاتصال');
     }
 
-    function handleAddDistrict(e) {
+    async function handleAddDistrict(e) {
       e.preventDefault();
       const name = document.getElementById('distName').value.trim();
       const code = document.getElementById('distCode').value.trim();
@@ -2078,7 +2172,7 @@
       if (!name) return;
       state.districts.unshift({ id: 'dist-' + Date.now(), name, code, fee, minOrder, enabled: true });
       e.target.reset();
-      saveState();
+      await saveState(true);
       renderDistricts();
       toast('تمت إضافة الحي وحفظه');
     }
@@ -2099,9 +2193,9 @@
       }
     }
 
-    function deleteDistrict(id) {
+    async function deleteDistrict(id) {
       state.districts = state.districts.filter(d => d.id !== id);
-      saveState();
+      await saveState(true);
       renderDistricts();
       toast('تم حذف الحي');
     }
