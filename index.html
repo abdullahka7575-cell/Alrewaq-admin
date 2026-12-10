@@ -47,8 +47,24 @@
     .btn-danger { background: #8f2424; color: #fff; }
     .btn-success { background: #236b3b; color: #fff; }
     .btn-info { background: #24577a; color: #fff; }
+    .btn-warning { background: #b85d19; color: #fff; border: 1px solid #f6c36b; }
     .btn-sm { padding: 6px 10px; font-size: 12px; }
     .actions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+    .edit-mode-banner {
+      display: none;
+      background: #3d1e0c;
+      border: 1px solid #f6c36b;
+      color: #ffd48a;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
 
     .subitems-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 12px;
@@ -148,9 +164,15 @@
         <button id="storeStatusBtn" class="btn-success" type="button" onclick="toggleManualFlag('storeOpen')">المطعم مفتوح</button>
         <button id="deliveryQuickBtn" class="btn-success" type="button" onclick="toggleManualFlag('deliveryOpen')">التوصيل متاح</button>
         <button id="pickupQuickBtn" class="btn-success" type="button" onclick="toggleManualFlag('pickupOpen')">الاستلام متاح</button>
+        <button id="editModeBtn" class="btn-secondary" type="button" onclick="toggleEditMode()">وضع التعديل (إيقاف المزامنة)</button>
         <button class="btn-info" type="button" onclick="syncNow(true)">مزامنة الآن</button>
         <button class="btn-secondary" type="button" onclick="resetToDefault()">استعادة البيانات الافتراضية</button>
       </div>
+    </div>
+
+    <div id="editModeBanner" class="edit-mode-banner">
+      <span>✏️ <strong>وضع التعديل نشط الآن:</strong> المزامنة التلقائية متوقفة مؤقتاً حتى تعدّل براحتك دون تراجع الحقول. اضغط زر الحفظ عند الانتهاء لإعادة المزامنة.</span>
+      <button type="button" class="btn-success btn-sm" onclick="toggleEditMode(false)">إنهاء التعديل وتشغيل المزامنة</button>
     </div>
 
     <div class="nav-tabs">
@@ -876,6 +898,38 @@
     let lastKnownOrderIds = new Set();
     let isFirstCloudSync = true;
     let hasUnsavedDistrictEdits = false;
+    let editModeActive = false;
+
+    function updateEditModeUI() {
+      const btn = document.getElementById('editModeBtn');
+      const banner = document.getElementById('editModeBanner');
+      const statusEl = document.getElementById('cloudSyncStatus');
+
+      if (btn) {
+        btn.className = editModeActive ? 'btn-warning' : 'btn-secondary';
+        btn.textContent = editModeActive
+          ? 'وضع التعديل نشط (اضغط لإعادة المزامنة)'
+          : 'وضع التعديل (إيقاف المزامنة)';
+      }
+      if (banner) {
+        banner.style.display = editModeActive ? 'flex' : 'none';
+      }
+      if (editModeActive && statusEl) {
+        statusEl.style.color = '#ffd48a';
+        statusEl.textContent = 'المزامنة التلقائية متوقفة مؤقتاً (وضع التعديل نشط)';
+      }
+    }
+
+    function toggleEditMode(forceState) {
+      editModeActive = typeof forceState === 'boolean' ? forceState : !editModeActive;
+      updateEditModeUI();
+      if (editModeActive) {
+        toast('تم تفعيل وضع التعديل وإيقاف المزامنة التلقائية');
+      } else {
+        toast('تم إيقاف وضع التعديل وإعادة تشغيل المزامنة التلقائية');
+        syncNow(false);
+      }
+    }
 
     function cloneDefaultData() {
       const cats = [
@@ -1009,9 +1063,19 @@
     }
 
     async function syncNow(showMessage = false) {
+      if (editModeActive && !showMessage) {
+        return;
+      }
+
       const statusEl = document.getElementById('cloudSyncStatus');
       const activeEl = document.activeElement;
-      const isEditingDistrictTable = Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
+      const isEditingAnyField = Boolean(
+        activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT')
+      );
+
+      if (isEditingAnyField && !showMessage) {
+        return;
+      }
 
       try {
         const res = await fetch(`${FIREBASE_DB_URL}/.json`, { cache: 'no-store' });
@@ -1037,7 +1101,7 @@
           toast('وصل طلب جديد من الموقع!');
         }
 
-        if (!isEditingDistrictTable && !hasUnsavedDistrictEdits) {
+        if (!hasUnsavedDistrictEdits) {
           renderAll();
         } else {
           renderOperationalButtons();
@@ -1057,9 +1121,14 @@
       }
     }
 
-    function saveState() {
+    async function saveState(exitEditMode = true) {
       localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
-      pushStateToFirebase();
+      const ok = await pushStateToFirebase();
+      if (exitEditMode && editModeActive) {
+        editModeActive = false;
+        updateEditModeUI();
+      }
+      return ok;
     }
 
     function toast(msg) {
@@ -1117,7 +1186,7 @@
     function toggleSoundEnabled() {
       state.soundAlertEnabled = !(state.soundAlertEnabled !== false);
       if (!state.soundAlertEnabled) stopOrderAlarm();
-      saveState();
+      saveState(false);
       renderSoundButton();
       toast(state.soundAlertEnabled ? 'تم تفعيل التنبيه الصوتي للطلبات' : 'تم إيقاف التنبيه الصوتي');
     }
@@ -1160,7 +1229,7 @@
         state.deliveryOpen = true;
         state.pickupOpen = true;
       }
-      saveState();
+      saveState(false);
       renderOperationalButtons();
       toast('تم تحديث حالة التشغيل وحفظها');
     }
@@ -1192,6 +1261,8 @@
       editingCategoryId = null;
       editingItemId = null;
       hasUnsavedDistrictEdits = false;
+      editModeActive = false;
+      updateEditModeUI();
       state = cloneDefaultData();
       localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
       await pushStateToFirebase();
@@ -1204,7 +1275,7 @@
     // --- 1. الطلبات ---
     function toggleAutoPrint(enabled) {
       state.autoPrintOnAccept = Boolean(enabled);
-      saveState();
+      saveState(false);
       toast(state.autoPrintOnAccept ? 'تم تفعيل الطباعة التلقائية عند قبول الطلب' : 'تم إيقاف الطباعة التلقائية');
     }
 
@@ -1964,13 +2035,15 @@
     }
 
     // --- 3. الفروع وأحياء التوصيل ---
-    function saveBranchInfo() {
+    async function saveBranchInfo() {
       state.branch.name = document.getElementById('branchName').value.trim();
       state.branch.address = document.getElementById('branchAddress').value.trim();
       state.branch.mapUrl = document.getElementById('branchMapUrl').value.trim();
-      saveState();
+      const ok = await saveState(true);
       renderDistricts();
-      toast('تم حفظ بيانات الفرع ورابط الخريطة في Firebase');
+      toast(ok
+        ? 'تم حفظ بيانات الفرع والرابط في Firebase وإعادة المزامنة'
+        : 'تم الحفظ محلياً وسيتم الرفع عند توفر الاتصال');
     }
 
     function loadAllowedDistrictsPreset() {
@@ -1988,8 +2061,7 @@
         btn.disabled = true;
         btn.textContent = 'جاري الحفظ...';
       }
-      localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
-      const ok = await pushStateToFirebase();
+      const ok = await saveState(true);
       if (btn) {
         btn.disabled = false;
         btn.textContent = 'حفظ أسعار الأحياء في Firebase';
@@ -2099,7 +2171,7 @@
       `).join('');
     }
 
-    function saveOperationalSettings() {
+    async function saveOperationalSettings() {
       state.settings.deliveryDuration = document.getElementById('deliveryDuration').value.trim();
       state.settings.pickupDuration = document.getElementById('pickupDuration').value.trim();
       state.settings.phone = document.getElementById('contactPhone').value.trim();
@@ -2117,7 +2189,7 @@
       state.settings.pickupCloseTime = document.getElementById('pickupCloseTime').value;
 
       applyAutoSchedules();
-      saveState();
+      await saveState(true);
       renderOperationalButtons();
       toast('تم حفظ إعدادات التشغيل والدوام في Firebase');
     }
@@ -2169,6 +2241,7 @@
 
     loadLocalCache();
     document.getElementById('catSort').value = getSortedCategories().length + 1;
+    updateEditModeUI();
     renderAll();
     syncNow(false);
 
