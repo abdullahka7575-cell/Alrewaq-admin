@@ -527,7 +527,7 @@
         </div>
 
         <div class="actions-row">
-          <button class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ جميع إعدادات التشغيل والدوام</button>
+          <button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ جميع إعدادات التشغيل والدوام</button>
         </div>
       </div>
     </div>
@@ -905,14 +905,21 @@
     let suppressAutoSyncUntil = 0;
     let lastLocalMutationAt = 0;
 
+    function isEditingSettingsTab() {
+      const activeTab = document.querySelector('.tab-section.active');
+      const ae = document.activeElement;
+      return Boolean(activeTab && activeTab.id === 'tab-settings' && ae && ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName));
+    }
+
     function isAnyFormEditing() {
       return Boolean(
         editModeActive ||
         editingItemId ||
         editingCategoryId ||
         isPushingToCloud ||
+        isEditingSettingsTab() ||
         Date.now() < suppressAutoSyncUntil ||
-        (Date.now() - lastLocalMutationAt < 4000)
+        (Date.now() - lastLocalMutationAt < 5000)
       );
     }
 
@@ -1010,6 +1017,9 @@
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.getElementById(tabId).classList.add('active');
       btn.classList.add('active');
+      if (tabId === 'tab-settings') {
+        renderSettings();
+      }
     }
 
     function playBeepChime() {
@@ -1063,6 +1073,7 @@
       const currentMins = now.getHours() * 60 + now.getMinutes();
       const [oh, om] = openStr.split(':').map(Number);
       const [ch, cm] = closeStr.split(':').map(Number);
+      if ([oh, om, ch, cm].some(Number.isNaN)) return true;
       const openMins = oh * 60 + om;
       const closeMins = ch * 60 + cm;
 
@@ -1072,10 +1083,16 @@
     }
 
     function applyAutoSchedules() {
-      const s = state.settings;
-      if (s.storeAutoSchedule) state.storeOpen = isTimeWithinRange(s.storeOpenTime, s.storeCloseTime);
-      if (s.deliveryAutoSchedule) state.deliveryOpen = state.storeOpen && isTimeWithinRange(s.deliveryOpenTime, s.deliveryCloseTime);
-      if (s.pickupAutoSchedule) state.pickupOpen = state.storeOpen && isTimeWithinRange(s.pickupOpenTime, s.pickupCloseTime);
+      const s = state.settings || {};
+      if (s.storeAutoSchedule) {
+        state.storeOpen = isTimeWithinRange(s.storeOpenTime, s.storeCloseTime);
+      }
+      if (s.deliveryAutoSchedule) {
+        state.deliveryOpen = state.storeOpen && isTimeWithinRange(s.deliveryOpenTime, s.deliveryCloseTime);
+      }
+      if (s.pickupAutoSchedule) {
+        state.pickupOpen = state.storeOpen && isTimeWithinRange(s.pickupOpenTime, s.pickupCloseTime);
+      }
     }
 
     function renderOperationalButtons() {
@@ -2085,31 +2102,57 @@
     }
 
     async function saveOperationalSettings() {
-      state.settings.deliveryDuration = document.getElementById('deliveryDuration').value.trim();
-      state.settings.pickupDuration = document.getElementById('pickupDuration').value.trim();
-      state.settings.phone = document.getElementById('contactPhone').value.trim();
+      const btn = document.getElementById('saveOpsBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'جاري حفظ الإعدادات...';
+      }
+
+      const prevStoreOpen = state.storeOpen;
+      const prevDeliveryOpen = state.deliveryOpen;
+      const prevPickupOpen = state.pickupOpen;
+
+      state.settings.deliveryDuration = document.getElementById('deliveryDuration').value.trim() || '35 - 45 دقيقة';
+      state.settings.pickupDuration = document.getElementById('pickupDuration').value.trim() || '15 - 20 دقيقة';
+      state.settings.phone = document.getElementById('contactPhone').value.trim() || '0563040470';
 
       state.settings.storeAutoSchedule = document.getElementById('storeAutoSchedule').checked;
-      state.settings.storeOpenTime = document.getElementById('storeOpenTime').value;
-      state.settings.storeCloseTime = document.getElementById('storeCloseTime').value;
+      state.settings.storeOpenTime = document.getElementById('storeOpenTime').value || '13:00';
+      state.settings.storeCloseTime = document.getElementById('storeCloseTime').value || '00:00';
 
       state.settings.deliveryAutoSchedule = document.getElementById('deliveryAutoSchedule').checked;
-      state.settings.deliveryOpenTime = document.getElementById('deliveryOpenTime').value;
-      state.settings.deliveryCloseTime = document.getElementById('deliveryCloseTime').value;
+      state.settings.deliveryOpenTime = document.getElementById('deliveryOpenTime').value || '13:00';
+      state.settings.deliveryCloseTime = document.getElementById('deliveryCloseTime').value || '00:00';
 
       state.settings.pickupAutoSchedule = document.getElementById('pickupAutoSchedule').checked;
-      state.settings.pickupOpenTime = document.getElementById('pickupOpenTime').value;
-      state.settings.pickupCloseTime = document.getElementById('pickupCloseTime').value;
+      state.settings.pickupOpenTime = document.getElementById('pickupOpenTime').value || '13:00';
+      state.settings.pickupCloseTime = document.getElementById('pickupCloseTime').value || '00:30';
 
-      applyAutoSchedules();
-      await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen']);
+      if (state.settings.storeAutoSchedule || state.settings.deliveryAutoSchedule || state.settings.pickupAutoSchedule) {
+        applyAutoSchedules();
+      } else {
+        state.storeOpen = prevStoreOpen;
+        state.deliveryOpen = prevDeliveryOpen;
+        state.pickupOpen = prevPickupOpen;
+      }
+
+      const ok = await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen']);
       if (editModeActive) { editModeActive = false; updateEditModeUI(); }
       renderOperationalButtons();
-      toast('تم حفظ إعدادات التشغيل والدوام في Firebase');
+      renderSettings();
+
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'حفظ جميع إعدادات التشغيل والدوام';
+      }
+
+      toast(ok
+        ? 'تم حفظ إعدادات التشغيل والدوام في Firebase بنجاح ✓'
+        : 'تم الحفظ محلياً — سيعاود الرفع تلقائياً');
     }
 
     function renderSettings() {
-      const s = state.settings;
+      const s = state.settings || {};
       document.getElementById('deliveryDuration').value = s.deliveryDuration || '35 - 45 دقيقة';
       document.getElementById('pickupDuration').value = s.pickupDuration || '15 - 20 دقيقة';
       document.getElementById('contactPhone').value = s.phone || '0563040470';
@@ -2137,7 +2180,9 @@
       renderOptionGroupsBuilder();
       renderItems();
       renderDistricts();
-      renderSettings();
+      if (!isEditingSettingsTab()) {
+        renderSettings();
+      }
     }
 
     function escapeHtml(str) {
@@ -2158,11 +2203,11 @@
        ===================================================================== */
     var ITEMS_AS_OBJECT = true;
 
-    var localRev = 0;          // يزيد مع كل حفظ محلي لإبطال أي سحب قديم
-    var syncing = false;       // قفل المزامنة
-    var remoteLoaded = false;  // هل نجح أول تحميل كامل من Firebase؟
-    var liteCache = false;     // هل الكاش المحلي بلا صور؟
-    var itemsFormatOk = false; // هل /items في Firebase بصيغة object؟
+    var localRev = 0;
+    var syncing = false;
+    var remoteLoaded = false;
+    var liteCache = false;
+    var itemsFormatOk = false;
     var lastSeenRev = null;
     var lastFullSync = 0;
 
@@ -2184,7 +2229,8 @@
         opts.headers = { 'Content-Type': 'application/json' };
         opts.body = JSON.stringify(body);
       }
-      const res = await fetch(`${FIREBASE_DB_URL}/${path}.json`, opts);
+      const url = path ? `${FIREBASE_DB_URL}/${path}.json` : `${FIREBASE_DB_URL}/.json`;
+      const res = await fetch(url, opts);
       if (!res.ok) {
         const t = await res.text().catch(() => '');
         throw new Error(`HTTP ${res.status} ${t}`.trim());
@@ -2245,6 +2291,8 @@
       const localOnly = (state.items || []).filter(l => l && l.id && !mergedItems.some(r => r.id === l.id));
       if (localOnly.length && (Date.now() - lastLocalMutationAt < 20000)) mergedItems = [...mergedItems, ...localOnly];
 
+      const mergedSettings = { ...base.settings, ...(parsed.settings || {}) };
+
       state = {
         ...base,
         ...parsed,
@@ -2255,7 +2303,7 @@
         soundAlertEnabled: parsed.soundAlertEnabled !== undefined ? Boolean(parsed.soundAlertEnabled) : base.soundAlertEnabled,
         nextOrderSeq: Number(parsed.nextOrderSeq) || base.nextOrderSeq,
         branch: { ...base.branch, ...(parsed.branch || {}) },
-        settings: { ...base.settings, ...(parsed.settings || {}) },
+        settings: mergedSettings,
         categories: toArr(parsed.categories).length ? toArr(parsed.categories) : base.categories,
         subItems: toArr(parsed.subItems).length ? toArr(parsed.subItems) : base.subItems,
         items: mergedItems,
@@ -2337,7 +2385,7 @@
       lastLocalMutationAt = Date.now();
       cacheState();
       isPushingToCloud = true;
-      suppressAutoSyncUntil = Date.now() + 8000;
+      suppressAutoSyncUntil = Date.now() + 10000;
       try {
         const p = {};
         keys.forEach(k => { p[k] = state[k]; });
@@ -2351,19 +2399,41 @@
         return false;
       } finally {
         isPushingToCloud = false;
+        suppressAutoSyncUntil = Date.now() + 8000;
       }
     }
 
-    function toggleManualFlag(key) {
-      state[key] = !state[key];
+    async function toggleManualFlag(key) {
+      const nextVal = !state[key];
+      state[key] = nextVal;
+
+      let autoTurnedOffMsg = '';
+      if (nextVal) {
+        if (key === 'storeOpen' && state.settings.storeAutoSchedule && !isTimeWithinRange(state.settings.storeOpenTime, state.settings.storeCloseTime)) {
+          state.settings.storeAutoSchedule = false;
+          autoTurnedOffMsg = ' (تم إيقاف الجدولة التلقائية للفرع مؤقتاً لأن الوقت الحالي خارج فترة الجدولة)';
+        }
+        if (key === 'deliveryOpen' && state.settings.deliveryAutoSchedule && !isTimeWithinRange(state.settings.deliveryOpenTime, state.settings.deliveryCloseTime)) {
+          state.settings.deliveryAutoSchedule = false;
+          autoTurnedOffMsg = ' (تم إيقاف جدولة التوصيل التلقائية مؤقتاً)';
+        }
+        if (key === 'pickupOpen' && state.settings.pickupAutoSchedule && !isTimeWithinRange(state.settings.pickupOpenTime, state.settings.pickupCloseTime)) {
+          state.settings.pickupAutoSchedule = false;
+          autoTurnedOffMsg = ' (تم إيقاف جدولة الاستلام التلقائية مؤقتاً)';
+        }
+      }
+
       if (key === 'storeOpen') {
         state.deliveryOpen = state.storeOpen;
         state.pickupOpen = state.storeOpen;
       }
-      saveKeys(['storeOpen', 'deliveryOpen', 'pickupOpen']);
+
       renderOperationalButtons();
-      toast('تم تحديث حالة التشغيل وحفظها');
+      if (!isEditingSettingsTab()) renderSettings();
+      await saveKeys(['storeOpen', 'deliveryOpen', 'pickupOpen', 'settings']);
+      toast('تم تحديث حالة التشغيل وحفظها' + autoTurnedOffMsg);
     }
+
     function toggleSoundEnabled() {
       state.soundAlertEnabled = !(state.soundAlertEnabled !== false);
       if (!state.soundAlertEnabled) stopOrderAlarm();
@@ -2371,6 +2441,7 @@
       renderSoundButton();
       toast(state.soundAlertEnabled ? 'تم تفعيل التنبيه الصوتي للطلبات' : 'تم إيقاف التنبيه الصوتي');
     }
+
     function toggleAutoPrint(enabled) {
       state.autoPrintOnAccept = Boolean(enabled);
       saveKeys(['autoPrintOnAccept']);
@@ -2446,6 +2517,7 @@
     }
 
     loadLocalCache();
+    applyAutoSchedules();
     document.getElementById('catSort').value = getSortedCategories().length + 1;
     updateEditModeUI();
     renderAll();
@@ -2456,8 +2528,10 @@
     }
 
     setInterval(() => {
-      applyAutoSchedules();
-      renderOperationalButtons();
+      if (!isAnyFormEditing()) {
+        applyAutoSchedules();
+        renderOperationalButtons();
+      }
       syncNow(false);
     }, 5000);
   </script>
