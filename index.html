@@ -903,9 +903,17 @@
     let editModeActive = false;
     let isPushingToCloud = false;
     let suppressAutoSyncUntil = 0;
+    let lastLocalMutationAt = 0;
 
     function isAnyFormEditing() {
-      return Boolean(editModeActive || editingItemId || editingCategoryId || isPushingToCloud || Date.now() < suppressAutoSyncUntil);
+      return Boolean(
+        editModeActive ||
+        editingItemId ||
+        editingCategoryId ||
+        isPushingToCloud ||
+        Date.now() < suppressAutoSyncUntil ||
+        (Date.now() - lastLocalMutationAt < 4000)
+      );
     }
 
     function updateEditModeUI() {
@@ -1017,6 +1025,13 @@
         return remoteItem;
       });
 
+      const localOnlyItems = (state.items || []).filter(
+        loc => loc && loc.id && !mergedItems.some(rem => rem && rem.id === loc.id)
+      );
+      if (localOnlyItems.length && (Date.now() - lastLocalMutationAt < 15000)) {
+        mergedItems = [...mergedItems, ...localOnlyItems];
+      }
+
       state = {
         ...base,
         ...parsed,
@@ -1055,7 +1070,8 @@
     async function pushStateToFirebase() {
       const statusEl = document.getElementById('cloudSyncStatus');
       isPushingToCloud = true;
-      suppressAutoSyncUntil = Date.now() + 8000;
+      lastLocalMutationAt = Date.now();
+      suppressAutoSyncUntil = Date.now() + 10000;
       if (statusEl) {
         statusEl.style.color = '#ffd48a';
         statusEl.textContent = 'جاري رفع التعديلات وحفظها في Firebase...';
@@ -1103,7 +1119,7 @@
         }
       } finally {
         isPushingToCloud = false;
-        suppressAutoSyncUntil = Date.now() + 6000;
+        suppressAutoSyncUntil = Date.now() + 8000;
       }
       return false;
     }
@@ -1125,7 +1141,7 @@
 
       try {
         const res = await fetch(`${FIREBASE_DB_URL}/.json`, { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const remoteData = await res.json();
 
         if (!remoteData || typeof remoteData !== 'object') {
@@ -1160,7 +1176,7 @@
         }
         if (showMessage) toast('تمت المزامنة مع Firebase');
       } catch (e) {
-        if (statusEl) {
+        if (statusEl && !isAnyFormEditing()) {
           statusEl.style.color = '#f6c36b';
           statusEl.textContent = 'يعمل من الذاكرة المحلية — سيعاود المزامنة تلقائياً';
         }
@@ -1168,6 +1184,7 @@
     }
 
     async function saveState(exitEditMode = true) {
+      lastLocalMutationAt = Date.now();
       localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
       const ok = await pushStateToFirebase();
       if (exitEditMode && editModeActive) {
@@ -1646,7 +1663,7 @@
       }
     }
 
-    function compressImageFile(file, maxDimension = 720, quality = 0.72) {
+    function compressImageFile(file, maxDimension = 640, quality = 0.68) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('تعذر قراءة الملف'));
@@ -1682,7 +1699,7 @@
       if (!file) return;
       try {
         toast('جاري ضغط الصورة وتجهيزها...');
-        const compressedDataUrl = await compressImageFile(file, 720, 0.72);
+        const compressedDataUrl = await compressImageFile(file, 640, 0.68);
         draftItemImage = compressedDataUrl;
         document.getElementById('itemImageUrl').value = '';
         showImagePreview(draftItemImage);
@@ -2201,6 +2218,7 @@
         d[field] = Number.isNaN(parsedNum) ? 0 : Math.max(0, parsedNum);
       }
       hasUnsavedDistrictEdits = true;
+      lastLocalMutationAt = Date.now();
       localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(state));
       if (persistCloud) {
         pushStateToFirebase();
