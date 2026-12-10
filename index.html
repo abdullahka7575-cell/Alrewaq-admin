@@ -1003,6 +1003,20 @@
       const isEditingDistrictTable = Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
       const keepLocalDistricts = hasUnsavedDistrictEdits || isEditingDistrictTable;
 
+      const prevItemsById = new Map((state.items || []).map(it => [it.id, it]));
+      let mergedItems = (Array.isArray(parsed.items) && parsed.items.length) ? parsed.items : base.items;
+
+      mergedItems = mergedItems.map(remoteItem => {
+        const localItem = prevItemsById.get(remoteItem.id);
+        const hasRemoteImage = typeof remoteItem.image === 'string' && remoteItem.image.trim().length > 0;
+        const hasLocalImage = localItem && typeof localItem.image === 'string' && localItem.image.trim().length > 0;
+
+        if (!hasRemoteImage && hasLocalImage) {
+          return { ...remoteItem, image: localItem.image };
+        }
+        return remoteItem;
+      });
+
       state = {
         ...base,
         ...parsed,
@@ -1016,7 +1030,7 @@
         settings: { ...base.settings, ...(parsed.settings || {}) },
         categories: (Array.isArray(parsed.categories) && parsed.categories.length) ? parsed.categories : base.categories,
         subItems: (Array.isArray(parsed.subItems) && parsed.subItems.length) ? parsed.subItems : base.subItems,
-        items: (Array.isArray(parsed.items) && parsed.items.length) ? parsed.items : base.items,
+        items: mergedItems,
         districts: keepLocalDistricts
           ? (state.districts.length ? state.districts : (remoteDistricts.length ? remoteDistricts : base.districts))
           : (remoteDistricts.length ? remoteDistricts : base.districts),
