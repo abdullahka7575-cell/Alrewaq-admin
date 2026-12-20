@@ -134,6 +134,12 @@
     .order-card.rejected-order { opacity: 0.65; border-color: #7c2424; }
     .empty-box { text-align: center; padding: 28px; color: #bfa6a6; background: #190e0e; border-radius: 10px; border: 1px dashed #472828; }
 
+    .assign-box {
+      background: #140b0b; border: 1px solid #4a2a2a; border-radius: 8px;
+      padding: 8px; margin-top: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    }
+    .assign-box select { flex: 1; min-width: 150px; padding: 6px 8px; font-size: 12px; }
+
     .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 16px; }
     .ops-box { background: #190e0e; border: 1px solid #4a2a2a; border-radius: 10px; padding: 14px; }
 
@@ -178,6 +184,7 @@
 
     <div class="nav-tabs">
       <button class="tab-btn active" data-tab="tab-orders" onclick="switchTab('tab-orders', this)">الطلبات الحالية</button>
+      <button class="tab-btn" data-tab="tab-drivers" onclick="switchTab('tab-drivers', this)">المناديب (<span id="driversNavCount">0</span>)</button>
       <button class="tab-btn" data-tab="tab-menu" onclick="switchTab('tab-menu', this)">إدارة المنيو والتصنيفات</button>
       <button class="tab-btn" data-tab="tab-branches" onclick="switchTab('tab-branches', this)">الفروع وأحياء التوصيل</button>
       <button class="tab-btn" data-tab="tab-settings" onclick="switchTab('tab-settings', this)">إعدادات التشغيل والدوام</button>
@@ -188,7 +195,7 @@
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
           <div>
-            <h2 style="margin-bottom:4px;">إدارة الطلبات (قبول ورفض + طباعة تلقائية للمطبخ)</h2>
+            <h2 style="margin-bottom:4px;">إدارة الطلبات (قبول ورفض + إسناد للمندوب + طباعة تلقائية للمطبخ)</h2>
             <small style="color:#cbb4b4;">عند وصول طلب جديد يرن التنبيه الصوتي تلقائياً حتى القبول، وعند القبول تُطبع الفاتورة 80mm تلقائياً</small>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
@@ -214,6 +221,51 @@
           <button class="btn-secondary btn-sm" onclick="filterOrders('REJECTED', this)">مرفوضة</button>
         </div>
         <div id="ordersContainer"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 1.5 المناديب ==================== -->
+    <div id="tab-drivers" class="tab-section">
+      <div class="card">
+        <h2>إضافة مندوب جديد</h2>
+        <form onsubmit="handleAddDriver(event)">
+          <div class="grid">
+            <div>
+              <label for="driverName">اسم المندوب</label>
+              <input id="driverName" type="text" placeholder="مثال: أحمد" required />
+            </div>
+            <div>
+              <label for="driverCode">رمز الدخول (PIN)</label>
+              <input id="driverCode" type="text" inputmode="numeric" placeholder="مثال: 1234" required />
+            </div>
+            <div>
+              <label for="driverPhone">رقم الجوال (اختياري)</label>
+              <input id="driverPhone" type="tel" placeholder="05xxxxxxxx" />
+            </div>
+          </div>
+          <div class="actions-row">
+            <button class="btn-primary" type="submit">+ إضافة مندوب</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>قائمة المناديب والتحكم بالمتاح / المقفل</h2>
+        <small style="color:#cbb4b4;">الزر «متاح / مقفل» يحدد إمكانية دخول المندوب لبوابته وإسناد طلبات جديدة له</small>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>الاسم</th>
+                <th>رمز الدخول (PIN)</th>
+                <th>الجوال</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="driversTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -869,6 +921,7 @@
       subItems: [],
       items: [],
       orders: [],
+      drivers: [],
       branch: {
         name: 'فرع الصفا',
         address: 'جدة - حي الصفا - شارع الطائفين',
@@ -981,6 +1034,7 @@
         subItems: DEFAULT_SUB_ITEMS.map(s => ({ ...s })),
         items: JSON.parse(JSON.stringify(DEFAULT_UNIFIED_ITEMS)),
         orders: [],
+        drivers: [],
         branch: {
           name: 'فرع الصفا',
           address: 'جدة - حي الصفا - شارع الطائفين',
@@ -1020,6 +1074,112 @@
       if (tabId === 'tab-settings') {
         renderSettings();
       }
+      if (tabId === 'tab-drivers') {
+        renderDrivers();
+      }
+    }
+
+    // --- المناديب ---
+    function driversToObj() {
+      const out = {};
+      (state.drivers || []).forEach(d => { if (d && d.id) out[d.id] = d; });
+      return out;
+    }
+
+    async function handleAddDriver(e) {
+      e.preventDefault();
+      const name = document.getElementById('driverName').value.trim();
+      const code = document.getElementById('driverCode').value.trim();
+      const phone = document.getElementById('driverPhone').value.trim();
+      if (!name || !code) return;
+      const driver = { id: 'drv-' + Date.now(), name, code, phone, available: true, active: true };
+      state.drivers.push(driver);
+      e.target.reset();
+      await fb(`drivers/${encodeURIComponent(driver.id)}`, 'PUT', driver);
+      await fb('meta/rev', 'PUT', Date.now());
+      localRev++; cacheState(); renderDrivers(); renderOrders();
+      toast(`تمت إضافة المندوب ${name}`);
+    }
+
+    async function toggleDriverAvailable(driverId) {
+      const drv = state.drivers.find(d => String(d.id) === String(driverId));
+      if (!drv) return;
+      drv.available = !(drv.available !== false);
+      drv.active = drv.available;
+      await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PUT', drv);
+      await fb('meta/rev', 'PUT', Date.now());
+      localRev++; cacheState(); renderDrivers(); renderOrders();
+      toast(`${drv.name}: ${drv.available ? 'متاح الآن' : 'مقفل / غير متاح'}`);
+    }
+
+    async function editDriverCode(driverId) {
+      const drv = state.drivers.find(d => String(d.id) === String(driverId));
+      if (!drv) return;
+      const newCode = prompt(`رمز الدخول الجديد للمندوب ${drv.name}:`, drv.code || '');
+      if (!newCode || !newCode.trim()) return;
+      drv.code = newCode.trim();
+      await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PUT', drv);
+      await fb('meta/rev', 'PUT', Date.now());
+      localRev++; cacheState(); renderDrivers();
+      toast('تم تحديث رمز الدخول');
+    }
+
+    async function deleteDriver(driverId) {
+      const drv = state.drivers.find(d => String(d.id) === String(driverId));
+      if (!drv || !confirm(`حذف المندوب ${drv.name}؟`)) return;
+      state.drivers = state.drivers.filter(d => String(d.id) !== String(driverId));
+      await fb(`drivers/${encodeURIComponent(driverId)}`, 'DELETE');
+      await fb('meta/rev', 'PUT', Date.now());
+      localRev++; cacheState(); renderDrivers(); renderOrders();
+      toast('تم حذف المندوب');
+    }
+
+    function renderDrivers() {
+      const navCount = document.getElementById('driversNavCount');
+      if (navCount) navCount.textContent = String((state.drivers || []).length);
+      const tbody = document.getElementById('driversTableBody');
+      if (!tbody) return;
+      if (!state.drivers.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#cbb4b4;">لا يوجد مناديب مضافون بعد.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.drivers.map(d => {
+        const isAvail = d.available !== false && d.active !== false;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(d.name)}</strong></td>
+            <td><code>${escapeHtml(d.code)}</code></td>
+            <td>${escapeHtml(d.phone || '-')}</td>
+            <td><span class="badge" style="background:${isAvail ? '#184728' : '#571919'}; color:${isAvail ? '#9ef0b8' : '#ffa8a8'};">${isAvail ? 'متاح' : 'مقفل'}</span></td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn-sm ${isAvail ? 'btn-warning' : 'btn-success'}" type="button" onclick="toggleDriverAvailable('${escapeJs(d.id)}')">${isAvail ? 'إقفال (غير متاح)' : 'فتح (متاح)'}</button>
+                <button class="btn-secondary btn-sm" type="button" onclick="editDriverCode('${escapeJs(d.id)}')">تغيير الرمز</button>
+                <button class="btn-danger btn-sm" type="button" onclick="deleteDriver('${escapeJs(d.id)}')">حذف</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function assignDriverToOrder(orderId) {
+      const sel = document.getElementById(`assign-drv-${orderId}`);
+      if (!sel) return;
+      const driverId = sel.value;
+      const ord = state.orders.find(o => String(o.id) === String(orderId));
+      if (!ord) return;
+      if (!driverId) {
+        ord.assignedDriverId = ''; ord.assignedDriverName = ''; ord.assignedDriverCode = '';
+      } else {
+        const drv = state.drivers.find(d => String(d.id) === String(driverId));
+        if (!drv) return;
+        ord.assignedDriverId = String(drv.id); ord.assignedDriverName = drv.name; ord.assignedDriverCode = String(drv.code);
+        if (ord.status === 'PREPARING' || ord.status === 'NEW') ord.status = 'OUT';
+      }
+      localRev++; cacheState();
+      await syncOrderToFirebase(ord);
+      renderOrders();
+      toast(driverId ? `تم إسناد الطلب #${orderId} إلى ${ord.assignedDriverName}` : `تم إلغاء إسناد الطلب #${orderId}`);
     }
 
     function playBeepChime() {
@@ -1159,6 +1319,7 @@
           : '• فتة ورق عنب (15 ر.س)\n• كبة 4 حبات (ميكس لحم ودجاج)',
         total: type === 'DELIVERY' ? 68 : 20,
         status: 'NEW',
+        assignedDriverId: '', assignedDriverName: '', assignedDriverCode: '',
         createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
       };
 
@@ -1233,6 +1394,7 @@
         </div>
         <div style="font-size:12px;">الوقت: ${escapeHtml(ord.createdAt || '')}</div>
         <div style="font-size:12px;">العميل: ${escapeHtml(ord.customer || '')}</div>
+        ${ord.assignedDriverName ? `<div style="font-size:12px;">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>` : ''}
         <div class="receipt-line"></div>
         <div style="font-weight:bold; margin-bottom:4px;">ملخص الطلب للمطبخ:</div>
         <div style="white-space:pre-line; font-size:13px; font-weight:bold;">${escapeHtml(ord.itemsSummary)}</div>
@@ -1283,8 +1445,19 @@
         return;
       }
 
+      const availableDrivers = (state.drivers || []).filter(d => d && d.available !== false && d.active !== false);
+
       container.innerHTML = `<div class="orders-grid">` + list.map(ord => {
         const isDelivery = ord.type === 'DELIVERY';
+        let assignHtml = '';
+        if (isDelivery && ord.status !== 'REJECTED' && ord.status !== 'DONE') {
+          const opts = [`<option value="">— اختر المندوب —</option>`].concat(availableDrivers.map(d => {
+            const sel = String(ord.assignedDriverId || '') === String(d.id) ? 'selected' : '';
+            return `<option value="${escapeHtml(d.id)}" ${sel}>${escapeHtml(d.name)} (رمز ${escapeHtml(d.code)})</option>`;
+          }));
+          assignHtml = `<div class="assign-box"><select id="assign-drv-${escapeHtml(ord.id)}">${opts.join('')}</select><button class="btn-info btn-sm" type="button" onclick="assignDriverToOrder('${escapeJs(ord.id)}')">إسناد الطلب</button></div>`;
+        }
+
         let actionButtonsHtml = '';
 
         if (ord.status === 'NEW') {
@@ -1329,7 +1502,9 @@
             </div>
             <div style="font-size:13px; color:#e5d4d4; margin-bottom:6px;">${escapeHtml(ord.customer)} • <small style="color:#bfa6a6;">${escapeHtml(ord.createdAt || '')}</small></div>
             <div style="font-size:13px; color:#fff; background:#140b0b; padding:8px; border-radius:6px; white-space:pre-line; margin-bottom:8px;">${escapeHtml(ord.itemsSummary)}</div>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; border-top:1px solid #382020; padding-top:8px;">
+            ${isDelivery ? `<div style="font-size:12px; color:#9ef0b8; margin-bottom:6px;">المندوب المسند: <strong>${escapeHtml(ord.assignedDriverName || 'لم يُسند بعد')}</strong></div>` : ''}
+            ${assignHtml}
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; border-top:1px solid #382020; padding-top:8px; margin-top:8px;">
               <span>الحالة: <strong style="color:#f6c36b;">${getOrderStatusLabel(ord)}</strong></span>
               <strong>${Number(ord.total)} ر.س</strong>
             </div>
@@ -2173,6 +2348,7 @@
     function renderAll() {
       renderOperationalButtons();
       renderOrders();
+      renderDrivers();
       populateCategoryDropdowns();
       renderSubItems();
       renderCategories();
@@ -2280,6 +2456,7 @@
       const base = cloneDefaultData();
       const remoteOrders = toArr(parsed.orders);
       const remoteDistricts = toArr(parsed.districts);
+      const remoteDrivers = parsed.drivers ? (Array.isArray(parsed.drivers) ? parsed.drivers.filter(Boolean) : Object.entries(parsed.drivers).map(([id, v]) => ({ id, ...(v || {}) }))) : (state.drivers || []);
 
       const activeEl = document.activeElement;
       const isEditingDistrictTable = Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
@@ -2310,7 +2487,8 @@
         districts: keepLocalDistricts
           ? (state.districts.length ? state.districts : (remoteDistricts.length ? remoteDistricts : base.districts))
           : (remoteDistricts.length ? remoteDistricts : base.districts),
-        orders: remoteOrders.length ? remoteOrders : (Array.isArray(state.orders) ? state.orders : [])
+        orders: remoteOrders.length ? remoteOrders : (Array.isArray(state.orders) ? state.orders : []),
+        drivers: remoteDrivers
       };
       delete state._lite;
       delete state.meta;
@@ -2349,7 +2527,8 @@
             categories: state.categories,
             subItems: state.subItems,
             items: ITEMS_AS_OBJECT ? itemsObj() : state.items,
-            districts: state.districts
+            districts: state.districts,
+            drivers: driversToObj()
           });
           if (ITEMS_AS_OBJECT) itemsFormatOk = true;
         }
@@ -2388,7 +2567,7 @@
       suppressAutoSyncUntil = Date.now() + 10000;
       try {
         const p = {};
-        keys.forEach(k => { p[k] = state[k]; });
+        keys.forEach(k => { p[k] = k === 'drivers' ? driversToObj() : state[k]; });
         await fb('', 'PATCH', p);
         await fb('meta/rev', 'PUT', Date.now());
         setStatus(`تم الحفظ وتأكيده من Firebase (${nowLabel()})`, '#9ef0b8');
@@ -2493,7 +2672,7 @@
 
           handleNewOrders(prevNewIds);
           if (!hasUnsavedDistrictEdits) renderAll();
-          else { renderOperationalButtons(); renderOrders(); }
+          else { renderOperationalButtons(); renderOrders(); renderDrivers(); }
         } else {
           const orders = await fb('orders', 'GET');
           if (localRev !== startRev) return;
