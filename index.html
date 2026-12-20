@@ -147,16 +147,45 @@
     @page { size: 80mm auto; margin: 0; }
     @media print {
       html, body {
-        width: 80mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important;
+        width: 80mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
       body * { visibility: hidden !important; }
-      #thermalPrintArea, #thermalPrintArea * { visibility: visible !important; }
-      #thermalPrintArea {
-        display: block !important; position: fixed; top: 0; right: 0; left: 0;
-        width: 80mm; margin: 0 auto; background: #fff !important; color: #000 !important;
-        padding: 4mm; font-family: Tahoma, Arial, sans-serif; font-size: 13px; line-height: 1.5;
+      #thermalPrintArea, #thermalPrintArea * {
+        visibility: visible !important;
+        color: #000 !important;
       }
-      .receipt-line { border-bottom: 1px dashed #000; margin: 8px 0; }
+      #thermalPrintArea {
+        display: block !important;
+        position: static !important;
+        width: 76mm !important;
+        margin: 0 auto !important;
+        background: #fff !important;
+        padding: 3mm 1mm 8mm 1mm !important;
+        font-family: Tahoma, Arial, sans-serif !important;
+        font-size: 15px !important;
+        font-weight: 700 !important;
+        line-height: 1.75 !important;
+        word-break: break-word !important;
+        overflow-wrap: anywhere !important;
+      }
+      #thermalPrintArea .r-center { text-align: center !important; }
+      #thermalPrintArea .r-title { font-size: 20px !important; font-weight: 900 !important; margin-bottom: 2px; }
+      #thermalPrintArea .r-sub { font-size: 14px !important; margin-bottom: 4px; }
+      #thermalPrintArea .r-line { border-top: 2px dashed #000 !important; margin: 8px 0 !important; }
+      #thermalPrintArea .r-row { margin: 4px 0 !important; font-size: 15px !important; }
+      #thermalPrintArea .r-items {
+        white-space: pre-line !important;
+        font-size: 16px !important;
+        font-weight: 800 !important;
+        line-height: 1.85 !important;
+        margin: 6px 0 !important;
+      }
+      #thermalPrintArea .r-total { font-size: 19px !important; font-weight: 900 !important; margin-top: 6px; }
     }
   </style>
 </head>
@@ -1384,28 +1413,31 @@
       const printBox = document.getElementById('thermalPrintArea');
       const isDelivery = ord.type === 'DELIVERY';
 
+      const formattedItems = String(ord.itemsSummary || '')
+        .split('•')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(line => `• ${line}`)
+        .join('\n\n');
+
       printBox.innerHTML = `
-        <div style="text-align:center; font-weight:bold; font-size:16px;">الرواق العنابي</div>
-        <div style="text-align:center; font-size:12px;">${escapeHtml(state.branch.name || 'فرع الصفا')}</div>
-        <div class="receipt-line"></div>
-        <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:15px;">
-          <span>طلب #${escapeHtml(ord.id)}</span>
-          <span>${isDelivery ? 'توصيل' : 'استلام فرع'}</span>
-        </div>
-        <div style="font-size:12px;">الوقت: ${escapeHtml(ord.createdAt || '')}</div>
-        <div style="font-size:12px;">العميل: ${escapeHtml(ord.customer || '')}</div>
-        ${ord.assignedDriverName ? `<div style="font-size:12px;">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>` : ''}
-        <div class="receipt-line"></div>
-        <div style="font-weight:bold; margin-bottom:4px;">ملخص الطلب للمطبخ:</div>
-        <div style="white-space:pre-line; font-size:13px; font-weight:bold;">${escapeHtml(ord.itemsSummary)}</div>
-        <div class="receipt-line"></div>
-        <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
-          <span>الإجمالي:</span>
-          <span>${Number(ord.total)} ر.س</span>
-        </div>
+        <div class="r-center r-title">الرواق العنابي</div>
+        <div class="r-center r-sub">${escapeHtml(state.branch.name || 'فرع الصفا')}</div>
+        <div class="r-line"></div>
+        <div class="r-row">رقم الطلب: #${escapeHtml(ord.id)}</div>
+        <div class="r-row">النوع: ${isDelivery ? 'توصيل' : 'استلام من الفرع'}</div>
+        <div class="r-row">الوقت: ${escapeHtml(ord.createdAt || '')}</div>
+        <div class="r-row">العميل: ${escapeHtml(ord.customer || '')}</div>
+        ${ord.assignedDriverName ? `<div class="r-row">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>` : ''}
+        <div class="r-line"></div>
+        <div class="r-row"><strong>ملخص الطلب للمطبخ:</strong></div>
+        <div class="r-items">${escapeHtml(formattedItems || ord.itemsSummary || '')}</div>
+        <div class="r-line"></div>
+        <div class="r-total">الإجمالي: ${Number(ord.total)} ر.س</div>
+        <div class="r-line"></div>
       `;
 
-      setTimeout(() => { window.print(); }, 120);
+      setTimeout(() => { window.print(); }, 150);
     }
 
     function filterOrders(filter, btn) {
