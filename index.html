@@ -1392,7 +1392,6 @@
     async function rejectOrder(orderId) {
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord) return;
-      if (!confirm(`هل تريد رفض الطلب رقم #${ord.id}؟`)) return;
       ord.status = 'REJECTED';
       localRev++;
       cacheState();
