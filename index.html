@@ -1423,35 +1423,53 @@
       const raw = String(rawSummary || '').trim();
       if (!raw) return '';
 
-      function labelOption(opt) {
+      let noteText = '';
+      const noteMatch = raw.match(/\[?\s*ملاحظة\s*:\s*([^\]]+?)\s*\]?$/i);
+      const withoutNote = noteMatch
+        ? (noteText = noteMatch[1].trim(), raw.slice(0, noteMatch.index).trim())
+        : raw;
+
+      function classifyOption(opt) {
         const clean = opt.replace(/^[•\-\s]+/, '').replace(/\)+$/, '').trim();
-        if (!clean) return '';
-        if (clean.includes(':')) return `  - ${clean}`;
-        if (clean.includes('عادي') && clean.includes('سبايسي')) return `  - الحرارة: ${clean}`;
-        if (clean === 'عادي' || clean === 'سبايسي' || clean.includes('عادي بالكامل') || clean.includes('سبايسي بالكامل')) return `  - الحرارة: ${clean}`;
-        if (clean.includes('لحم') && clean.includes('دجاج')) return `  - الكبة: ${clean}`;
-        if (clean.includes('ورق عنب') && clean.includes('ملفوف')) return `  - ورق عنب/ملفوف: ${clean}`;
-        if (clean.includes('مشكلة') || clean.includes('جبنة') || clean.includes('سمبوسة')) return `  - السمبوسة: ${clean}`;
-        return `  - ${clean}`;
+        if (!clean) return null;
+        if (clean.includes(':')) return clean;
+
+        if (/(عادي|سبايسي|حار|بارد|ميكس)/i.test(clean) && !/(ورق عنب|ملفوف|كبة|سمبوسة|جبنة|لحم|دجاج)/.test(clean)) {
+          return `الحرارة: ${clean}`;
+        }
+        if (/^(كبة|لحم|دجاج)(\s|$)/i.test(clean) || (clean.includes('كبة') && (clean.includes('لحم') || clean.includes('دجاج')))) {
+          return `الكبة: ${clean.replace(/^كبة\s*/i, '') || clean}`;
+        }
+        if (clean.includes('ورق عنب') || clean.includes('ملفوف')) {
+          return `ورق عنب/ملفوف: ${clean}`;
+        }
+        if (/(سمبوسة|مشكلة|جبنة|شدر|خضار)/i.test(clean)) {
+          return `السمبوسة: ${clean}`;
+        }
+        return clean;
       }
 
-      const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const lines = withoutNote.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
       const output = [];
 
       lines.forEach(line => {
-        const match = line.match(/^(?:•\s*)?([^(]+)\((.*)\)$/);
-        if (match && match[2].includes('•')) {
+        const match = line.match(/^(?:•\s*)?([^(]+?)\s*\(([^)]+)\)\s*$/);
+        if (match) {
           const itemName = match[1].trim();
-          const optsRaw = match[2].split('•').map(s => s.trim()).filter(Boolean);
-          output.push(`• ${itemName}`);
-          optsRaw.forEach(o => {
-            const labeled = labelOption(o);
-            if (labeled) output.push(labeled);
+          const parts = match[2].split(/[•،|]+/).map(s => s.trim()).filter(Boolean);
+          output.push(`▪ ${itemName}`);
+          parts.forEach(p => {
+            const label = classifyOption(p);
+            if (label) output.push(`   - ${label}`);
           });
         } else {
-          output.push(line.startsWith('•') ? line : `• ${line}`);
+          output.push(`▪ ${line.replace(/^[•\-\s]+/, '')}`);
         }
       });
+
+      if (noteText) {
+        output.push(`★ ملاحظة العميل: ${noteText}`);
+      }
 
       return output.join('\n');
     }
@@ -1474,7 +1492,6 @@
         <div class="r-row">العميل: ${escapeHtml(ord.customer || '')}</div>
         ${ord.assignedDriverName ? `<div class="r-row">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>` : ''}
         <div class="r-line"></div>
-        <div class="r-row"><strong>ملخص الطلب للمطبخ:</strong></div>
         <div class="r-items">${escapeHtml(formattedItems)}</div>
         <div class="r-line"></div>
         <div class="r-total">الإجمالي: ${Number(ord.total)} ر.س</div>
