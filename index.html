@@ -2933,5 +2933,223 @@ window.addEventListener('load', function () {
     fill();
   })();
   </script>
+
+<script>
+window.addEventListener('load', function () {
+  var CUTOFF_HOUR = 0;   // ساعة بداية اليوم (0 = منتصف الليل)
+  var WEEK_START = 6;    // بداية الأسبوع: 6 = السبت، 0 = الأحد
+  var period = 'day', loading = false, lastReport = null, busy = false, warned = false;
+
+  function p2(n) { return String(n).padStart(2, '0'); }
+  function keyOfDate(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function dayKey(ts) { return keyOfDate(new Date(Number(ts) - CUTOFF_HOUR * 3600000)); }
+  function parseKey(k) { var a = k.split('-'); return new Date(+a[0], +a[1] - 1, +a[2], 12); }
+  function addDays(d, n) { var x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
+  function money(n) { return String(Math.round((Number(n) || 0) * 100) / 100); }
+  function todayKey() { return dayKey(Date.now()); }
+
+  // ===== الواجهة =====
+  var nav = document.querySelector('.nav-tabs');
+  var btn = document.createElement('button');
+  btn.className = 'tab-btn';
+  btn.textContent = '💰 الحسابات والتقارير';
+  btn.onclick = function () { switchTab('tab-accounts', btn); };
+  nav.insertBefore(btn, nav.children[1] || null);
+
+  var sec = document.createElement('div');
+  sec.id = 'tab-accounts';
+  sec.className = 'tab-section';
+  sec.innerHTML =
+    '<div class="card"><h2>الحسابات والتقارير</h2>' +
+    '<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;">' +
+    '<button id="accP-day" class="btn-primary btn-sm" type="button" onclick="setAccPeriod(\'day\')">اليوم</button>' +
+    '<button id="accP-week" class="btn-secondary btn-sm" type="button" onclick="setAccPeriod(\'week\')">الأسبوع</button>' +
+    '<button id="accP-month" class="btn-secondary btn-sm" type="button" onclick="setAccPeriod(\'month\')">الشهر</button>' +
+    '<input id="accDate" type="date" style="width:170px;" onchange="renderAccounts()" />' +
+    '<select id="accMode" style="width:230px;" onchange="renderAccounts()">' +
+    '<option value="DONE">المكتملة فقط (تم التسليم)</option><option value="ALL">كل الطلبات عدا المرفوضة</option></select>' +
+    '<button class="btn-info btn-sm" type="button" onclick="renderAccounts()">تحديث</button>' +
+    '<button class="btn-success btn-sm" type="button" onclick="printAccounts()">🖨 طباعة التقرير</button></div>' +
+    '<div id="accTitle" style="color:#6e5659; font-size:13px; margin-bottom:10px;"></div>' +
+    '<div id="accSummary"></div></div>' +
+    '<div class="card"><h3>التفصيل اليومي</h3><div style="overflow-x:auto;"><table><thead><tr><th>اليوم</th><th>الطلبات</th><th>توصيل</th><th>استلام</th><th>رسوم التوصيل</th><th>الإجمالي</th></tr></thead><tbody id="accDays"></tbody></table></div></div>' +
+    '<div class="card"><h3>قائمة الطلبات</h3><div style="overflow-x:auto;"><table><thead><tr><th>رقم</th><th>اليوم / الوقت</th><th>النوع</th><th>الحالة</th><th>رسوم التوصيل</th><th>الإجمالي</th></tr></thead><tbody id="accOrders"></tbody></table></div></div>';
+  document.querySelector('.container').appendChild(sec);
+  document.getElementById('accDate').value = todayKey();
+
+  var _st = window.switchTab;
+  window.switchTab = function (id, b) { _st(id, b); if (id === 'tab-accounts') renderAccounts(); };
+
+  window.setAccPeriod = function (p) {
+    period = p;
+    ['day', 'week', 'month'].forEach(function (k) {
+      document.getElementById('accP-' + k).className = (k === p ? 'btn-primary' : 'btn-secondary') + ' btn-sm';
+    });
+    renderAccounts();
+  };
+
+  // ===== الحساب =====
+  function range() {
+    var ref = parseKey(document.getElementById('accDate').value || todayKey()), s, e;
+    if (period === 'day') { s = e = ref; }
+    else if (period === 'week') { s = addDays(ref, -((ref.getDay() - WEEK_START + 7) % 7)); e = addDays(s, 6); }
+    else { s = new Date(ref.getFullYear(), ref.getMonth(), 1, 12); e = new Date(ref.getFullYear(), ref.getMonth() + 1, 0, 12); }
+    return { s: keyOfDate(s), e: keyOfDate(e) };
+  }
+
+  function feeOf(o) {
+    if (o.type !== 'DELIVERY') return 0;
+    if (o.deliveryFee != null) return Number(o.deliveryFee) || 0;
+    var m = String(o.district || '').match(/(\d+(?:\.\d+)?)\s*كم/);
+    if (m) {
+      var c = Object.assign({ perKm: 2, minFee: 10 }, state.delivery || {});
+      return Math.max(Number(c.minFee), Math.ceil(Number(m[1])) * Number(c.perKm));
+    }
+    var d = (state.districts || []).find(function (x) { return x.name === o.district; });
+    return d ? (Number(d.fee) || 0) : 0;
+  }
+
+  async function loadOrders(r) {
+    var map = {};
+    try {
+      var url = FIREBASE_DB_URL + '/archive.json?orderBy=' + encodeURIComponent('"$key"') +
+        '&startAt=' + encodeURIComponent('"' + r.s + '"') + '&endAt=' + encodeURIComponent('"' + r.e + '"');
+      var res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) {
+        var data = (await res.json()) || {};
+        Object.keys(data).forEach(function (day) {
+          Object.values(data[day] || {}).forEach(function (o) { if (o && o.id) map[o.id] = o; });
+        });
+      }
+    } catch (e) {}
+    (state.orders || []).forEach(function (o) {
+      if (o && o.ts) { var k = dayKey(o.ts); if (k >= r.s && k <= r.e) map[o.id] = o; }
+    });
+    return Object.values(map);
+  }
+
+  function box(label, val, sub, color) {
+    return '<div class="ops-box"><div style="font-size:13px; color:#6e5659;">' + label + '</div>' +
+      '<div style="font-size:24px; font-weight:bold; color:' + (color || '#7c1f29') + ';">' + val + '</div>' +
+      (sub ? '<div style="font-size:12px; color:#6e5659; margin-top:4px;">' + sub + '</div>' : '') + '</div>';
+  }
+
+  var STATUS = { NEW: 'جديد', PREPARING: 'قيد التحضير', READY: 'جاهز', OUT: 'مع المندوب', DONE: 'تم التسليم', REJECTED: 'مرفوض' };
+
+  window.renderAccounts = async function () {
+    if (loading) return;
+    loading = true;
+    var r = range();
+    document.getElementById('accSummary').innerHTML = '<div class="empty-box">جاري تحميل التقرير...</div>';
+    var all = await loadOrders(r);
+    loading = false;
+
+    var mode = document.getElementById('accMode').value;
+    var counted = all.filter(function (o) { return mode === 'ALL' ? o.status !== 'REJECTED' : o.status === 'DONE'; });
+    var rej = all.filter(function (o) { return o.status === 'REJECTED'; }).length;
+    var pend = all.filter(function (o) { return o.status !== 'DONE' && o.status !== 'REJECTED'; }).length;
+
+    var s = { n: counted.length, dn: 0, pn: 0, dAmt: 0, pAmt: 0, fees: 0, total: 0 }, days = {};
+    counted.forEach(function (o) {
+      var f = feeOf(o), t = Number(o.total) || 0, k = dayKey(o.ts);
+      var d = days[k] || (days[k] = { n: 0, dn: 0, pn: 0, fees: 0, total: 0 });
+      d.n++; d.total += t; d.fees += f; s.total += t; s.fees += f;
+      if (o.type === 'DELIVERY') { s.dn++; s.dAmt += t; d.dn++; } else { s.pn++; s.pAmt += t; d.pn++; }
+    });
+
+    var label = period === 'day' ? r.s : (period === 'week' ? 'من ' + r.s + ' إلى ' + r.e : 'شهر ' + r.s.slice(0, 7));
+    lastReport = { label: label, s: s, days: days, rej: rej };
+    document.getElementById('accTitle').textContent = 'الفترة: ' + label + ' — ' + (mode === 'ALL' ? 'كل الطلبات عدا المرفوضة' : 'الطلبات المكتملة فقط');
+
+    document.getElementById('accSummary').innerHTML = '<div class="ops-grid">' +
+      box('إجمالي المبيعات (الكلي)', money(s.total) + ' ر.س', s.n + ' طلب', '#1f7a3e') +
+      box('أرباح رسوم التوصيل', money(s.fees) + ' ر.س', 'من ' + s.dn + ' طلب توصيل') +
+      box('مبيعات الأصناف (بدون التوصيل)', money(s.total - s.fees) + ' ر.س', '') +
+      box('طلبات التوصيل', s.dn, 'مبلغها ' + money(s.dAmt) + ' ر.س') +
+      box('طلبات الاستلام', s.pn, 'مبلغها ' + money(s.pAmt) + ' ر.س') +
+      box('متوسط الطلب', money(s.n ? s.total / s.n : 0) + ' ر.س', 'مرفوض: ' + rej + ' — غير مكتمل: ' + pend) +
+      '</div>';
+
+    var keys = Object.keys(days).sort();
+    document.getElementById('accDays').innerHTML = keys.length ? keys.map(function (k) {
+      var d = days[k];
+      return '<tr><td>' + k + '</td><td>' + d.n + '</td><td>' + d.dn + '</td><td>' + d.pn + '</td><td>' + money(d.fees) + '</td><td><strong>' + money(d.total) + '</strong></td></tr>';
+    }).join('') : '<tr><td colspan="6" style="text-align:center; color:#6e5659;">لا توجد طلبات في هذه الفترة.</td></tr>';
+
+    var list = all.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300);
+    document.getElementById('accOrders').innerHTML = list.length ? list.map(function (o) {
+      return '<tr><td>#' + escapeHtml(o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' +
+        (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (STATUS[o.status] || escapeHtml(o.status)) + '</td><td>' +
+        money(feeOf(o)) + '</td><td>' + money(o.total) + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" style="text-align:center; color:#6e5659;">لا توجد طلبات.</td></tr>';
+  };
+
+  window.printAccounts = function () {
+    if (!lastReport) { toast('افتح التقرير أولاً'); return; }
+    var s = lastReport.s, ks = Object.keys(lastReport.days).sort();
+    var T = { day: 'يومي', week: 'أسبوعي', month: 'شهري' }[period];
+    var html =
+      '<div class="r-center r-title">الرواق العنابي</div>' +
+      '<div class="r-center r-sub">تقرير الحسابات — ' + T + '</div>' +
+      '<div class="r-center r-sub">' + escapeHtml(lastReport.label) + '</div><div class="r-line"></div>' +
+      '<div class="r-row">عدد الطلبات: ' + s.n + '</div>' +
+      '<div class="r-row">توصيل: ' + s.dn + ' طلب — ' + money(s.dAmt) + ' ر.س</div>' +
+      '<div class="r-row">استلام: ' + s.pn + ' طلب — ' + money(s.pAmt) + ' ر.س</div>' +
+      '<div class="r-row">مرفوض: ' + lastReport.rej + '</div><div class="r-line"></div>' +
+      '<div class="r-row">مبيعات الأصناف: ' + money(s.total - s.fees) + ' ر.س</div>' +
+      '<div class="r-row">أرباح رسوم التوصيل: ' + money(s.fees) + ' ر.س</div>' +
+      '<div class="r-total">الإجمالي الكلي: ' + money(s.total) + ' ر.س</div><div class="r-line"></div>';
+    if (period !== 'day' && ks.length) {
+      html += '<div class="r-row">التفصيل اليومي:</div>' + ks.map(function (k) {
+        var d = lastReport.days[k];
+        return '<div class="r-row">' + k.slice(5) + ': ' + d.n + ' طلب — ' + money(d.total) + ' ر.س</div>';
+      }).join('') + '<div class="r-line"></div>';
+    }
+    html += '<div class="r-row">طُبع: ' + new Date().toLocaleString('ar-SA') + '</div>';
+    document.getElementById('thermalPrintArea').innerHTML = html;
+    setTimeout(function () { window.print(); }, 150);
+  };
+
+  // ===== ترحيل الطلبات القديمة للأرشيف =====
+  async function maintain() {
+    if (busy || !remoteLoaded || isPushingToCloud || syncing) return;
+    busy = true;
+    try {
+      var t = todayKey(), changed = false;
+      var orders = (state.orders || []).slice();
+      for (var i = 0; i < orders.length; i++) {
+        var o = orders[i];
+        if (!o || !o.id) continue;
+        if (!o.ts) {
+          o.ts = Date.now();
+          await fb('orders/' + encodeURIComponent(o.id), 'PATCH', { ts: o.ts });
+          changed = true;
+          continue;
+        }
+        var day = dayKey(o.ts);
+        if (day < t && (o.status === 'DONE' || o.status === 'REJECTED')) {
+          await fb('archive/' + day + '/' + encodeURIComponent(o.id), 'PUT', o);
+          await fb('orders/' + encodeURIComponent(o.id), 'DELETE');
+          state.orders = state.orders.filter(function (x) { return x.id !== o.id; });
+          changed = true;
+        }
+      }
+      if (changed) {
+        localRev++; cacheState();
+        await fb('meta/rev', 'PUT', Date.now());
+        renderOrders();
+      }
+    } catch (e) {
+      console.warn('archive', e);
+      if (!warned) { warned = true; toast('تعذر الترحيل للأرشيف: ' + e.message); }
+    } finally { busy = false; }
+  }
+  setInterval(maintain, 20000);
+  setTimeout(maintain, 6000);
+  setInterval(function () {
+    if (sec.classList.contains('active') && period === 'day' && document.getElementById('accDate').value === todayKey()) renderAccounts();
+  }, 30000);
+});
+</script>
 </body>
 </html>
