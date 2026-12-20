@@ -4,6 +4,45 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>الرواق العنابي — الكاشير والإدارة</title>
+<script>
+window.addEventListener('load', function () {
+  var _fk = window.formatKitchenItems;
+  window.formatKitchenItems = function (raw) {
+    var o = (state.orders || []).filter(function (x) { return x && x.kitchen && x.itemsSummary === raw; })[0];
+    return o ? o.kitchen : _fk(raw);
+  };
+
+  window.printKitchenReceipt = function (orderId) {
+    var ord = state.orders.find(function (o) { return String(o.id) === String(orderId); });
+    if (!ord) return;
+    var del = ord.type === 'DELIVERY';
+    var cust = String(ord.customer || '');
+    var name = cust.split(' (')[0].split(' - ')[0].trim();
+    var pm = cust.match(/الدفع:\s*(.+)$/);
+    var pay = pm ? pm[1].trim() : '';
+    var ph = ord.phone || ((cust.match(/\((\d{9,})\)/) || [])[1]) || '';
+    var rows = '';
+    rows += '<div class="r-row">رقم الطلب: #' + escapeHtml(ord.id) + ' — ' + (del ? 'توصيل' : 'استلام من الفرع') + '</div>';
+    rows += '<div class="r-row">الوقت: ' + escapeHtml(ord.createdAt || '') + '</div>';
+    rows += '<div class="r-row">العميل: ' + escapeHtml(name) + '</div>';
+    if (ph) rows += '<div class="r-row">الجوال: ' + escapeHtml(ph) + '</div>';
+    if (del && ord.district) rows += '<div class="r-row">الموقع: ' + escapeHtml(ord.district) + '</div>';
+    if (del && ord.houseDetails) rows += '<div class="r-row">التفاصيل: ' + escapeHtml(ord.houseDetails) + '</div>';
+    if (ord.assignedDriverName) rows += '<div class="r-row">المندوب: ' + escapeHtml(ord.assignedDriverName) + '</div>';
+
+    document.getElementById('thermalPrintArea').innerHTML =
+      '<div class="r-center r-title">الرواق العنابي</div>' +
+      '<div class="r-center r-sub">' + escapeHtml(state.branch.name || 'فرع الصفا') + '</div>' +
+      '<div class="r-line"></div>' + rows + '<div class="r-line"></div>' +
+      '<div class="r-items">' + escapeHtml(formatKitchenItems(ord.itemsSummary)) + '</div>' +
+      '<div class="r-line"></div>' +
+      (pay ? '<div class="r-row">الدفع: ' + escapeHtml(pay) + '</div>' : '') +
+      '<div class="r-total">الإجمالي: ' + Number(ord.total) + ' ر.س</div>' +
+      '<div class="r-line"></div>';
+    setTimeout(function () { window.print(); }, 150);
+  };
+});
+</script>
   <style>
     * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
     body { margin: 0; background: #ffffff; color: #1b1111; padding: 16px; }
