@@ -166,14 +166,14 @@
       #thermalPrintArea {
         display: block !important;
         position: relative !important;
-        width: 76mm !important;
-        max-width: 76mm !important;
+        width: 72mm !important;
+        max-width: 72mm !important;
         height: auto !important;
         margin: 0 auto !important;
         background: #fff !important;
-        padding: 2mm 1mm 4mm 1mm !important;
+        padding: 2mm 4mm 6mm 4mm !important;
         font-family: Tahoma, Arial, sans-serif !important;
-        font-size: 14px !important;
+        font-size: 13px !important;
         font-weight: 700 !important;
         line-height: 1.55 !important;
         page-break-before: avoid !important;
@@ -181,20 +181,22 @@
         break-inside: avoid !important;
         word-break: break-word !important;
         overflow-wrap: anywhere !important;
+        direction: rtl !important;
+        text-align: right !important;
       }
       #thermalPrintArea .r-center { text-align: center !important; }
-      #thermalPrintArea .r-title { font-size: 20px !important; font-weight: 900 !important; margin-bottom: 2px; }
-      #thermalPrintArea .r-sub { font-size: 14px !important; margin-bottom: 4px; }
+      #thermalPrintArea .r-title { font-size: 19px !important; font-weight: 900 !important; margin-bottom: 2px; }
+      #thermalPrintArea .r-sub { font-size: 13px !important; margin-bottom: 4px; }
       #thermalPrintArea .r-line { border-top: 1.5px dashed #000 !important; margin: 5px 0 !important; }
-      #thermalPrintArea .r-row { margin: 4px 0 !important; font-size: 15px !important; }
+      #thermalPrintArea .r-row { margin: 3px 0 !important; font-size: 13px !important; }
       #thermalPrintArea .r-items {
         white-space: pre-line !important;
-        font-size: 16px !important;
+        font-size: 14px !important;
         font-weight: 800 !important;
-        line-height: 1.85 !important;
+        line-height: 1.7 !important;
         margin: 6px 0 !important;
       }
-      #thermalPrintArea .r-total { font-size: 19px !important; font-weight: 900 !important; margin-top: 6px; }
+      #thermalPrintArea .r-total { font-size: 18px !important; font-weight: 900 !important; margin-top: 6px; }
     }
   </style>
 </head>
@@ -1353,8 +1355,8 @@
         customer: type === 'DELIVERY' ? 'عميل توصيل - حي الصفا' : 'عميل استلام من الفرع',
         district: type === 'DELIVERY' ? 'الصفا' : 'استلام من الفرع',
         itemsSummary: type === 'DELIVERY'
-          ? '• بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• منتو 10 قطع'
-          : '• فتة ورق عنب (15 ر.س)\n• كبة 4 حبات (ميكس لحم ودجاج)',
+          ? '• 1x بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• 1x منتو 10 قطع'
+          : '• 1x فتة ورق عنب (15 ر.س)\n• 1x كبة 4 حبات (ميكس لحم ودجاج)',
         total: type === 'DELIVERY' ? 68 : 20,
         status: 'NEW',
         assignedDriverId: '', assignedDriverName: '', assignedDriverCode: '',
@@ -1416,18 +1418,50 @@
       toast('تم تحديث حالة الطلب');
     }
 
+    function formatKitchenItems(rawSummary) {
+      const raw = String(rawSummary || '').trim();
+      if (!raw) return '';
+
+      function labelOption(opt) {
+        const clean = opt.replace(/^[•\-\s]+/, '').replace(/\)+$/, '').trim();
+        if (!clean) return '';
+        if (clean.includes(':')) return `  - ${clean}`;
+        if (clean.includes('عادي') && clean.includes('سبايسي')) return `  - الحرارة: ${clean}`;
+        if (clean === 'عادي' || clean === 'سبايسي' || clean.includes('عادي بالكامل') || clean.includes('سبايسي بالكامل')) return `  - الحرارة: ${clean}`;
+        if (clean.includes('لحم') && clean.includes('دجاج')) return `  - الكبة: ${clean}`;
+        if (clean.includes('ورق عنب') && clean.includes('ملفوف')) return `  - ورق عنب/ملفوف: ${clean}`;
+        if (clean.includes('مشكلة') || clean.includes('جبنة') || clean.includes('سمبوسة')) return `  - السمبوسة: ${clean}`;
+        return `  - ${clean}`;
+      }
+
+      const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const output = [];
+
+      lines.forEach(line => {
+        const match = line.match(/^(?:•\s*)?([^(]+)\((.*)\)$/);
+        if (match && match[2].includes('•')) {
+          const itemName = match[1].trim();
+          const optsRaw = match[2].split('•').map(s => s.trim()).filter(Boolean);
+          output.push(`• ${itemName}`);
+          optsRaw.forEach(o => {
+            const labeled = labelOption(o);
+            if (labeled) output.push(labeled);
+          });
+        } else {
+          output.push(line.startsWith('•') ? line : `• ${line}`);
+        }
+      });
+
+      return output.join('\n');
+    }
+
     function printKitchenReceipt(orderId) {
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord) return;
       const printBox = document.getElementById('thermalPrintArea');
       const isDelivery = ord.type === 'DELIVERY';
 
-      const formattedItems = String(ord.itemsSummary || '')
-        .split('•')
-        .map(s => s.trim())
-        .filter(Boolean)
-        .map(line => `• ${line}`)
-        .join('\n\n');
+      const formattedItems = formatKitchenItems(ord.itemsSummary);
 
       printBox.innerHTML = `
         <div class="r-center r-title">الرواق العنابي</div>
@@ -1440,7 +1474,7 @@
         ${ord.assignedDriverName ? `<div class="r-row">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>` : ''}
         <div class="r-line"></div>
         <div class="r-row"><strong>ملخص الطلب للمطبخ:</strong></div>
-        <div class="r-items">${escapeHtml(formattedItems || ord.itemsSummary || '')}</div>
+        <div class="r-items">${escapeHtml(formattedItems)}</div>
         <div class="r-line"></div>
         <div class="r-total">الإجمالي: ${Number(ord.total)} ر.س</div>
         <div class="r-line"></div>
@@ -1542,7 +1576,7 @@
               </span>
             </div>
             <div style="font-size:13px; color:#e5d4d4; margin-bottom:6px;">${escapeHtml(ord.customer)} • <small style="color:#bfa6a6;">${escapeHtml(ord.createdAt || '')}</small></div>
-            <div style="font-size:13px; color:#fff; background:#140b0b; padding:8px; border-radius:6px; white-space:pre-line; margin-bottom:8px;">${escapeHtml(ord.itemsSummary)}</div>
+            <div style="font-size:13px; color:#fff; background:#140b0b; padding:8px; border-radius:6px; white-space:pre-line; margin-bottom:8px;">${escapeHtml(formatKitchenItems(ord.itemsSummary))}</div>
             ${isDelivery ? `<div style="font-size:12px; color:#9ef0b8; margin-bottom:6px;">المندوب المسند: <strong>${escapeHtml(ord.assignedDriverName || 'لم يُسند بعد')}</strong></div>` : ''}
             ${assignHtml}
             <div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; border-top:1px solid #382020; padding-top:8px; margin-top:8px;">
