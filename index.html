@@ -43,6 +43,30 @@ window.addEventListener('load', function () {
   };
 });
 </script>
+<script>
+window.addEventListener('load', function () {
+  window.assignDriverToOrder = async function (orderId) {
+    var sel = document.getElementById('assign-drv-' + orderId);
+    if (!sel) return;
+    var driverId = sel.value;
+    var ord = state.orders.find(function (o) { return String(o.id) === String(orderId); });
+    if (!ord) return;
+    if (!driverId) {
+      ord.assignedDriverId = ''; ord.assignedDriverName = ''; ord.assignedDriverCode = '';
+    } else {
+      var drv = state.drivers.find(function (d) { return String(d.id) === String(driverId); });
+      if (!drv) return;
+      ord.assignedDriverId = String(drv.id);
+      ord.assignedDriverName = drv.name;
+      ord.assignedDriverCode = String(drv.code);
+    }
+    localRev++; cacheState();
+    await syncOrderToFirebase(ord);
+    renderOrders();
+    toast(driverId ? 'تم إسناد الطلب #' + orderId + ' إلى ' + ord.assignedDriverName : 'تم إلغاء إسناد الطلب #' + orderId);
+  };
+});
+</script>
   <style>
     * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
     body { margin: 0; background: #ffffff; color: #1b1111; padding: 16px; }
