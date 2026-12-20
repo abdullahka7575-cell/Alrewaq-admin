@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -968,6 +968,7 @@
         mapUrl: 'https://maps.google.com/?q=21.5833,39.2083'
       },
       districts: [],
+      delivery: { perKm: 2, minFee: 10, maxKm: 30, minOrder: 30, lat: 21.5833, lng: 39.2083 },
       settings: {
         deliveryDuration: '35 - 45 دقيقة',
         pickupDuration: '15 - 20 دقيقة',
@@ -1081,6 +1082,7 @@
           mapUrl: 'https://maps.google.com/?q=21.5833,39.2083'
         },
         districts: buildAllowedDistricts(),
+        delivery: { perKm: 2, minFee: 10, maxKm: 30, minOrder: 30, lat: 21.5833, lng: 39.2083 },
         settings: {
           deliveryDuration: '35 - 45 دقيقة',
           pickupDuration: '15 - 20 دقيقة',
@@ -2543,6 +2545,7 @@
       if (localOnly.length && (Date.now() - lastLocalMutationAt < 20000)) mergedItems = [...mergedItems, ...localOnly];
 
       const mergedSettings = { ...base.settings, ...(parsed.settings || {}) };
+      const mergedDelivery = { ...base.delivery, ...(parsed.delivery || {}) };
 
       state = {
         ...base,
@@ -2554,6 +2557,7 @@
         soundAlertEnabled: parsed.soundAlertEnabled !== undefined ? Boolean(parsed.soundAlertEnabled) : base.soundAlertEnabled,
         nextOrderSeq: Number(parsed.nextOrderSeq) || base.nextOrderSeq,
         branch: { ...base.branch, ...(parsed.branch || {}) },
+        delivery: mergedDelivery,
         settings: mergedSettings,
         categories: toArr(parsed.categories).length ? toArr(parsed.categories) : base.categories,
         subItems: toArr(parsed.subItems).length ? toArr(parsed.subItems) : base.subItems,
@@ -2597,6 +2601,7 @@
             soundAlertEnabled: state.soundAlertEnabled,
             nextOrderSeq: state.nextOrderSeq,
             branch: state.branch,
+            delivery: state.delivery,
             settings: state.settings,
             categories: state.categories,
             subItems: state.subItems,
