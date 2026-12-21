@@ -595,7 +595,7 @@
     let currentOrderFilter = 'ACTIVE', orderAlarmInterval = null, lastKnownOrderIds = new Set();
     let isFirstCloudSync = true, hasUnsavedDistrictEdits = false, editModeActive = false;
     let isPushingToCloud = false, suppressAutoSyncUntil = 0, lastLocalMutationAt = 0;
-    let printQueue = [], isPrintingNow = false;
+    let printQueue = [], isPrintingNow = false, isAddingDemoOrder = false;
 
     function isEditingSettingsTab() {
       const activeTab = document.querySelector('.tab-section.active');
@@ -756,24 +756,30 @@
       }
     }
     async function addDemoOrder(type) {
-      const seqNum = Math.max(Number(await fb('nextOrderSeq', 'GET')) || 1001, Number(state.nextOrderSeq) || 1001);
-      state.nextOrderSeq = seqNum + 1;
-      const randSuffix = Math.floor(100 + Math.random() * 900);
-      const id = `${seqNum}-${randSuffix}`;
-      const newOrd = {
-        id, displayId: String(seqNum), type,
-        customer: type === 'DELIVERY' ? 'عميل توصيل - حي الصفا' : 'عميل استلام من الفرع',
-        district: type === 'DELIVERY' ? 'الصفا' : 'استلام من الفرع',
-        deliveryFee: type === 'DELIVERY' ? 10 : 0,
-        itemsSummary: type === 'DELIVERY' ? '• 1x بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• 1x منتو 10 قطع' : '• 1x فتة ورق عنب (15 ر.س)\n• 1x كبة 4 حبات (ميكس لحم ودجاج)',
-        total: type === 'DELIVERY' ? 68 : 20, status: 'NEW',
-        assignedDriverId: '', assignedDriverName: '', assignedDriverCode: '',
-        ts: Date.now(), createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
-      };
-      state.orders.unshift(newOrd); localRev++; cacheState();
-      const ok = await syncOrderToFirebase(newOrd);
-      renderOrders();
-      if (ok) { startOrderAlarm(); toast(`وصل طلب جديد رقم #${seqNum}`); }
+      if (isAddingDemoOrder) return;
+      isAddingDemoOrder = true;
+      try {
+        const seqNum = Math.max(Number(await fb('nextOrderSeq', 'GET')) || 1001, Number(state.nextOrderSeq) || 1001);
+        state.nextOrderSeq = seqNum + 1;
+        const randSuffix = Math.floor(100 + Math.random() * 900);
+        const id = `${seqNum}-${randSuffix}`;
+        const newOrd = {
+          id, displayId: String(seqNum), type,
+          customer: type === 'DELIVERY' ? 'عميل توصيل - حي الصفا' : 'عميل استلام من الفرع',
+          district: type === 'DELIVERY' ? 'الصفا' : 'استلام من الفرع',
+          deliveryFee: type === 'DELIVERY' ? 10 : 0,
+          itemsSummary: type === 'DELIVERY' ? '• 1x بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• 1x منتو 10 قطع' : '• 1x فتة ورق عنب (15 ر.س)\n• 1x كبة 4 حبات (ميكس لحم ودجاج)',
+          total: type === 'DELIVERY' ? 68 : 20, status: 'NEW',
+          assignedDriverId: '', assignedDriverName: '', assignedDriverCode: '',
+          ts: Date.now(), createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
+        };
+        state.orders.unshift(newOrd); localRev++; cacheState();
+        const ok = await syncOrderToFirebase(newOrd);
+        renderOrders();
+        if (ok) { startOrderAlarm(); toast(`وصل طلب جديد رقم #${seqNum}`); }
+      } finally {
+        isAddingDemoOrder = false;
+      }
     }
     async function acceptOrderAndPrint(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
@@ -1172,7 +1178,11 @@
     loadLocalCache(); applyAutoSchedules(); document.getElementById('catSort').value = getSortedCategories().length + 1; updateEditModeUI(); renderAll();
     authSession = loadAuthSession();
     if (authSession) { authGate.style.display = 'none'; syncNow(true).then(() => { if (state.orders.some(o => o.status === 'NEW')) startOrderAlarm(); }); }
-    setInterval(() => { if (authSession && !isAnyFormEditing()) { applyAutoSchedules(); renderOperationalButtons(); } if (authSession) syncNow(false); }, 10000);
+    setInterval(() => {
+      if (!authSession || syncing) return;
+      if (!isAnyFormEditing()) { applyAutoSchedules(); renderOperationalButtons(); }
+      syncNow(false);
+    }, 10000);
   </script>
 
   <!-- التوصيل بالكيلومتر -->
