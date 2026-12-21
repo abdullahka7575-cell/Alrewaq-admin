@@ -208,7 +208,6 @@
       <button class="tab-btn" data-tab="tab-settings" onclick="switchTab('tab-settings', this)">إعدادات التشغيل والدوام</button>
     </div>
 
-    <!-- ==================== 1. الطلبات الحالية ==================== -->
     <div id="tab-orders" class="tab-section active">
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -244,7 +243,6 @@
       </div>
     </div>
 
-    <!-- ==================== 1.5 المناديب ==================== -->
     <div id="tab-drivers" class="tab-section">
       <div class="card">
         <h2>إضافة مندوب جديد</h2>
@@ -270,7 +268,6 @@
       </div>
     </div>
 
-    <!-- ==================== 2. إدارة المنيو والتصنيفات ==================== -->
     <div id="tab-menu" class="tab-section">
       <div class="card">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
@@ -357,7 +354,6 @@
       </div>
     </div>
 
-    <!-- ==================== 3. الفروع وأحياء التوصيل ==================== -->
     <div id="tab-branches" class="tab-section">
       <div class="card">
         <h2>بيانات الفرع الرئيسي ورابط الخريطة للاستلام</h2>
@@ -402,7 +398,6 @@
       </div>
     </div>
 
-    <!-- ==================== 4. إعدادات التشغيل والدوام ==================== -->
     <div id="tab-settings" class="tab-section">
       <div class="card">
         <h2>التحكم اليدوي والجدولة التلقائية لأوقات الدوام</h2>
@@ -483,14 +478,14 @@
     }
     function loadAuthSession() { return readStoredSession(); }
 
-    function showSessionAlert(msg) {
+    function showSessionAlert(msg, shouldRing = true) {
       sessionAlertActive = true;
       const banner = document.getElementById('sessionAlertBanner');
       const txt = document.getElementById('sessionAlertText');
       if (txt && msg) txt.textContent = msg;
       if (banner) banner.style.display = 'flex';
       setStatus('⚠️ تنبيه: الجلسة تحتاج إعادة تحقق — الصوت يعمل لأي طلبات محلية', '#b3261e');
-      startOrderAlarm();
+      if (shouldRing || (state.orders || []).some(o => normalizeOrderStatus(o.status) === 'NEW')) startOrderAlarm();
     }
     function clearSessionAlert() {
       sessionAlertActive = false;
@@ -519,7 +514,7 @@
           });
           if (!res.ok) {
             if (res.status === 400 || res.status === 401) {
-              showSessionAlert('⚠️ انتهت صلاحية جلسة الإدارة نهائياً. اضغط «إعادة تسجيل الدخول الآن».');
+              showSessionAlert('⚠️ انتهت صلاحية جلسة الإدارة نهائياً. اضغط «إعادة تسجيل الدخول الآن».', true);
             }
             return cur.idToken || null;
           }
@@ -583,7 +578,11 @@
 
     async function fb(path, method, body, _retried = false) {
       const token = await refreshIdTokenIfNeeded(false);
-      if (!token) { showSessionAlert('⚠️ لا يوجد توكن نشط. أعد تسجيل الدخول.'); throw new Error('AUTH_REQUIRED'); }
+      if (!token) {
+        const hasNewLocal = (state.orders || []).some(o => normalizeOrderStatus(o.status) === 'NEW');
+        showSessionAlert('⚠️ لا يوجد توكن نشط. أعد تسجيل الدخول.', hasNewLocal);
+        throw new Error('AUTH_REQUIRED');
+      }
       const opts = { method: method || 'GET' };
       if (opts.method === 'GET') opts.cache = 'no-store';
       else { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
@@ -592,7 +591,7 @@
       if (res.status === 401 && !_retried) {
         const fresh = await refreshIdTokenIfNeeded(true);
         if (fresh) return fb(path, method, body, true);
-        showSessionAlert('⚠️ تم رفض التوكن (401). أعد تسجيل الدخول.');
+        showSessionAlert('⚠️ تم رفض التوكن (401). أعد تسجيل الدخول.', true);
         throw new Error('SESSION_EXPIRED');
       }
       if (res.status === 403) {
@@ -784,36 +783,70 @@
     }
 
     function driversToObj() { const out = {}; (state.drivers || []).forEach(d => { if (d && d.id) out[d.id] = d; }); return out; }
+
     async function handleAddDriver(e) {
       e.preventDefault();
-      const name = document.getElementById('driverName').value.trim(), code = document.getElementById('driverCode').value.trim(), phone = document.getElementById('driverPhone').value.trim();
+      const name = document.getElementById('driverName').value.trim();
+      const code = document.getElementById('driverCode').value.trim();
+      const phone = document.getElementById('driverPhone').value.trim();
       if (!name || !code) return;
+      if ((state.drivers || []).some(d => d && String(d.code).trim() === code)) {
+        toast('رمز الدخول (PIN) مستخدم بالفعل لمندوب آخر');
+        return;
+      }
       const driver = { id: 'drv-' + Date.now(), name, code, phone, available: true, active: true };
-      state.drivers.push(driver); e.target.reset();
-      await fb(`drivers/${encodeURIComponent(driver.id)}`, 'PATCH', driver);
-      await fb('meta/rev', 'PUT', Date.now());
-      localRev++; cacheState(); renderDrivers(); renderOrders(); toast(`تمت إضافة المندوب ${name}`);
+      state.drivers.push(driver);
+      e.target.reset();
+      try {
+        await fb(`drivers/${encodeURIComponent(driver.id)}`, 'PATCH', driver);
+        await fb('meta/rev', 'PUT', Date.now());
+        localRev++; cacheState(); renderDrivers(); renderOrders();
+        toast(`تمت إضافة المندوب ${name}`);
+      } catch (err) {
+        toast('تعذر حفظ المندوب في السحابة');
+      }
     }
     async function toggleDriverAvailable(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
       drv.available = !(drv.available !== false); drv.active = drv.available;
-      await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { available: drv.available, active: drv.active });
-      await fb('meta/rev', 'PUT', Date.now());
-      localRev++; cacheState(); renderDrivers(); renderOrders(); toast(`${drv.name}: ${drv.available ? 'متاح الآن' : 'مقفل / غير متاح'}`);
+      try {
+        await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { available: drv.available, active: drv.active });
+        await fb('meta/rev', 'PUT', Date.now());
+        localRev++; cacheState(); renderDrivers(); renderOrders();
+        toast(`${drv.name}: ${drv.available ? 'متاح الآن' : 'مقفل / غير متاح'}`);
+      } catch (err) {
+        toast('تعذر تحديث حالة المندوب');
+      }
     }
     async function editDriverCode(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
       const newCode = prompt(`رمز الدخول الجديد للمندوب ${drv.name}:`, drv.code || ''); if (!newCode || !newCode.trim()) return;
-      drv.code = newCode.trim();
-      await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { code: drv.code });
-      await fb('meta/rev', 'PUT', Date.now());
-      localRev++; cacheState(); renderDrivers(); toast('تم تحديث رمز الدخول');
+      const trimmed = newCode.trim();
+      if ((state.drivers || []).some(d => d && String(d.id) !== String(driverId) && String(d.code).trim() === trimmed)) {
+        toast('هذا الرمز مستخدم لمندوب آخر، اختر رمزاً مختلفاً');
+        return;
+      }
+      drv.code = trimmed;
+      try {
+        await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { code: drv.code });
+        await fb('meta/rev', 'PUT', Date.now());
+        localRev++; cacheState(); renderDrivers();
+        toast('تم تحديث رمز الدخول');
+      } catch (err) {
+        toast('تعذر تحديث رمز الدخول');
+      }
     }
     async function deleteDriver(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv || !confirm(`حذف المندوب ${drv.name}؟`)) return;
       state.drivers = state.drivers.filter(d => String(d.id) !== String(driverId));
-      await fb(`drivers/${encodeURIComponent(driverId)}`, 'DELETE'); await fb('meta/rev', 'PUT', Date.now());
-      localRev++; cacheState(); renderDrivers(); renderOrders(); toast('تم حذف المندوب');
+      try {
+        await fb(`drivers/${encodeURIComponent(driverId)}`, 'DELETE');
+        await fb('meta/rev', 'PUT', Date.now());
+        localRev++; cacheState(); renderDrivers(); renderOrders();
+        toast('تم حذف المندوب');
+      } catch (err) {
+        toast('تعذر حذف المندوب');
+      }
     }
     function renderDrivers() {
       const navCount = document.getElementById('driversNavCount'); if (navCount) navCount.textContent = String((state.drivers || []).length);
@@ -833,6 +866,12 @@
       else if (act === 'delete') deleteDriver(id);
     });
 
+    async function updateOrderTrackingSafe(orderId, patchObj) {
+      try {
+        await fb(`orderTracking/${encodeURIComponent(orderId)}`, 'PATCH', Object.assign({ updatedAt: Date.now() }, patchObj));
+      } catch (e) {}
+    }
+
     async function assignDriverToOrder(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       const sel = Array.from(document.querySelectorAll('select[data-assign-drv]')).find(s => s.dataset.assignDrv === String(orderId));
@@ -840,14 +879,29 @@
       const driverId = sel.value;
       let patch = {};
       if (!driverId) {
-        patch = { assignedDriverId: '', assignedDriverName: '', assignedDriverCode: '', driverAccepted: false };
+        patch = { assignedDriverId: '', assignedDriverName: '', driverUid: '', driverAccepted: false };
       } else {
         const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
-        patch = { assignedDriverId: String(drv.id), assignedDriverName: drv.name, assignedDriverCode: String(drv.code), driverAccepted: false };
+        patch = {
+          assignedDriverId: String(drv.id),
+          assignedDriverName: drv.name,
+          driverUid: drv.uid ? String(drv.uid) : '',
+          driverAccepted: false
+        };
       }
+      delete ord.assignedDriverCode;
       Object.assign(ord, patch);
       localRev++; cacheState();
       const ok = await patchOrderToFirebase(ord.id, patch);
+      if (ok) {
+        await updateOrderTrackingSafe(ord.id, {
+          assignedDriverId: patch.assignedDriverId,
+          assignedDriverName: patch.assignedDriverName,
+          driverUid: patch.driverUid,
+          driverAccepted: false,
+          status: normalizeOrderStatus(ord.status)
+        });
+      }
       renderOrders();
       if (ok) toast(driverId ? `تم إسناد الطلب #${ord.displayId || ord.id} إلى ${ord.assignedDriverName}` : `تم إلغاء إسناد الطلب #${ord.displayId || ord.id}`);
     }
@@ -873,17 +927,18 @@
         const id = `${seqNum}-${randSuffix}`;
         const newOrd = {
           id, displayId: String(seqNum), type, isDemo: true,
-          customer: type === 'DELIVERY' ? 'عميل تجريبي - حي الصفا' : 'عميل تجريبي - استلام',
+          customer: type === 'DELIVERY' ? 'عميل تجريبي - حي الصفا (الدفع: كاش عند الاستلام)' : 'عميل تجريبي - استلام (الدفع: كاش عند الاستلام)',
           district: type === 'DELIVERY' ? 'الصفا' : 'استلام من الفرع',
           deliveryFee: type === 'DELIVERY' ? 10 : 0,
           itemsSummary: type === 'DELIVERY' ? '• 1x بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• 1x منتو 10 قطع' : '• 1x فتة ورق عنب (15 ر.س)\n• 1x كبة 4 حبات (ميكس لحم ودجاج)',
           kitchen: type === 'DELIVERY' ? '▪ 1x بوكس الرواق\n   - الحرارة: ميكس\n▪ 1x منتو 10 قطع' : '▪ 1x فتة ورق عنب\n▪ 1x كبة 4 حبات\n   - الكبة: ميكس لحم ودجاج',
           total: type === 'DELIVERY' ? 68 : 20, status: 'NEW',
-          assignedDriverId: '', assignedDriverName: '', assignedDriverCode: '',
+          assignedDriverId: '', assignedDriverName: '', driverUid: '',
           ts: Date.now(), createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
         };
         state.orders.unshift(newOrd); localRev++; cacheState();
         await fb(`orders/${encodeURIComponent(newOrd.id)}`, 'PUT', newOrd);
+        await updateOrderTrackingSafe(newOrd.id, { status: 'NEW', type: newOrd.type, ts: newOrd.ts });
         await saveNextOrderSeqMonotonic(state.nextOrderSeq);
         await fb('meta/rev', 'PUT', Date.now());
         renderOrders();
@@ -894,8 +949,25 @@
     }
     async function acceptOrderAndPrint(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (!ord.isDemo) {
+        const sub = Number(ord.subtotal), fee = Number(ord.deliveryFee) || 0, tot = Number(ord.total) || 0;
+        const problems = [];
+        if (tot <= 0) problems.push('الإجمالي 0 أو غير محدد');
+        if (Number.isFinite(sub) && Math.abs(sub + fee - tot) > 0.01) problems.push(`الإجمالي (${tot}) لا يطابق الأصناف + التوصيل (${sub + fee})`);
+        if (!/الدفع\s*:/.test(String(ord.customer || ''))) problems.push('طريقة الدفع غير واضحة');
+        if (problems.length && !confirm(`تنبيه مراجعة الطلب #${ord.displayId || ord.id}:\n• ${problems.join('\n• ')}\nتبي تقبله رغم ذلك؟`)) return;
+      }
       ord.status = 'PREPARING'; localRev++; cacheState();
       const ok = await patchOrderToFirebase(ord.id, { status: 'PREPARING' });
+      if (ok) {
+        await updateOrderTrackingSafe(ord.id, {
+          status: 'PREPARING',
+          type: ord.type || 'DELIVERY',
+          assignedDriverId: ord.assignedDriverId || '',
+          assignedDriverName: ord.assignedDriverName || '',
+          driverUid: ord.driverUid || ''
+        });
+      }
       renderOrders();
       if (ok) {
         if (!state.orders.some(o => normalizeOrderStatus(o.status) === 'NEW')) stopOrderAlarm();
@@ -907,6 +979,7 @@
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       ord.status = 'REJECTED'; localRev++; cacheState();
       const ok = await patchOrderToFirebase(ord.id, { status: 'REJECTED' });
+      if (ok) await updateOrderTrackingSafe(ord.id, { status: 'REJECTED' });
       renderOrders();
       if (ok) { if (!state.orders.some(o => normalizeOrderStatus(o.status) === 'NEW')) stopOrderAlarm(); toast(`تم رفض الطلب #${ord.displayId || ord.id}`); }
     }
@@ -916,6 +989,7 @@
       const st = normalizeOrderStatus(nextStatus);
       ord.status = st; localRev++; cacheState();
       const ok = await patchOrderToFirebase(ord.id, { status: st });
+      if (ok) await updateOrderTrackingSafe(ord.id, { status: st });
       renderOrders();
       if (ok) toast(st === 'DONE' ? `تم تسليم الطلب #${ord.displayId || ord.id}` : 'تم تحديث حالة الطلب');
     }
@@ -961,11 +1035,29 @@
       if (isPrintingNow || !printQueue.length) return;
       isPrintingNow = true;
       const nextId = printQueue.shift();
-      printKitchenReceipt(nextId, () => { setTimeout(() => { isPrintingNow = false; processPrintQueue(); }, 1200); });
+      let finished = false;
+      let fallbackTimer = null;
+      const finishPrint = () => {
+        if (finished) return;
+        finished = true;
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        window.removeEventListener('afterprint', onAfterPrint);
+        isPrintingNow = false;
+        processPrintQueue();
+      };
+      const onAfterPrint = () => {
+        setTimeout(finishPrint, 350);
+      };
+      window.addEventListener('afterprint', onAfterPrint, { once: true });
+      fallbackTimer = setTimeout(finishPrint, 6000);
+      printKitchenReceipt(nextId);
     }
-    function printKitchenReceipt(orderId, doneCb) {
+    function printKitchenReceipt(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId));
-      if (!ord) { if (doneCb) doneCb(); return; }
+      if (!ord) {
+        window.dispatchEvent(new Event('afterprint'));
+        return;
+      }
       const del = ord.type === 'DELIVERY', cust = String(ord.customer || '');
       const name = cust.split(' (')[0].split(' - ')[0].trim();
       const pm = cust.match(/الدفع:\s*(.+)$/), pay = pm ? pm[1].trim() : '';
@@ -978,7 +1070,7 @@
       if (ord.assignedDriverName) rows += `<div class="r-row">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>`;
       const itemsTxt = formatKitchenItems(ord.itemsSummary, ord);
       document.getElementById('thermalPrintArea').innerHTML = `<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">${escapeHtml(state.branch.name || 'فرع الصفا')}</div><div class="r-line"></div>${rows}<div class="r-line"></div><div class="r-items">${escapeHtml(itemsTxt)}</div><div class="r-line"></div>${pay ? `<div class="r-row">الدفع: ${escapeHtml(pay)}</div>` : ''}<div class="r-total">الإجمالي: ${Number(ord.total)} ر.س</div><div class="r-line"></div>`;
-      setTimeout(() => { window.print(); if (doneCb) doneCb(); }, 200);
+      setTimeout(() => { window.print(); }, 200);
     }
 
     function filterOrders(filter, btn) {
@@ -1066,7 +1158,11 @@
       if (!parsed || typeof parsed !== 'object') return;
       const base = cloneDefaultData();
       const hasRemoteOrdersField = Object.prototype.hasOwnProperty.call(parsed, 'orders');
-      const remoteOrders = toArr(parsed.orders).map(o => ({ ...o, status: normalizeOrderStatus(o.status) }));
+      const remoteOrders = toArr(parsed.orders).map(o => {
+        const copy = { ...o, status: normalizeOrderStatus(o.status) };
+        delete copy.assignedDriverCode;
+        return copy;
+      });
       const remoteDistricts = toArr(parsed.districts);
       const remoteDrivers = parsed.drivers ? (Array.isArray(parsed.drivers) ? parsed.drivers.filter(Boolean) : Object.entries(parsed.drivers).map(([id, v]) => ({ id, ...(v || {}) }))) : (state.drivers || []);
       const activeEl = document.activeElement, keepLocalDistricts = hasUnsavedDistrictEdits || Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
@@ -1111,8 +1207,9 @@
             autoPrintOnAccept: state.autoPrintOnAccept, soundAlertEnabled: state.soundAlertEnabled,
             branch: state.branch, delivery: state.delivery, settings: state.settings,
             categories: state.categories, subItems: state.subItems,
-            items: ITEMS_AS_OBJECT ? itemsObj() : state.items, districts: state.districts, drivers: driversToObj()
+            items: ITEMS_AS_OBJECT ? itemsObj() : state.items, districts: state.districts
           });
+          if (remoteLoaded) await fb('drivers', 'PUT', driversToObj());
           await saveNextOrderSeqMonotonic(state.nextOrderSeq);
           if (ITEMS_AS_OBJECT) itemsFormatOk = true;
         }
@@ -1308,13 +1405,18 @@
           if (!hasUnsavedDistrictEdits) renderAll(); else { renderOperationalButtons(); renderOrders(); renderDrivers(); }
         } else {
           const orders = await fb('orders', 'GET'); if (localRev !== startRev) return;
-          state.orders = toArr(orders).map(o => ({ ...o, status: normalizeOrderStatus(o.status) }));
+          state.orders = toArr(orders).map(o => {
+            const copy = { ...o, status: normalizeOrderStatus(o.status) };
+            delete copy.assignedDriverCode;
+            return copy;
+          });
           cacheState();
           handleNewOrders(prevNewIds); renderOrders();
         }
         if (!isAnyFormEditing() && !sessionAlertActive) setStatus(`مزامنة مجزأة ومؤمّنة (${authSession.email}) — ${nowLabel()}`, '#1f7a3e');
       } catch (e) {
-        if (e.message === 'AUTH_REQUIRED' || e.message === 'SESSION_EXPIRED') showSessionAlert('⚠️ انتهت الجلسة أو فشل التجديد. أعد تسجيل الدخول فوراً.');
+        const hasNewLocal = (state.orders || []).some(o => normalizeOrderStatus(o.status) === 'NEW');
+        if (e.message === 'AUTH_REQUIRED' || e.message === 'SESSION_EXPIRED') showSessionAlert('⚠️ انتهت الجلسة أو فشل التجديد. أعد تسجيل الدخول فوراً.', hasNewLocal);
         else if (e.message !== 'PERMISSION_DENIED_403') setStatus(`خطأ في المزامنة: ${e.message}`, '#9a4f0a');
       } finally { syncing = false; }
     }
@@ -1339,7 +1441,6 @@
     }, 10000);
   </script>
 
-  <!-- التوصيل بالكيلومتر -->
   <script>
   (function () {
     var D = { perKm: 2, minFee: 10, maxKm: 30, minOrder: 30, lat: 21.5833, lng: 39.2083 };
@@ -1359,7 +1460,6 @@
   })();
   </script>
 
-  <!-- الحسابات والتقارير والأرشفة -->
   <script>
   window.addEventListener('load', function () {
     var CUTOFF_HOUR = 0, WEEK_START = 6, period = 'day', loading = false, lastReport = null, busy = false, warned = false;
