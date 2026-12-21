@@ -729,8 +729,12 @@
     async function assignDriverToOrder(orderId) {
       const sel = document.getElementById(`assign-drv-${orderId}`); if (!sel) return;
       const driverId = sel.value, ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
-      if (!driverId) { ord.assignedDriverId = ''; ord.assignedDriverName = ''; ord.assignedDriverCode = ''; }
-      else { const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return; ord.assignedDriverId = String(drv.id); ord.assignedDriverName = drv.name; ord.assignedDriverCode = String(drv.code); if (ord.status === 'PREPARING' || ord.status === 'NEW') ord.status = 'OUT'; }
+      if (!driverId) {
+        ord.assignedDriverId = ''; ord.assignedDriverName = ''; ord.assignedDriverCode = ''; ord.driverAccepted = false;
+      } else {
+        const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
+        ord.assignedDriverId = String(drv.id); ord.assignedDriverName = drv.name; ord.assignedDriverCode = String(drv.code); ord.driverAccepted = false;
+      }
       localRev++; cacheState();
       const ok = await syncOrderToFirebase(ord);
       renderOrders();
