@@ -196,7 +196,7 @@
     </div>
 
     <div id="editModeBanner" class="edit-mode-banner">
-      <span>✏️ <strong>وضع التعديل نشط الآن:</strong> المزامنة التلقائية متوقفة مؤقتاً حتى تعدّل براحتك دون تراجع الحقول. اضغط زر الحفظ عند الانتهاء لإعادة المزامنة.</span>
+      <span>✏️ <strong>وضع التعديل نشط الآن:</strong> مزامنة المنيو والإعدادات متوقفة مؤقتاً حتى تعدّل براحتك، والطلبات الجديدة تستمر بالوصول والرنين.</span>
       <button type="button" class="btn-success btn-sm" onclick="toggleEditMode(false)">إنهاء التعديل وتشغيل المزامنة</button>
     </div>
 
@@ -444,7 +444,10 @@
 
     let authSession = null;
     let localRev = 0, syncing = false, remoteLoaded = false, liteCache = false, itemsFormatOk = false, lastSeenRev = null, lastFullSync = 0;
-    let audioCtx = null, refreshPromise = null, sessionAlertActive = false;
+    let audioCtx = null, refreshPromise = null, sessionAlertActive = false, sessionRing = false, sessionEpoch = 0, accessDenied = false;
+    let pendingOrderWrites = 0, orderWriteSeq = 0;
+    const busyOrderIds = new Set(), mutedOrderIds = new Set(), pendingAssign = new Map();
+    let settingsDirty = false, branchDirty = false;
 
     function normalizeOrderStatus(st) {
       const s = String(st || '').trim().toUpperCase();
@@ -479,18 +482,20 @@
     function loadAuthSession() { return readStoredSession(); }
 
     function showSessionAlert(msg, shouldRing = true) {
+      if (!sessionAlertActive && shouldRing) sessionRing = true;
       sessionAlertActive = true;
       const banner = document.getElementById('sessionAlertBanner');
       const txt = document.getElementById('sessionAlertText');
       if (txt && msg) txt.textContent = msg;
       if (banner) banner.style.display = 'flex';
       setStatus('⚠️ تنبيه: الجلسة تحتاج إعادة تحقق — الصوت يعمل لأي طلبات محلية', '#b3261e');
-      if (shouldRing || (state.orders || []).some(o => normalizeOrderStatus(o.status) === 'NEW')) startOrderAlarm();
+      refreshAlarm();
     }
     function clearSessionAlert() {
       sessionAlertActive = false;
       const banner = document.getElementById('sessionAlertBanner');
       if (banner) banner.style.display = 'none';
+      if (sessionRing) { sessionRing = false; refreshAlarm(); }
     }
     function openReauthModal() {
       if (authSession && authSession.email) adminEmail.value = authSession.email;
@@ -512,13 +517,16 @@
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(cur.refreshToken)}`
           });
+          if (authSession !== cur) return authSession ? authSession.idToken : null;
           if (!res.ok) {
             if (res.status === 400 || res.status === 401) {
               showSessionAlert('⚠️ انتهت صلاحية جلسة الإدارة نهائياً. اضغط «إعادة تسجيل الدخول الآن».', true);
+              return null;
             }
             return cur.idToken || null;
           }
           const d = await res.json();
+          if (authSession !== cur) return authSession ? authSession.idToken : null;
           authSession = {
             idToken: d.id_token,
             refreshToken: d.refresh_token || cur.refreshToken,
@@ -537,6 +545,15 @@
       return refreshPromise;
     }
 
+    const LOGIN_ERRORS = {
+      INVALID_LOGIN_CREDENTIALS: 'البريد أو كلمة المرور غير صحيحة', INVALID_PASSWORD: 'البريد أو كلمة المرور غير صحيحة',
+      EMAIL_NOT_FOUND: 'البريد أو كلمة المرور غير صحيحة', INVALID_EMAIL: 'صيغة البريد غير صحيحة',
+      USER_DISABLED: 'هذا الحساب موقوف', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة'
+    };
+    function loginErrorText(err) {
+      const code = String((err && err.message) || '').split(/[\s:]/)[0];
+      return LOGIN_ERRORS[code] || (err instanceof TypeError ? 'تعذر الاتصال بالإنترنت' : err.message);
+    }
     async function handleAdminLogin(e) {
       e.preventDefault();
       const errEl = document.getElementById('authError'), btn = document.getElementById('authSubmitBtn');
@@ -554,18 +571,31 @@
         clearSessionAlert();
         document.getElementById('authGate').style.display = 'none';
         adminPassword.value = '';
+        accessDenied = false;
         await syncNow(true);
-        if (state.orders.some(o => normalizeOrderStatus(o.status) === 'NEW')) startOrderAlarm();
+        if (accessDenied && !remoteLoaded) {
+          handleAdminLogout();
+          errEl.textContent = 'هذا الحساب ليس لديه صلاحية الإدارة.';
+        }
       } catch (err) {
-        errEl.textContent = 'فشل الدخول: ' + err.message;
+        errEl.textContent = 'فشل الدخول: ' + loginErrorText(err);
       } finally { btn.disabled = false; }
     }
 
     function handleAdminLogout() {
       authSession = null;
       writeStoredSession(null);
-      clearSessionAlert();
-      stopOrderAlarm();
+      // إيقاف أي مزامنة جارية ومسح بيانات العملاء من هذا الجهاز
+      sessionEpoch++; localRev++;
+      remoteLoaded = false; liteCache = false; lastSeenRev = null; lastFullSync = 0; isFirstCloudSync = true;
+      settingsDirty = branchDirty = hasUnsavedDistrictEdits = editModeActive = false;
+      lastKnownOrderIds.clear(); mutedOrderIds.clear(); pendingAssign.clear(); printQueue = [];
+      try { localStorage.removeItem(DATA_CACHE_KEY); } catch (e) {}
+      state = cloneDefaultData();
+      sessionRing = false; clearSessionAlert(); refreshAlarm();
+      document.getElementById('thermalPrintArea').innerHTML = '';
+      resetItemForm(); resetCategoryForm(); renderAll();
+      setStatus('بانتظار تسجيل الدخول...');
       document.getElementById('authGate').style.display = 'flex';
     }
 
@@ -579,6 +609,7 @@
     async function fb(path, method, body, _retried = false) {
       const token = await refreshIdTokenIfNeeded(false);
       if (!token) {
+        if (!authSession) throw new Error('AUTH_REQUIRED');
         const hasNewLocal = (state.orders || []).some(o => normalizeOrderStatus(o.status) === 'NEW');
         showSessionAlert('⚠️ لا يوجد توكن نشط. أعد تسجيل الدخول.', hasNewLocal);
         throw new Error('AUTH_REQUIRED');
@@ -588,15 +619,20 @@
       else { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
       const url = `${path ? `${FIREBASE_DB_URL}/${path}.json` : `${FIREBASE_DB_URL}/.json`}?auth=${encodeURIComponent(token)}`;
       const res = await fetch(url, opts);
-      if (res.status === 401 && !_retried) {
-        const fresh = await refreshIdTokenIfNeeded(true);
-        if (fresh) return fb(path, method, body, true);
+      if (res.status === 401 || res.status === 403) {
+        // Firebase يرجع 401 لحالتين مختلفتين: توكن منتهي، أو رفض من قواعد الصلاحيات
+        const why = await res.text().catch(() => '');
+        if (res.status === 403 || /permission denied/i.test(why)) {
+          accessDenied = true;
+          setStatus(`مرفوض من قواعد Firebase (${path || 'الجذر'}) — تحقق من صلاحيات الحساب`, '#b3261e');
+          throw new Error('PERMISSION_DENIED_403');
+        }
+        if (!_retried) {
+          const fresh = await refreshIdTokenIfNeeded(true);
+          if (fresh) return fb(path, method, body, true);
+        }
         showSessionAlert('⚠️ تم رفض التوكن (401). أعد تسجيل الدخول.', true);
         throw new Error('SESSION_EXPIRED');
-      }
-      if (res.status === 403) {
-        setStatus('مرفوض من قواعد Firebase (403) — تحقق من صلاحيات الحساب', '#b3261e');
-        throw new Error('PERMISSION_DENIED_403');
       }
       if (!res.ok) {
         const t = await res.text().catch(() => '');
@@ -702,14 +738,14 @@
       const locked = Boolean(editModeActive || editingItemId || editingCategoryId);
       if (btn) { btn.className = locked ? 'btn-warning' : 'btn-secondary'; btn.textContent = locked ? 'وضع التعديل نشط (اضغط لإعادة المزامنة)' : 'وضع التعديل (إيقاف المزامنة)'; }
       if (banner) banner.style.display = locked ? 'flex' : 'none';
-      if (locked && statusEl && !sessionAlertActive) { statusEl.style.color = '#9a4f0a'; statusEl.textContent = 'المزامنة التلقائية متوقفة مؤقتاً أثناء التعديل حتى تضغط حفظ'; }
+      if (locked && statusEl && !sessionAlertActive) { statusEl.style.color = '#9a4f0a'; statusEl.textContent = 'وضع التعديل: الطلبات تصل، ومزامنة باقي البيانات متوقفة حتى تضغط حفظ'; }
     }
     function toggleEditMode(forceState) {
-      editModeActive = typeof forceState === 'boolean' ? forceState : !editModeActive;
+      editModeActive = typeof forceState === 'boolean' ? forceState : !(editModeActive || editingItemId || editingCategoryId);
       if (!editModeActive && editingItemId) resetItemForm();
       if (!editModeActive && editingCategoryId) resetCategoryForm();
       updateEditModeUI();
-      if (editModeActive) toast('تم تفعيل وضع التعديل وإيقاف المزامنة التلقائية');
+      if (editModeActive) toast('تم تفعيل وضع التعديل — الطلبات الجديدة تستمر بالوصول');
       else { toast('تم إيقاف وضع التعديل وإعادة تشغيل المزامنة التلقائية'); syncNow(false); }
     }
 
@@ -740,6 +776,7 @@
       if (state.soundAlertEnabled === false) return;
       try {
         const ctx = getAudioCtx(); if (!ctx) return;
+        if (ctx.state === 'suspended') { toast('🔔 يوجد تنبيه — اضغط أي مكان في الصفحة لتشغيل الصوت'); return; }
         [880, 1174.66].forEach((freq, idx) => {
           const osc = ctx.createOscillator(), gain = ctx.createGain();
           osc.type = 'triangle'; osc.frequency.value = freq; gain.gain.value = 0.25;
@@ -749,7 +786,18 @@
       } catch (e) {}
     }
     function startOrderAlarm() { if (state.soundAlertEnabled === false) return; const stopBtn = document.getElementById('stopAlarmBtn'); if (stopBtn) stopBtn.style.display = 'inline-block'; if (orderAlarmInterval) return; playBeepChime(); orderAlarmInterval = setInterval(playBeepChime, 2500); }
-    function stopOrderAlarm() { if (orderAlarmInterval) { clearInterval(orderAlarmInterval); orderAlarmInterval = null; } const stopBtn = document.getElementById('stopAlarmBtn'); if (stopBtn) stopBtn.style.display = 'none'; }
+    function haltOrderAlarm() { if (orderAlarmInterval) { clearInterval(orderAlarmInterval); orderAlarmInterval = null; } const stopBtn = document.getElementById('stopAlarmBtn'); if (stopBtn) stopBtn.style.display = 'none'; }
+    function newOrderIds() { return (state.orders || []).filter(o => normalizeOrderStatus(o.status) === 'NEW').map(o => String(o.id)); }
+    // زر «كتم الرنين»: يكتم الطلبات الحالية فقط، وأي طلب بعدها يرن من جديد
+    function stopOrderAlarm() { newOrderIds().forEach(id => mutedOrderIds.add(id)); sessionRing = false; haltOrderAlarm(); }
+    // الرنين يتبع الواقع: يعمل ما دام هناك طلب بانتظار القبول غير مكتوم، ويقف حتى لو قُبل من جهاز آخر
+    function refreshAlarm() {
+      const ids = newOrderIds();
+      [...mutedOrderIds].forEach(id => { if (!ids.includes(id)) mutedOrderIds.delete(id); });
+      document.title = (ids.length ? `(${ids.length}) طلب جديد — ` : '') + 'الرواق العنابي — الكاشير والإدارة';
+      if (state.soundAlertEnabled !== false && (sessionRing || ids.some(id => !mutedOrderIds.has(id)))) startOrderAlarm();
+      else haltOrderAlarm();
+    }
     function renderSoundButton() { const btn = document.getElementById('soundToggleBtn'); if (!btn) return; const enabled = state.soundAlertEnabled !== false; btn.className = enabled ? 'btn-success btn-sm' : 'btn-danger btn-sm'; btn.textContent = enabled ? '🔔 التنبيه الصوتي: مفعّل' : '🔕 التنبيه الصوتي: مقفل'; }
 
     function isTimeWithinRange(openStr, closeStr) {
@@ -795,28 +843,19 @@
         return;
       }
       const driver = { id: 'drv-' + Date.now(), name, code, phone, available: true, active: true };
-      state.drivers.push(driver);
-      e.target.reset();
-      try {
-        await fb(`drivers/${encodeURIComponent(driver.id)}`, 'PATCH', driver);
-        await fb('meta/rev', 'PUT', Date.now());
-        localRev++; cacheState(); renderDrivers(); renderOrders();
-        toast(`تمت إضافة المندوب ${name}`);
-      } catch (err) {
-        toast('تعذر حفظ المندوب في السحابة');
-      }
+      const form = e.target;
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(driver.id)}`, 'PATCH', driver), 'تعذر حفظ المندوب في السحابة')) return;
+      state.drivers.push(driver); form.reset();
+      cacheState(); renderDrivers(); renderOrders();
+      toast(`تمت إضافة المندوب ${name}`);
     }
     async function toggleDriverAvailable(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
-      drv.available = !(drv.available !== false); drv.active = drv.available;
-      try {
-        await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { available: drv.available, active: drv.active });
-        await fb('meta/rev', 'PUT', Date.now());
-        localRev++; cacheState(); renderDrivers(); renderOrders();
-        toast(`${drv.name}: ${drv.available ? 'متاح الآن' : 'مقفل / غير متاح'}`);
-      } catch (err) {
-        toast('تعذر تحديث حالة المندوب');
-      }
+      const available = !(drv.available !== false && drv.active !== false);
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { available, active: available }), 'تعذر تحديث حالة المندوب')) return;
+      drv.available = drv.active = available;
+      cacheState(); renderDrivers(); renderOrders();
+      toast(`${drv.name}: ${available ? 'متاح الآن' : 'مقفل / غير متاح'}`);
     }
     async function editDriverCode(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
@@ -826,27 +865,17 @@
         toast('هذا الرمز مستخدم لمندوب آخر، اختر رمزاً مختلفاً');
         return;
       }
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { code: trimmed }), 'تعذر تحديث رمز الدخول')) return;
       drv.code = trimmed;
-      try {
-        await fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { code: drv.code });
-        await fb('meta/rev', 'PUT', Date.now());
-        localRev++; cacheState(); renderDrivers();
-        toast('تم تحديث رمز الدخول');
-      } catch (err) {
-        toast('تعذر تحديث رمز الدخول');
-      }
+      cacheState(); renderDrivers(); renderOrders();
+      toast('تم تحديث رمز الدخول');
     }
     async function deleteDriver(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv || !confirm(`حذف المندوب ${drv.name}؟`)) return;
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(driverId)}`, 'DELETE'), 'تعذر حذف المندوب')) return;
       state.drivers = state.drivers.filter(d => String(d.id) !== String(driverId));
-      try {
-        await fb(`drivers/${encodeURIComponent(driverId)}`, 'DELETE');
-        await fb('meta/rev', 'PUT', Date.now());
-        localRev++; cacheState(); renderDrivers(); renderOrders();
-        toast('تم حذف المندوب');
-      } catch (err) {
-        toast('تعذر حذف المندوب');
-      }
+      cacheState(); renderDrivers(); renderOrders();
+      toast('تم حذف المندوب');
     }
     function renderDrivers() {
       const navCount = document.getElementById('driversNavCount'); if (navCount) navCount.textContent = String((state.drivers || []).length);
@@ -872,50 +901,65 @@
       } catch (e) {}
     }
 
+    // كل كتابة على الطلبات تمر من هنا، حتى لا تعيد مزامنة متزامنة معها الحالة القديمة
+    async function withOrderWrite(fn) {
+      pendingOrderWrites++; orderWriteSeq++;
+      try { return await fn(); } finally { pendingOrderWrites--; orderWriteSeq++; }
+    }
+    // يحفظ التغيير في السحابة أولاً ثم يعرضه؛ عند الفشل يبقى الطلب على حالته الحقيقية
+    async function changeOrder(ord, patch) {
+      const id = String(ord.id), label = ord.displayId || ord.id;
+      if (busyOrderIds.has(id)) return false;
+      busyOrderIds.add(id);
+      try {
+        return await withOrderWrite(async () => {
+          const live = await fb(`orders/${encodeURIComponent(id)}`, 'GET');
+          if (!live) {
+            state.orders = state.orders.filter(o => String(o.id) !== id);
+            toast(`الطلب #${label} لم يعد موجوداً (حُذف أو أُرشف من جهاز آخر)`);
+            return false;
+          }
+          if (normalizeOrderStatus(live.status) !== normalizeOrderStatus(ord.status)) {
+            Object.assign(ord, live, { id: ord.id, status: normalizeOrderStatus(live.status) });
+            toast(`حالة الطلب #${label} تغيّرت من جهاز آخر: ${getOrderStatusLabel(ord)}`);
+            return false;
+          }
+          await fb(`orders/${encodeURIComponent(id)}`, 'PATCH', patch);
+          Object.assign(ord, patch);
+          await syncOrderTracking(ord);
+          return true;
+        });
+      } catch (e) {
+        toast(`تعذر حفظ الطلب #${label} في السحابة، تأكد من الاتصال`);
+        if (e.message !== 'PERMISSION_DENIED_403') setStatus(`فشل حفظ الطلب #${label}`, '#b3261e');
+        return false;
+      } finally {
+        busyOrderIds.delete(id);
+        cacheState(); renderOrders(); refreshAlarm();
+      }
+    }
+    function syncOrderTracking(ord) {
+      return updateOrderTrackingSafe(ord.id, {
+        status: normalizeOrderStatus(ord.status), type: ord.type || 'DELIVERY',
+        assignedDriverId: ord.assignedDriverId || '', assignedDriverName: ord.assignedDriverName || '',
+        driverUid: ord.driverUid || '', driverAccepted: ord.driverAccepted === true
+      });
+    }
+
     async function assignDriverToOrder(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       const sel = Array.from(document.querySelectorAll('select[data-assign-drv]')).find(s => s.dataset.assignDrv === String(orderId));
       if (!sel) return;
       const driverId = sel.value;
-      let patch = {};
-      if (!driverId) {
-        patch = { assignedDriverId: '', assignedDriverName: '', driverUid: '', driverAccepted: false };
-      } else {
+      let patch = { assignedDriverId: '', assignedDriverName: '', driverUid: '', driverAccepted: false };
+      if (driverId) {
         const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
-        patch = {
-          assignedDriverId: String(drv.id),
-          assignedDriverName: drv.name,
-          driverUid: drv.uid ? String(drv.uid) : '',
-          driverAccepted: false
-        };
+        if (String(ord.assignedDriverId || '') === String(drv.id)) { toast(`الطلب مسند إلى ${drv.name} مسبقاً`); return; }
+        patch = { assignedDriverId: String(drv.id), assignedDriverName: drv.name, driverUid: drv.uid ? String(drv.uid) : '', driverAccepted: false };
       }
-      delete ord.assignedDriverCode;
-      Object.assign(ord, patch);
-      localRev++; cacheState();
-      const ok = await patchOrderToFirebase(ord.id, patch);
-      if (ok) {
-        await updateOrderTrackingSafe(ord.id, {
-          assignedDriverId: patch.assignedDriverId,
-          assignedDriverName: patch.assignedDriverName,
-          driverUid: patch.driverUid,
-          driverAccepted: false,
-          status: normalizeOrderStatus(ord.status)
-        });
-      }
-      renderOrders();
-      if (ok) toast(driverId ? `تم إسناد الطلب #${ord.displayId || ord.id} إلى ${ord.assignedDriverName}` : `تم إلغاء إسناد الطلب #${ord.displayId || ord.id}`);
-    }
-
-    async function patchOrderToFirebase(orderId, patchObj) {
-      try {
-        await fb(`orders/${encodeURIComponent(orderId)}`, 'PATCH', patchObj);
-        await fb('meta/rev', 'PUT', Date.now());
-        return true;
-      } catch (e) {
-        toast(`تعذر حفظ الطلب #${orderId} في السحابة، تأكد من الاتصال`);
-        setStatus(`فشل حفظ الطلب #${orderId}`, '#b3261e');
-        return false;
-      }
+      if (!await changeOrder(ord, patch)) return;
+      pendingAssign.delete(String(ord.id)); renderOrders();
+      toast(driverId ? `تم إسناد الطلب #${ord.displayId || ord.id} إلى ${ord.assignedDriverName}` : `تم إلغاء إسناد الطلب #${ord.displayId || ord.id}`);
     }
     async function addDemoOrder(type) {
       if (isAddingDemoOrder) return;
@@ -936,14 +980,18 @@
           assignedDriverId: '', assignedDriverName: '', driverUid: '',
           ts: Date.now(), createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
         };
-        state.orders.unshift(newOrd); localRev++; cacheState();
-        await fb(`orders/${encodeURIComponent(newOrd.id)}`, 'PUT', newOrd);
+        await withOrderWrite(async () => {
+          await fb(`orders/${encodeURIComponent(newOrd.id)}`, 'PUT', newOrd);
+          state.orders.unshift(newOrd);
+        });
+        cacheState();
         await updateOrderTrackingSafe(newOrd.id, { status: 'NEW', type: newOrd.type, ts: newOrd.ts });
         await saveNextOrderSeqMonotonic(state.nextOrderSeq);
-        await fb('meta/rev', 'PUT', Date.now());
-        renderOrders();
-        startOrderAlarm(); toast(`وصل طلب تجريبي #${seqNum} (مستبعد من التقارير)`);
+        toast(`وصل طلب تجريبي #${seqNum} (مستبعد من التقارير)`);
+      } catch (e) {
+        toast('تعذر إنشاء الطلب التجريبي في السحابة');
       } finally {
+        renderOrders(); refreshAlarm();
         isAddingDemoOrder = false;
       }
     }
@@ -955,54 +1003,42 @@
         if (tot <= 0) problems.push('الإجمالي 0 أو غير محدد');
         if (Number.isFinite(sub) && Math.abs(sub + fee - tot) > 0.01) problems.push(`الإجمالي (${tot}) لا يطابق الأصناف + التوصيل (${sub + fee})`);
         if (!/الدفع\s*:/.test(String(ord.customer || ''))) problems.push('طريقة الدفع غير واضحة');
+        if (isUnverifiedOnlinePayment(ord)) problems.push('الدفع «طويق باي» غير مؤكد: لم يصل إثبات من بوابة الدفع أن المبلغ محجوز. تأكد من استلامه أو حصّله عند التسليم');
         if (problems.length && !confirm(`تنبيه مراجعة الطلب #${ord.displayId || ord.id}:\n• ${problems.join('\n• ')}\nتبي تقبله رغم ذلك؟`)) return;
       }
-      ord.status = 'PREPARING'; localRev++; cacheState();
-      const ok = await patchOrderToFirebase(ord.id, { status: 'PREPARING' });
-      if (ok) {
-        await updateOrderTrackingSafe(ord.id, {
-          status: 'PREPARING',
-          type: ord.type || 'DELIVERY',
-          assignedDriverId: ord.assignedDriverId || '',
-          assignedDriverName: ord.assignedDriverName || '',
-          driverUid: ord.driverUid || ''
-        });
-      }
-      renderOrders();
-      if (ok) {
-        if (!state.orders.some(o => normalizeOrderStatus(o.status) === 'NEW')) stopOrderAlarm();
-        toast(`تم قبول الطلب #${ord.displayId || ord.id}`);
-        if (state.autoPrintOnAccept) enqueuePrint(ord.id);
-      }
+      if (!await changeOrder(ord, { status: 'PREPARING' })) return;
+      toast(`تم قبول الطلب #${ord.displayId || ord.id}`);
+      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+    }
+    function isUnverifiedOnlinePayment(ord) {
+      const p = ord && ord.payment;
+      return Boolean(p && typeof p === 'object' && p.provider === 'tuwaiqpay' && p.status === 'AUTHORIZED');
     }
     async function rejectOrder(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
-      ord.status = 'REJECTED'; localRev++; cacheState();
-      const ok = await patchOrderToFirebase(ord.id, { status: 'REJECTED' });
-      if (ok) await updateOrderTrackingSafe(ord.id, { status: 'REJECTED' });
-      renderOrders();
-      if (ok) { if (!state.orders.some(o => normalizeOrderStatus(o.status) === 'NEW')) stopOrderAlarm(); toast(`تم رفض الطلب #${ord.displayId || ord.id}`); }
+      if (!confirm(`رفض الطلب #${ord.displayId || ord.id}؟ سيظهر للعميل أنه مرفوض.`)) return;
+      if (await changeOrder(ord, { status: 'REJECTED' })) toast(`تم رفض الطلب #${ord.displayId || ord.id}`);
     }
     async function advanceOrderStatus(orderId, nextStatus) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (ord.type === 'PICKUP' && nextStatus === 'OUT') nextStatus = 'READY';
       const st = normalizeOrderStatus(nextStatus);
-      ord.status = st; localRev++; cacheState();
-      const ok = await patchOrderToFirebase(ord.id, { status: st });
-      if (ok) await updateOrderTrackingSafe(ord.id, { status: st });
-      renderOrders();
-      if (ok) toast(st === 'DONE' ? `تم تسليم الطلب #${ord.displayId || ord.id}` : 'تم تحديث حالة الطلب');
+      if (st === 'OUT' && !ord.assignedDriverId && !confirm(`الطلب #${ord.displayId || ord.id} غير مسند لأي مندوب، ولن يظهر في بوابة المناديب. متابعة؟`)) return;
+      if (await changeOrder(ord, { status: st })) toast(st === 'DONE' ? `تم تسليم الطلب #${ord.displayId || ord.id}` : 'تم تحديث حالة الطلب');
     }
     async function deleteOrderRecord(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
-      if (!confirm(`حذف الطلب #${ord.displayId || ord.id} نهائياً من الطلبات النشطة؟`)) return;
-      state.orders = state.orders.filter(o => String(o.id) !== String(orderId));
-      localRev++; cacheState();
-      await fb(`orders/${encodeURIComponent(ord.id)}`, 'DELETE');
-      await fb('meta/rev', 'PUT', Date.now());
-      renderOrders(); toast('تم حذف الطلب');
+      const done = normalizeOrderStatus(ord.status) === 'DONE' && !ord.isDemo;
+      if (!confirm(`حذف الطلب #${ord.displayId || ord.id} نهائياً؟${done ? '\nتنبيه: هذا طلب مكتمل، وحذفه يُنقص مبلغه من الحسابات. لإخفائه فقط استخدم «أرشفة المكتملة والمرفوضة».' : ''}`)) return;
+      try {
+        await withOrderWrite(async () => {
+          await fb(`orders/${encodeURIComponent(ord.id)}`, 'DELETE');
+          state.orders = state.orders.filter(o => String(o.id) !== String(orderId));
+        });
+        cacheState(); toast('تم حذف الطلب');
+      } catch (e) { toast('تعذر حذف الطلب من السحابة'); }
+      renderOrders();
     }
-
     function formatKitchenItems(rawSummary, orderObj) {
       if (orderObj && orderObj.kitchen) return orderObj.kitchen;
       const raw = String(rawSummary || '').trim(); if (!raw) return '';
@@ -1030,11 +1066,12 @@
       return output.join('\n');
     }
 
-    function enqueuePrint(orderId) { printQueue.push(String(orderId)); processPrintQueue(); }
+    function enqueuePrint(orderId) { printQueue.push({ orderId: String(orderId) }); processPrintQueue(); }
+    function enqueuePrintHtml(html) { printQueue.push({ html }); processPrintQueue(); }
     function processPrintQueue() {
       if (isPrintingNow || !printQueue.length) return;
       isPrintingNow = true;
-      const nextId = printQueue.shift();
+      const job = printQueue.shift();
       let finished = false;
       let fallbackTimer = null;
       const finishPrint = () => {
@@ -1050,7 +1087,8 @@
       };
       window.addEventListener('afterprint', onAfterPrint, { once: true });
       fallbackTimer = setTimeout(finishPrint, 6000);
-      printKitchenReceipt(nextId);
+      if (job.html) { document.getElementById('thermalPrintArea').innerHTML = job.html; setTimeout(() => { window.print(); }, 200); }
+      else printKitchenReceipt(job.orderId);
     }
     function printKitchenReceipt(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId));
@@ -1061,15 +1099,16 @@
       const del = ord.type === 'DELIVERY', cust = String(ord.customer || '');
       const name = cust.split(' (')[0].split(' - ')[0].trim();
       const pm = cust.match(/الدفع:\s*(.+)$/), pay = pm ? pm[1].trim() : '';
-      const ph = ord.phone || ((cust.match(/\((\d{9,})\)/) || [])[1]) || '';
+      const ph = String(ord.phone || ((cust.match(/\((\d{9,})\)/) || [])[1]) || '').replace(/^\+?0?(?:966)+0?(5\d{8})$/, '0$1');
       const labelId = ord.displayId || ord.id;
       let rows = `<div class="r-row">رقم الطلب: #${escapeHtml(labelId)} — ${del ? 'توصيل' : 'استلام من الفرع'}</div><div class="r-row">الوقت: ${escapeHtml(ord.createdAt || '')}</div><div class="r-row">العميل: ${escapeHtml(name)}</div>`;
       if (ph) rows += `<div class="r-row">الجوال: ${escapeHtml(ph)}</div>`;
-      if (del && ord.district) rows += `<div class="r-row">الموقع: ${escapeHtml(ord.district)}</div>`;
+      if (del && Number(ord.distanceKm) > 0) rows += `<div class="r-row">المسافة: ${Number(ord.distanceKm).toFixed(1)} كم</div>`;
+      else if (del && ord.district) rows += `<div class="r-row">الموقع: ${escapeHtml(ord.district)}</div>`;
       if (del && ord.houseDetails) rows += `<div class="r-row">التفاصيل: ${escapeHtml(ord.houseDetails)}</div>`;
       if (ord.assignedDriverName) rows += `<div class="r-row">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>`;
       const itemsTxt = formatKitchenItems(ord.itemsSummary, ord);
-      document.getElementById('thermalPrintArea').innerHTML = `<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">${escapeHtml(state.branch.name || 'فرع الصفا')}</div><div class="r-line"></div>${rows}<div class="r-line"></div><div class="r-items">${escapeHtml(itemsTxt)}</div><div class="r-line"></div>${pay ? `<div class="r-row">الدفع: ${escapeHtml(pay)}</div>` : ''}<div class="r-total">الإجمالي: ${Number(ord.total)} ر.س</div><div class="r-line"></div>`;
+      document.getElementById('thermalPrintArea').innerHTML = `<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">${escapeHtml(state.branch.name || 'فرع الصفا')}</div><div class="r-line"></div>${rows}<div class="r-line"></div><div class="r-items">${escapeHtml(itemsTxt)}</div><div class="r-line"></div>${pay ? `<div class="r-row">الدفع: ${escapeHtml(pay)}</div>` : ''}<div class="r-total">الإجمالي: ${Number(ord.total) || 0} ر.س</div><div class="r-line"></div>`;
       setTimeout(() => { window.print(); }, 200);
     }
 
@@ -1101,23 +1140,23 @@
         REJECTED: o => normalizeOrderStatus(o.status) === 'REJECTED'
       };
       if (map[currentOrderFilter]) list = list.filter(map[currentOrderFilter]);
-      if (!list.length) { container.innerHTML = '<div class="empty-box">لا توجد طلبات مطابقة حالياً.</div>'; return; }
-      const allDrivers = (state.drivers || []).filter(d => d && d.active !== false);
-      container.innerHTML = `<div class="orders-grid">` + list.map(ord => {
+      if (!list.length) { paintOrders(container, '<div class="empty-box">لا توجد طلبات مطابقة حالياً.</div>'); return; }
+      const everyDriver = (state.drivers || []).filter(Boolean);
+      paintOrders(container, `<div class="orders-grid">` + list.map(ord => {
         const st = normalizeOrderStatus(ord.status);
         const isDelivery = ord.type === 'DELIVERY';
         const oid = escapeHtml(ord.id);
         const labelId = escapeHtml(ord.displayId || ord.id);
         let assignHtml = '';
         if (isDelivery && st !== 'REJECTED' && st !== 'DONE') {
-          const opts = [`<option value="">— اختر المندوب —</option>`].concat(allDrivers.map(d => {
-            const isAvail = d.available !== false;
-            const selected = String(ord.assignedDriverId || '') === String(d.id) ? 'selected' : '';
+          const opts = [`<option value="">— اختر المندوب —</option>`].concat(everyDriver.filter(d => d.active !== false || String(d.id) === String(ord.assignedDriverId || '')).map(d => {
+            const isAvail = d.available !== false && d.active !== false;
+            const selected = String(pendingAssign.has(String(ord.id)) ? pendingAssign.get(String(ord.id)) : (ord.assignedDriverId || '')) === String(d.id) ? 'selected' : '';
             return `<option value="${escapeHtml(d.id)}" ${selected}>${escapeHtml(d.name)} (رمز ${escapeHtml(d.code)}) — ${isAvail ? 'متوفر' : 'غير متوفر'}</option>`;
           }));
           assignHtml = `<div class="assign-box"><select data-assign-drv="${oid}">${opts.join('')}</select><button class="btn-info btn-sm" type="button" data-ord-action="assign" data-ord-id="${oid}">إسناد الطلب</button></div>`;
         }
-        const assignedDrv = allDrivers.find(d => String(d.id) === String(ord.assignedDriverId || ''));
+        const assignedDrv = everyDriver.find(d => String(d.id) === String(ord.assignedDriverId || ''));
         const drvBadge = assignedDrv
           ? ` <span class="badge" style="background:${assignedDrv.available !== false ? '#e3f5ea' : '#fdeaea'}; color:${assignedDrv.available !== false ? '#1f7a3e' : '#b3261e'};">${assignedDrv.available !== false ? 'متوفر' : 'غير متوفر'}</span>`
           : '';
@@ -1127,9 +1166,18 @@
         else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div style="display:flex; gap:8px; margin-top:10px;"><button class="btn-success btn-sm" style="flex:2;" data-ord-action="done" data-ord-id="${oid}">تأكيد التسليم للعميل ✓</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
         else actionButtonsHtml = `<div style="display:flex; gap:8px; margin-top:10px;"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button><button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
         const demoBadge = ord.isDemo ? ` <span class="badge badge-demo">تجريبي</span>` : '';
-        return `<div class="order-card ${st === 'NEW' ? 'new-order' : ''} ${st === 'REJECTED' ? 'rejected-order' : ''}"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><strong style="font-size:16px; color:#7c1f29;">طلب #${labelId}${demoBadge}</strong><span class="badge ${isDelivery ? 'badge-delivery' : 'badge-pickup'}">${isDelivery ? 'توصيل' : 'استلام من الفرع'}</span></div><div style="font-size:13px; color:#4a2d31; margin-bottom:6px;">${escapeHtml(ord.customer)} • <small style="color:#6e5659;">${escapeHtml(ord.createdAt || '')}</small></div><div style="font-size:13px; color:#1b1111; background:#f8f2f2; padding:8px; border-radius:6px; white-space:pre-line; margin-bottom:8px;">${escapeHtml(formatKitchenItems(ord.itemsSummary, ord))}</div>${isDelivery ? `<div style="font-size:12px; color:#1f7a3e; margin-bottom:6px;">المندوب المسند: <strong>${escapeHtml(ord.assignedDriverName || 'لم يُسند بعد')}</strong>${drvBadge}</div>` : ''}${assignHtml}<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; border-top:1px solid #e6d7d9; padding-top:8px; margin-top:8px;"><span>الحالة: <strong style="color:#7c1f29;">${getOrderStatusLabel(ord)}</strong></span><strong>${Number(ord.total)} ر.س</strong></div>${actionButtonsHtml}</div>`;
-      }).join('') + `</div>`;
+        return `<div class="order-card ${st === 'NEW' ? 'new-order' : ''} ${st === 'REJECTED' ? 'rejected-order' : ''}"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><strong style="font-size:16px; color:#7c1f29;">طلب #${labelId}${demoBadge}</strong><span class="badge ${isDelivery ? 'badge-delivery' : 'badge-pickup'}">${isDelivery ? 'توصيل' : 'استلام من الفرع'}</span></div><div style="font-size:13px; color:#4a2d31; margin-bottom:6px;">${escapeHtml(ord.customer)} • <small style="color:#6e5659;">${escapeHtml(ord.createdAt || '')}</small></div><div style="font-size:13px; color:#1b1111; background:#f8f2f2; padding:8px; border-radius:6px; white-space:pre-line; margin-bottom:8px;">${escapeHtml(formatKitchenItems(ord.itemsSummary, ord))}</div>${isDelivery ? `<div style="font-size:12px; color:#1f7a3e; margin-bottom:6px;">المندوب المسند: <strong>${escapeHtml(ord.assignedDriverName || 'لم يُسند بعد')}</strong>${drvBadge}</div>` : ''}${assignHtml}<div style="display:flex; justify-content:space-between; align-items:center; font-size:13px; border-top:1px solid #e6d7d9; padding-top:8px; margin-top:8px;"><span>الحالة: <strong style="color:#7c1f29;">${getOrderStatusLabel(ord)}</strong></span><strong>${Number(ord.total) || 0} ر.س</strong></div>${actionButtonsHtml}</div>`;
+      }).join('') + `</div>`);
     }
+    // لا نعيد الرسم إذا لم يتغير شيء، حتى لا تُغلق قائمة المندوب أثناء الاختيار
+    function paintOrders(container, html) {
+      if (container._html === html) return;
+      container._html = html; container.innerHTML = html;
+    }
+    document.getElementById('ordersContainer').addEventListener('change', (e) => {
+      const sel = e.target.closest('select[data-assign-drv]');
+      if (sel) pendingAssign.set(sel.dataset.assignDrv, sel.value);
+    });
 
     document.getElementById('ordersContainer').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-ord-action]'); if (!btn) return;
@@ -1151,20 +1199,22 @@
       catch (e) { try { localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(lite())); liteCache = true; } catch (e2) {} }
     }
     function loadLocalCache() {
-      try { const saved = localStorage.getItem(DATA_CACHE_KEY); if (saved) { const p = JSON.parse(saved); liteCache = !!p._lite; delete p._lite; mergeSnapshot(p, true); return; } } catch (e) {}
+      try { const saved = localStorage.getItem(DATA_CACHE_KEY); if (saved) { const p = JSON.parse(saved); liteCache = !!p._lite; delete p._lite; mergeSnapshot(p); return; } } catch (e) {}
       state = cloneDefaultData(); cacheState();
     }
-    function mergeSnapshot(parsed, isLocalCache = false) {
+    function parseOrders(raw) {
+      const list = !raw ? [] : Array.isArray(raw) ? raw.filter(Boolean) : Object.entries(raw).filter(([, v]) => v && typeof v === 'object').map(([k, v]) => ({ ...v, id: v.id || k }));
+      return list.map(o => { const copy = { ...o, status: normalizeOrderStatus(o.status) }; delete copy.assignedDriverCode; return copy; });
+    }
+    function mergeSnapshot(parsed) {
       if (!parsed || typeof parsed !== 'object') return;
       const base = cloneDefaultData();
+      // القيم المفقودة في Firebase ترجع null، ولا يجوز اعتبارها «مغلق»
+      const flag = k => (parsed[k] === undefined || parsed[k] === null) ? base[k] : Boolean(parsed[k]);
       const hasRemoteOrdersField = Object.prototype.hasOwnProperty.call(parsed, 'orders');
-      const remoteOrders = toArr(parsed.orders).map(o => {
-        const copy = { ...o, status: normalizeOrderStatus(o.status) };
-        delete copy.assignedDriverCode;
-        return copy;
-      });
+      const remoteOrders = parseOrders(parsed.orders);
       const remoteDistricts = toArr(parsed.districts);
-      const remoteDrivers = parsed.drivers ? (Array.isArray(parsed.drivers) ? parsed.drivers.filter(Boolean) : Object.entries(parsed.drivers).map(([id, v]) => ({ id, ...(v || {}) }))) : (state.drivers || []);
+      const remoteDrivers = parsed.drivers ? (Array.isArray(parsed.drivers) ? parsed.drivers.filter(Boolean) : Object.entries(parsed.drivers).map(([id, v]) => ({ id, ...(v || {}) }))) : [];
       const activeEl = document.activeElement, keepLocalDistricts = hasUnsavedDistrictEdits || Boolean(activeEl && document.getElementById('districtsTableBody')?.contains(activeEl));
       let mergedItems = toArr(parsed.items).sort((a, b) => (a._i ?? 1e9) - (b._i ?? 1e9));
       if (!mergedItems.length) mergedItems = base.items;
@@ -1172,91 +1222,100 @@
       if (localOnly.length && (Date.now() - lastLocalMutationAt < 20000)) mergedItems = [...mergedItems, ...localOnly];
       state = {
         ...base, ...parsed,
-        storeOpen: parsed.storeOpen !== undefined ? Boolean(parsed.storeOpen) : base.storeOpen,
-        deliveryOpen: parsed.deliveryOpen !== undefined ? Boolean(parsed.deliveryOpen) : base.deliveryOpen,
-        pickupOpen: parsed.pickupOpen !== undefined ? Boolean(parsed.pickupOpen) : base.pickupOpen,
-        autoPrintOnAccept: parsed.autoPrintOnAccept !== undefined ? Boolean(parsed.autoPrintOnAccept) : base.autoPrintOnAccept,
-        soundAlertEnabled: parsed.soundAlertEnabled !== undefined ? Boolean(parsed.soundAlertEnabled) : base.soundAlertEnabled,
+        storeOpen: flag('storeOpen'),
+        deliveryOpen: flag('deliveryOpen'),
+        pickupOpen: flag('pickupOpen'),
+        autoPrintOnAccept: flag('autoPrintOnAccept'),
+        soundAlertEnabled: flag('soundAlertEnabled'),
         nextOrderSeq: Math.max(Number(parsed.nextOrderSeq) || 0, Number(state.nextOrderSeq) || 0, base.nextOrderSeq),
         branch: { ...base.branch, ...(parsed.branch || {}) }, delivery: { ...base.delivery, ...(parsed.delivery || {}) }, settings: { ...base.settings, ...(parsed.settings || {}) },
         categories: toArr(parsed.categories).length ? toArr(parsed.categories) : base.categories,
         subItems: toArr(parsed.subItems).length ? toArr(parsed.subItems) : base.subItems,
         items: mergedItems,
         districts: keepLocalDistricts ? (state.districts.length ? state.districts : (remoteDistricts.length ? remoteDistricts : base.districts)) : (remoteDistricts.length ? remoteDistricts : base.districts),
-        orders: (hasRemoteOrdersField || !isLocalCache) ? remoteOrders : (Array.isArray(state.orders) ? state.orders : []),
+        orders: hasRemoteOrdersField ? remoteOrders : (Array.isArray(state.orders) ? state.orders : []),
         drivers: remoteDrivers
       };
       delete state._lite; delete state.meta; cacheState();
     }
 
-    async function pushStateToFirebase(targetItemId = null) {
-      if (liteCache && !remoteLoaded) { setStatus('لم يكتمل تحميل البيانات من السحابة بعد', '#9a4f0a'); return false; }
-      isPushingToCloud = true; lastLocalMutationAt = Date.now(); suppressAutoSyncUntil = Date.now() + 12000;
-      setStatus('جاري رفع التعديلات وحفظها في Firebase...', '#9a4f0a');
+    // غلاف موحد لأي حفظ: لا يكتب قبل تحميل بيانات السحابة، وعند الفشل يعيد التحميل منها بدل إبقاء تعديل غير محفوظ
+    async function cloudWrite(fn, failMsg = 'تعذر حفظ التعديلات في Firebase') {
+      if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return false; }
+      isPushingToCloud = true; localRev++; lastLocalMutationAt = Date.now();
+      setStatus('جاري الحفظ في Firebase...', '#9a4f0a');
+      let ok = false;
       try {
+        await fn(); ok = true;
+        await fb('meta/rev', 'PUT', Date.now()).catch(() => {});
+        cacheState(); setStatus(`تم الحفظ وتأكيده من Firebase (${nowLabel()})`, '#1f7a3e');
+      } catch (e) {
+        if (e.message !== 'PERMISSION_DENIED_403') setStatus(`فشل الحفظ: ${e.message}`, '#b3261e');
+        toast(failMsg);
+      } finally {
+        isPushingToCloud = false;
+        if (ok) suppressAutoSyncUntil = Date.now() + 8000;
+        else { suppressAutoSyncUntil = 0; lastLocalMutationAt = 0; lastFullSync = 0; }
+      }
+      return ok;
+    }
+    async function pushStateToFirebase(targetItemId = null, withDrivers = false) {
+      return cloudWrite(async () => {
         const idx = targetItemId ? state.items.findIndex(it => it && it.id === targetItemId) : -1;
         if (idx > -1 && ITEMS_AS_OBJECT && itemsFormatOk) {
           const it = { ...state.items[idx], _i: idx, updatedAt: Date.now() };
           const echo = await fb('items/' + encodeURIComponent(it.id), 'PUT', it);
           if (!echo || echo.updatedAt !== it.updatedAt) throw new Error('لم يؤكد الخادم حفظ الصنف');
           state.items[idx].updatedAt = it.updatedAt;
-          await fb('categories', 'PUT', state.categories);
-        } else {
-          await fb('', 'PATCH', {
-            storeOpen: state.storeOpen, deliveryOpen: state.deliveryOpen, pickupOpen: state.pickupOpen,
-            autoPrintOnAccept: state.autoPrintOnAccept, soundAlertEnabled: state.soundAlertEnabled,
-            branch: state.branch, delivery: state.delivery, settings: state.settings,
-            categories: state.categories, subItems: state.subItems,
-            items: ITEMS_AS_OBJECT ? itemsObj() : state.items, districts: state.districts
-          });
-          if (remoteLoaded) await fb('drivers', 'PUT', driversToObj());
-          await saveNextOrderSeqMonotonic(state.nextOrderSeq);
-          if (ITEMS_AS_OBJECT) itemsFormatOk = true;
+          return;
         }
-        await fb('meta/rev', 'PUT', Date.now());
-        hasUnsavedDistrictEdits = false; setStatus(`تم الحفظ وتأكيده من Firebase (${nowLabel()})`, '#1f7a3e'); return true;
-      } catch (e) {
-        setStatus(`فشل الحفظ: ${e.message}`, '#b3261e'); toast('تعذر حفظ التعديلات في Firebase'); return false;
-      } finally { isPushingToCloud = false; suppressAutoSyncUntil = Date.now() + 8000; }
+        await fb('', 'PATCH', {
+          storeOpen: state.storeOpen, deliveryOpen: state.deliveryOpen, pickupOpen: state.pickupOpen,
+          autoPrintOnAccept: state.autoPrintOnAccept, soundAlertEnabled: state.soundAlertEnabled,
+          branch: state.branch, delivery: state.delivery, settings: state.settings,
+          categories: state.categories, subItems: state.subItems,
+          items: ITEMS_AS_OBJECT ? itemsObj() : state.items, districts: state.districts
+        });
+        if (withDrivers) await fb('drivers', 'PUT', driversToObj());
+        await saveNextOrderSeqMonotonic(state.nextOrderSeq);
+        if (ITEMS_AS_OBJECT) itemsFormatOk = true;
+        hasUnsavedDistrictEdits = false;
+      });
     }
     async function saveState(exitEditMode = true, targetItemId = null) {
-      localRev++; lastLocalMutationAt = Date.now(); cacheState();
       const ok = await pushStateToFirebase(targetItemId);
-      if (exitEditMode && editModeActive) editModeActive = false;
+      if (ok && exitEditMode && editModeActive) editModeActive = false;
       updateEditModeUI(); return ok;
     }
     async function saveKeys(keys) {
-      localRev++; lastLocalMutationAt = Date.now(); cacheState();
-      isPushingToCloud = true; suppressAutoSyncUntil = Date.now() + 10000;
-      try {
-        const p = {}; keys.forEach(k => { if (k !== 'nextOrderSeq') p[k] = k === 'drivers' ? driversToObj() : state[k]; });
-        if (Object.keys(p).length) await fb('', 'PATCH', p);
-        if (keys.includes('nextOrderSeq')) await saveNextOrderSeqMonotonic(state.nextOrderSeq);
-        await fb('meta/rev', 'PUT', Date.now());
-        setStatus(`تم الحفظ وتأكيده من Firebase (${nowLabel()})`, '#1f7a3e'); return true;
-      } catch (e) { setStatus(`فشل الحفظ: ${e.message}`, '#b3261e'); toast('تعذر حفظ التعديلات في Firebase'); return false; }
-      finally { isPushingToCloud = false; suppressAutoSyncUntil = Date.now() + 8000; }
+      return cloudWrite(async () => {
+        const p = {}; keys.forEach(k => { p[k] = state[k]; });
+        await fb('', 'PATCH', p);
+      });
     }
-
     async function toggleManualFlag(key) {
-      const nextVal = !state[key]; state[key] = nextVal;
-      let autoTurnedOffMsg = '';
-      if (nextVal) {
-        if (key === 'storeOpen' && state.settings.storeAutoSchedule && !isTimeWithinRange(state.settings.storeOpenTime, state.settings.storeCloseTime)) { state.settings.storeAutoSchedule = false; autoTurnedOffMsg = ' (تم إيقاف الجدولة التلقائية للفرع مؤقتاً)'; }
-        if (key === 'deliveryOpen' && state.settings.deliveryAutoSchedule && !isTimeWithinRange(state.settings.deliveryOpenTime, state.settings.deliveryCloseTime)) { state.settings.deliveryAutoSchedule = false; autoTurnedOffMsg = ' (تم إيقاف جدولة التوصيل التلقائية مؤقتاً)'; }
-        if (key === 'pickupOpen' && state.settings.pickupAutoSchedule && !isTimeWithinRange(state.settings.pickupOpenTime, state.settings.pickupCloseTime)) { state.settings.pickupAutoSchedule = false; autoTurnedOffMsg = ' (تم إيقاف جدولة الاستلام التلقائية مؤقتاً)'; }
+      const nextVal = !state[key];
+      if (nextVal && key !== 'storeOpen' && !state.storeOpen) { toast('الفرع مغلق الآن — افتح الفرع أولاً'); return; }
+      const [name, label] = { storeOpen: ['store', 'الفرع'], deliveryOpen: ['delivery', 'التوصيل'], pickupOpen: ['pickup', 'الاستلام'] }[key];
+      const s = { ...state.settings }, auto = name + 'AutoSchedule';
+      // الجدولة تُحسب أيضاً في موقع العميل، فلا يثبت القرار اليدوي المخالف لها إلا بإيقافها
+      const conflict = s[auto] && isTimeWithinRange(s[name + 'OpenTime'], s[name + 'CloseTime']) !== nextVal;
+      if (conflict) {
+        if (!confirm(`${nextVal ? 'فتح' : 'إغلاق'} ${label} الآن يخالف الجدولة التلقائية، وسيتم إيقافها.\nلن يفتح أو يغلق ${label} تلقائياً حتى تعيد تفعيلها من «إعدادات التشغيل والدوام». متابعة؟`)) return;
+        s[auto] = false; document.getElementById(auto).checked = false;
       }
-      if (key === 'storeOpen') { state.deliveryOpen = state.storeOpen; state.pickupOpen = state.storeOpen; }
-      renderOperationalButtons(); if (!isEditingSettingsTab()) renderSettings();
-      await saveKeys(['storeOpen', 'deliveryOpen', 'pickupOpen', 'settings']);
-      toast('تم تحديث حالة التشغيل وحفظها' + autoTurnedOffMsg);
+      state.settings = s; state[key] = nextVal;
+      if (key === 'storeOpen') { state.deliveryOpen = nextVal; state.pickupOpen = nextVal; }
+      applyAutoSchedules(); renderOperationalButtons(); renderSettings();
+      const ok = await saveKeys(['storeOpen', 'deliveryOpen', 'pickupOpen', 'settings']);
+      if (ok) toast('تم تحديث حالة التشغيل وحفظها' + (conflict ? ` — جدولة ${label} التلقائية متوقفة` : ''));
     }
-    function toggleSoundEnabled() { state.soundAlertEnabled = !(state.soundAlertEnabled !== false); if (!state.soundAlertEnabled) stopOrderAlarm(); saveKeys(['soundAlertEnabled']); renderSoundButton(); }
+    function toggleSoundEnabled() { state.soundAlertEnabled = !(state.soundAlertEnabled !== false); refreshAlarm(); saveKeys(['soundAlertEnabled']); renderSoundButton(); }
     function toggleAutoPrint(enabled) { state.autoPrintOnAccept = Boolean(enabled); saveKeys(['autoPrintOnAccept']); }
 
     async function toggleSubItem(id) { const sub = state.subItems.find(s => s.id === id); if (!sub) return; sub.available = !(sub.available !== false); await saveKeys(['subItems']); renderSubItems(); renderItems(); }
     async function editSubItem(id) { const sub = state.subItems.find(s => s.id === id); if (!sub) return; const n = prompt('تعديل اسم المكوّن الفرعي:', sub.name); if (!n || !n.trim()) return; sub.name = n.trim(); await saveKeys(['subItems']); renderSubItems(); renderComponentCheckboxes(getSelectedComponentIds()); renderItems(); }
-    async function deleteSubItem(id) { const sub = state.subItems.find(s => s.id === id); if (!sub || !confirm(`حذف المكوّن "${sub.name}"؟`)) return; state.subItems = state.subItems.filter(s => s.id !== id); state.items.forEach(it => { if (Array.isArray(it.components)) it.components = it.components.filter(cid => cid !== id); }); await saveState(false); renderSubItems(); renderComponentCheckboxes(getSelectedComponentIds()); renderItems(); }
+    async function deleteSubItem(id) { const sub = state.subItems.find(s => s.id === id); if (!sub || !confirm(`حذف المكوّن "${sub.name}"؟`)) return; state.subItems = state.subItems.filter(s => s.id !== id); const touched = state.items.filter(it => Array.isArray(it.components) && it.components.includes(id)); state.items.forEach(it => { if (Array.isArray(it.components)) it.components = it.components.filter(cid => cid !== id); }); if (!itemsFormatOk) await saveState(false); else await cloudWrite(async () => { await fb('subItems', 'PUT', state.subItems); for (const it of touched) await fb(`items/${encodeURIComponent(it.id)}/components`, 'PUT', it.components); }); renderSubItems(); renderComponentCheckboxes(getSelectedComponentIds()); renderItems(); }
     async function handleAddSubItem(e) { e.preventDefault(); const input = document.getElementById('newSubItemName'), name = input.value.trim(); if (!name) return; state.subItems.push({ id: 'sub-' + Date.now(), name, available: true }); input.value = ''; await saveKeys(['subItems']); renderSubItems(); renderComponentCheckboxes(getSelectedComponentIds()); }
     function renderSubItems() { document.getElementById('subItemsContainer').innerHTML = state.subItems.map(sub => { const ok = sub.available !== false; return `<div class="subitem-card ${ok ? '' : 'off'}"><div class="subitem-top"><div><div class="subitem-name">${escapeHtml(sub.name)}</div><small style="color:${ok ? '#1f7a3e' : '#b3261e'};">${ok ? 'متوفر' : 'مقفل'}</small></div><button type="button" class="btn-sm ${ok ? 'btn-success' : 'btn-danger'}" onclick="toggleSubItem('${escapeJs(sub.id)}')">${ok ? 'مفعّل' : 'مقفل'}</button></div><div class="subitem-actions"><button type="button" class="btn-secondary btn-sm" style="flex:1;" onclick="editSubItem('${escapeJs(sub.id)}')">تعديل الاسم</button><button type="button" class="btn-danger btn-sm" onclick="deleteSubItem('${escapeJs(sub.id)}')">حذف</button></div></div>`; }).join(''); }
 
@@ -1265,13 +1324,16 @@
     function clearItemImage() { draftItemImage = ''; document.getElementById('itemImageUrl').value = ''; document.getElementById('itemImageFile').value = ''; showImagePreview(''); }
     async function handleItemImageUpload(e) {
       const f = e.target.files && e.target.files[0]; if (!f) return;
+      const bad = () => { e.target.value = ''; toast('تعذر قراءة الصورة — جرّب صورة JPG أو PNG'); };
       const reader = new FileReader();
+      reader.onerror = bad;
       reader.onload = ev => {
         const img = new Image();
+        img.onerror = bad;
         img.onload = () => {
           let { width: w, height: h } = img, m = 560;
           if (w > m || h > m) { if (w > h) { h = Math.round(h * m / w); w = m; } else { w = Math.round(w * m / h); h = m; } }
-          const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+          const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
           draftItemImage = c.toDataURL('image/jpeg', 0.65); document.getElementById('itemImageUrl').value = ''; showImagePreview(draftItemImage);
         };
         img.src = ev.target.result;
@@ -1298,7 +1360,7 @@
     function renderOptionGroupsBuilder() {
       const container = document.getElementById('optionGroupsBuilder');
       if (!draftOptionGroups.length) { container.innerHTML = '<div style="font-size:12px; color:#6e5659; margin-top:6px;">لا توجد مجموعات خيارات مضافة لهذا الصنف بعد.</div>'; return; }
-      container.innerHTML = draftOptionGroups.map((grp, idx) => `<div class="option-group-box"><div class="option-group-header"><div style="flex:2; min-width:200px;"><label>عنوان مجموعة الخيارات</label><input type="text" value="${escapeHtml(grp.title)}" oninput="updateGroupField(${idx}, 'title', this.value)" /></div><div style="width:100px;"><label>الحد الأدنى</label><input type="number" min="0" value="${Number(grp.minSelect)}" oninput="updateGroupField(${idx}, 'minSelect', this.value)" /></div><div style="width:100px;"><label>الحد الأقصى</label><input type="number" min="1" value="${Number(grp.maxSelect)}" oninput="updateGroupField(${idx}, 'maxSelect', this.value)" /></div><div style="align-self:flex-end;"><button type="button" class="btn-danger btn-sm" onclick="removeOptionGroup(${idx})">حذف المجموعة</button></div></div><div class="choices-tags">${(grp.choices || []).map(normalizeChoice).map((ch, cIdx) => `<span class="choice-chip"><span>${escapeHtml(ch.label)}${ch.price > 0 ? ` — ${ch.price} ر.س` : ''}</span><button type="button" onclick="removeChoiceFromGroup(${idx}, ${cIdx})">×</button></span>`).join('')}</div><div style="display:flex; gap:8px; margin-top:8px; max-width:440px; flex-wrap:wrap;"><input id="newChoiceInput-${idx}" type="text" placeholder="اسم الخيار..." style="flex:2; padding:6px 10px; font-size:12px;" /><input id="newChoicePrice-${idx}" type="number" min="0" step="0.5" placeholder="السعر" style="flex:1; padding:6px 10px; font-size:12px;" /><button type="button" class="btn-secondary btn-sm" onclick="addChoiceToGroup(${idx})">+ إضافة</button></div></div>`).join('');
+      container.innerHTML = draftOptionGroups.map((grp, idx) => `<div class="option-group-box"><div class="option-group-header"><div style="flex:2; min-width:200px;"><label>عنوان مجموعة الخيارات</label><input type="text" value="${escapeHtml(grp.title)}" oninput="updateGroupField(${idx}, 'title', this.value)" /></div><div style="width:100px;"><label>الحد الأدنى</label><input type="number" min="0" value="${Number(grp.minSelect)}" oninput="updateGroupField(${idx}, 'minSelect', this.value)" /></div><div style="width:100px;"><label>الحد الأقصى</label><input type="number" min="1" value="${Number(grp.maxSelect)}" oninput="updateGroupField(${idx}, 'maxSelect', this.value)" /></div><label class="comp-check" style="align-self:flex-end;" title="فعّلها للأحجام والكميات. بدونها يُضاف سعر الخيار فوق السعر الأساسي"><input type="checkbox" ${grp.priced ? 'checked' : ''} onchange="updateGroupField(${idx}, 'priced', this.checked)" /><span>سعر الخيار بدل السعر الأساسي</span></label><div style="align-self:flex-end;"><button type="button" class="btn-danger btn-sm" onclick="removeOptionGroup(${idx})">حذف المجموعة</button></div></div><div class="choices-tags">${(grp.choices || []).map(normalizeChoice).map((ch, cIdx) => `<span class="choice-chip"><span>${escapeHtml(ch.label)}${ch.price > 0 ? ` — ${ch.price} ر.س` : ''}</span><button type="button" onclick="removeChoiceFromGroup(${idx}, ${cIdx})">×</button></span>`).join('')}</div><div style="display:flex; gap:8px; margin-top:8px; max-width:440px; flex-wrap:wrap;"><input id="newChoiceInput-${idx}" type="text" placeholder="اسم الخيار..." style="flex:2; padding:6px 10px; font-size:12px;" /><input id="newChoicePrice-${idx}" type="number" min="0" step="0.5" placeholder="السعر" style="flex:1; padding:6px 10px; font-size:12px;" /><button type="button" class="btn-secondary btn-sm" onclick="addChoiceToGroup(${idx})">+ إضافة</button></div></div>`).join('');
     }
 
     function getSortedCategories() { return [...state.categories].sort((a, b) => (Number(a.sortOrder) || 999) - (Number(b.sortOrder) || 999)); }
@@ -1310,7 +1372,7 @@
       resetCategoryForm(); await saveKeys(['categories']); if (editModeActive) { editModeActive = false; updateEditModeUI(); } renderAll();
     }
     function editCategory(id) { const cat = state.categories.find(c => c.id === id); if (!cat) return; editingCategoryId = id; updateEditModeUI(); document.getElementById('catName').value = cat.name; document.getElementById('catSort').value = cat.sortOrder || 1; document.getElementById('catSubmitBtn').textContent = 'حفظ تعديل التصنيف'; document.getElementById('catCancelBtn').style.display = 'inline-block'; }
-    async function deleteCategory(id) { if (state.items.some(it => it.categoryId === id)) return alert('التصنيف يحتوي على أصناف.'); state.categories = state.categories.filter(c => c.id !== id); if (editingCategoryId === id) resetCategoryForm(); await saveKeys(['categories']); renderAll(); }
+    async function deleteCategory(id) { if (state.items.some(it => it.categoryId === id)) return alert('التصنيف يحتوي على أصناف.'); if (!confirm(`حذف التصنيف «${getCategoryName(id)}»؟`)) return; state.categories = state.categories.filter(c => c.id !== id); if (editingCategoryId === id) resetCategoryForm(); await saveKeys(['categories']); renderAll(); }
     function resetCategoryForm() { editingCategoryId = null; document.getElementById('categoryForm').reset(); document.getElementById('catSort').value = getSortedCategories().length + 1; document.getElementById('catSubmitBtn').textContent = 'إضافة تصنيف'; document.getElementById('catCancelBtn').style.display = 'none'; updateEditModeUI(); }
 
     function getSelectedComponentIds() { return Array.from(document.querySelectorAll('#itemComponentsSelector input[type="checkbox"]:checked')).map(cb => cb.value); }
@@ -1318,16 +1380,32 @@
     async function handleItemSubmit(e) {
       e.preventDefault();
       const data = { name: document.getElementById('itemName').value.trim(), categoryId: document.getElementById('itemCategory').value, price: Number(document.getElementById('itemPrice').value), calories: Number(document.getElementById('itemCalories').value) || 0, description: document.getElementById('itemDescription').value.trim(), available: document.getElementById('itemAvailable').checked, components: getSelectedComponentIds(), optionGroups: JSON.parse(JSON.stringify(draftOptionGroups)), image: draftItemImage || document.getElementById('itemImageUrl').value.trim() };
-      let savedId = editingItemId;
-      if (editingItemId) { const it = state.items.find(x => x.id === editingItemId); if (it) Object.assign(it, data); }
-      else { savedId = 'item-' + Date.now(); state.items.push({ id: savedId, ...data }); }
-      resetItemForm(); renderAll(); await saveState(true, savedId);
+      if (!data.name || !data.categoryId || !Number.isFinite(data.price) || data.price < 0) { toast('أكمل اسم الصنف والتصنيف والسعر'); return; }
+      const groupError = validateOptionGroups(data.optionGroups);
+      if (groupError) { alert(groupError); return; }
+      const btn = document.getElementById('itemSubmitBtn'); if (btn.disabled) return;
+      const savedId = editingItemId || 'item-' + Date.now(), before = state.items;
+      state.items = before.some(x => x.id === savedId) ? before.map(x => x.id === savedId ? { ...x, ...data } : x) : [...before, { id: savedId, ...data }];
+      btn.disabled = true;
+      const ok = await saveState(true, savedId);
+      btn.disabled = false;
+      if (!ok) { state.items = before; cacheState(); return; } // يبقى النموذج كما هو لإعادة المحاولة
+      resetItemForm(); cacheState(); renderAll(); toast('تم حفظ الصنف');
     }
-    async function toggleItemAvailability(id) { const it = state.items.find(x => x.id === id); if (!it) return; it.available = !(it.available !== false); await saveState(false, id); renderItems(); }
+    function validateOptionGroups(groups) {
+      for (const g of groups) {
+        const n = (g.choices || []).length, min = Number(g.minSelect) || 0, max = Number(g.maxSelect) || 0, t = String(g.title || '').trim();
+        if (!t) return 'اكتب عنواناً لكل مجموعة خيارات.';
+        if (!n) return `المجموعة «${t}» بدون خيارات.`;
+        if (max < 1 || min < 0 || min > max || min > n) return `المجموعة «${t}»: الحد الأدنى يجب ألا يتجاوز الحد الأقصى ولا عدد الخيارات (${n})، وإلا لن يستطيع العميل طلب الصنف.`;
+      }
+      return '';
+    }
+    async function toggleItemAvailability(id) { const it = state.items.find(x => x.id === id); if (!it) return; const available = !(it.available !== false); if (!itemsFormatOk) { it.available = available; await saveState(false, id); } else if (await cloudWrite(() => fb(`items/${encodeURIComponent(id)}`, 'PATCH', { available, updatedAt: Date.now() }))) { it.available = available; cacheState(); } renderItems(); }
     function editItem(id) { const it = state.items.find(x => x.id === id); if (!it) return; editingItemId = id; updateEditModeUI(); document.getElementById('itemFormTitle').textContent = `تعديل صنف: ${it.name}`; document.getElementById('itemName').value = it.name; document.getElementById('itemCategory').value = it.categoryId; document.getElementById('itemPrice').value = it.price; document.getElementById('itemCalories').value = it.calories || ''; document.getElementById('itemDescription').value = it.description || ''; document.getElementById('itemAvailable').checked = it.available !== false; draftItemImage = it.image || ''; document.getElementById('itemImageUrl').value = (it.image || '').startsWith('http') ? it.image : ''; showImagePreview(draftItemImage); renderComponentCheckboxes(it.components || []); draftOptionGroups = (it.optionGroups || []).map(g => ({ ...g, choices: (g.choices || []).map(normalizeChoice) })); renderOptionGroupsBuilder(); document.getElementById('itemSubmitBtn').textContent = 'حفظ التعديلات'; document.getElementById('itemCancelBtn').style.display = 'inline-block'; }
-    async function deleteItem(id) { if (!confirm('حذف الصنف؟')) return; state.items = state.items.filter(x => x.id !== id); if (editingItemId === id) resetItemForm(); await saveState(true, null); renderAll(); }
+    async function deleteItem(id) { if (!confirm('حذف الصنف؟')) return; const before = state.items; state.items = before.filter(x => x.id !== id); const ok = itemsFormatOk ? await cloudWrite(() => fb(`items/${encodeURIComponent(id)}`, 'DELETE')) : await saveState(true, null); if (!ok) state.items = before; else if (editingItemId === id) resetItemForm(); cacheState(); renderAll(); }
     function resetItemForm() { editingItemId = null; draftOptionGroups = []; draftItemImage = ''; document.getElementById('itemFormTitle').textContent = 'إضافة صنف جديد'; document.getElementById('itemForm').reset(); document.getElementById('itemAvailable').checked = true; document.getElementById('itemSubmitBtn').textContent = 'إضافة الصنف'; document.getElementById('itemCancelBtn').style.display = 'none'; showImagePreview(''); populateCategoryDropdowns(); renderComponentCheckboxes([]); renderOptionGroupsBuilder(); updateEditModeUI(); }
-    function populateCategoryDropdowns() { const cats = getSortedCategories(), s = document.getElementById('itemCategory'), f = document.getElementById('filterCategory'); s.innerHTML = cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); f.innerHTML = '<option value="ALL">كل التصنيفات</option>' + cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); }
+    function populateCategoryDropdowns() { const cats = getSortedCategories(), s = document.getElementById('itemCategory'), f = document.getElementById('filterCategory'); const sv = s.value, fv = f.value; s.innerHTML = cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); f.innerHTML = '<option value="ALL">كل التصنيفات</option>' + cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); if (cats.some(c => c.id === sv)) s.value = sv; if (cats.some(c => c.id === fv)) f.value = fv; }
     function renderCategories() { document.getElementById('categoriesContainer').innerHTML = getSortedCategories().map(cat => `<div class="cat-pill"><strong>${escapeHtml(cat.name)}</strong><span class="badge">${state.items.filter(i => i.categoryId === cat.id).length} صنف</span><button class="btn-secondary btn-sm" type="button" onclick="editCategory('${escapeJs(cat.id)}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteCategory('${escapeJs(cat.id)}')">حذف</button></div>`).join(''); }
     function renderItems() {
       const fv = document.getElementById('filterCategory').value, list = fv === 'ALL' ? state.items : state.items.filter(i => i.categoryId === fv);
@@ -1340,44 +1418,54 @@
       }).join('');
     }
 
-    async function saveBranchInfo() { state.branch = { name: branchName.value.trim(), address: branchAddress.value.trim(), mapUrl: branchMapUrl.value.trim() }; await saveKeys(['branch']); renderDistricts(); toast('تم حفظ بيانات الفرع'); }
+    async function saveBranchInfo() { state.branch = { name: branchName.value.trim(), address: branchAddress.value.trim(), mapUrl: branchMapUrl.value.trim() }; const ok = await saveKeys(['branch']); if (!ok) return; branchDirty = false; renderDistricts(); toast('تم حفظ بيانات الفرع'); }
     async function loadAllowedDistrictsPreset() { if (!confirm('استعادة الـ 47 حي؟')) return; state.districts = buildAllowedDistricts(); hasUnsavedDistrictEdits = false; await saveKeys(['districts']); renderDistricts(); }
     async function saveAllDistrictsToCloud() { const ok = await saveKeys(['districts']); if (ok) hasUnsavedDistrictEdits = false; toast(ok ? 'تم حفظ الأحياء' : 'تعذر الحفظ'); }
     async function handleAddDistrict(e) { e.preventDefault(); state.districts.unshift({ id: 'dist-' + Date.now(), name: distName.value.trim(), code: distCode.value.trim(), fee: Number(distFee.value) || 0, minOrder: Number(distMin.value) || 0, enabled: true }); e.target.reset(); await saveKeys(['districts']); renderDistricts(); }
     function updateDistrictField(id, field, val, persistCloud = false) { const d = state.districts.find(x => x.id === id); if (!d) return; d[field] = field === 'enabled' ? Boolean(val) : Math.max(0, Number(val) || 0); hasUnsavedDistrictEdits = true; localRev++; lastLocalMutationAt = Date.now(); cacheState(); if (persistCloud) saveKeys(['districts']).then(ok => { if (ok) hasUnsavedDistrictEdits = false; }); }
     async function deleteDistrict(id) { state.districts = state.districts.filter(x => x.id !== id); await saveKeys(['districts']); renderDistricts(); }
     function renderDistricts() {
-      branchName.value = state.branch.name || ''; branchAddress.value = state.branch.address || ''; branchMapUrl.value = state.branch.mapUrl || '';
+      if (!branchDirty) { branchName.value = state.branch.name || ''; branchAddress.value = state.branch.address || ''; branchMapUrl.value = state.branch.mapUrl || ''; }
       const q = (districtSearch.value || '').trim(), list = q ? state.districts.filter(d => d.name.includes(q)) : state.districts;
       districtsCount.textContent = state.districts.length;
       districtsTableBody.innerHTML = list.map(d => `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td>${escapeHtml(d.code || '-')}</td><td><input type="number" min="0" value="${Number(d.fee)}" style="width:90px;padding:6px;" oninput="updateDistrictField('${escapeJs(d.id)}','fee',this.value,false)" /></td><td><input type="number" min="0" value="${Number(d.minOrder)}" style="width:90px;padding:6px;" oninput="updateDistrictField('${escapeJs(d.id)}','minOrder',this.value,false)" /></td><td><input type="checkbox" ${d.enabled !== false ? 'checked' : ''} style="width:auto;" onchange="updateDistrictField('${escapeJs(d.id)}','enabled',this.checked,true)" /></td><td><button class="btn-danger btn-sm" type="button" onclick="deleteDistrict('${escapeJs(d.id)}')">حذف</button></td></tr>`).join('');
     }
 
     async function saveOperationalSettings() {
-      state.settings = { deliveryDuration: deliveryDuration.value.trim(), pickupDuration: pickupDuration.value.trim(), phone: contactPhone.value.trim(), storeAutoSchedule: storeAutoSchedule.checked, storeOpenTime: storeOpenTime.value, storeCloseTime: storeCloseTime.value, deliveryAutoSchedule: deliveryAutoSchedule.checked, deliveryOpenTime: deliveryOpenTime.value, deliveryCloseTime: deliveryCloseTime.value, pickupAutoSchedule: pickupAutoSchedule.checked, pickupOpenTime: pickupOpenTime.value, pickupCloseTime: pickupCloseTime.value };
-      applyAutoSchedules(); await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen']); renderOperationalButtons(); renderSettings(); toast('تم حفظ إعدادات التشغيل');
+      state.settings = { ...state.settings, deliveryDuration: deliveryDuration.value.trim(), pickupDuration: pickupDuration.value.trim(), phone: contactPhone.value.trim(), storeAutoSchedule: storeAutoSchedule.checked, storeOpenTime: storeOpenTime.value, storeCloseTime: storeCloseTime.value, deliveryAutoSchedule: deliveryAutoSchedule.checked, deliveryOpenTime: deliveryOpenTime.value, deliveryCloseTime: deliveryCloseTime.value, pickupAutoSchedule: pickupAutoSchedule.checked, pickupOpenTime: pickupOpenTime.value, pickupCloseTime: pickupCloseTime.value };
+      applyAutoSchedules(); renderOperationalButtons(); if (!await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen'])) return; settingsDirty = false; renderSettings(); toast('تم حفظ إعدادات التشغيل');
     }
     function renderSettings() {
+      if (settingsDirty) return; // لا نمسح ما كتبه المستخدم ولم يحفظه
       const s = state.settings || {};
       deliveryDuration.value = s.deliveryDuration || '35 - 45 دقيقة'; pickupDuration.value = s.pickupDuration || '15 - 20 دقيقة'; contactPhone.value = s.phone || '0563040470';
       storeAutoSchedule.checked = !!s.storeAutoSchedule; storeOpenTime.value = s.storeOpenTime || '13:00'; storeCloseTime.value = s.storeCloseTime || '00:00';
       deliveryAutoSchedule.checked = !!s.deliveryAutoSchedule; deliveryOpenTime.value = s.deliveryOpenTime || '13:00'; deliveryCloseTime.value = s.deliveryCloseTime || '00:00';
       pickupAutoSchedule.checked = !!s.pickupAutoSchedule; pickupOpenTime.value = s.pickupOpenTime || '13:00'; pickupCloseTime.value = s.pickupCloseTime || '00:30';
     }
-    function renderAll() { renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(editingItemId ? getSelectedComponentIds() : []); renderOptionGroupsBuilder(); renderItems(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); }
+    function renderAll() { renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); }
     async function resetToDefault() {
       const word = prompt('تحذير شديد: هذا يمسح المنيو والمناديب والأحياء ويعيد البيانات الافتراضية.\nاكتب كلمة: مسح');
       if (word !== 'مسح') return;
-      stopOrderAlarm(); state = cloneDefaultData(); remoteLoaded = true; await pushStateToFirebase(); renderAll(); toast('تمت استعادة البيانات الافتراضية');
+      if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return; }
+      const before = state;
+      state = { ...cloneDefaultData(), orders: before.orders, nextOrderSeq: before.nextOrderSeq };
+      const ok = await pushStateToFirebase(null, true);
+      if (!ok) state = before; else { settingsDirty = branchDirty = false; }
+      cacheState(); renderAll(); if (ok) toast('تمت استعادة البيانات الافتراضية');
     }
 
-    function handleNewOrders(prevNewIds) {
-      const current = state.orders.filter(o => normalizeOrderStatus(o.status) === 'NEW');
-      const hasNew = !isFirstCloudSync && current.some(o => !prevNewIds.has(o.id) && !lastKnownOrderIds.has(o.id));
-      current.forEach(o => lastKnownOrderIds.add(o.id)); isFirstCloudSync = false;
-      if (hasNew) { startOrderAlarm(); toast('وصل طلب جديد من الموقع!'); }
+    // يستبدل الطلبات بنسخة السحابة، ينقل للعميل ما غيّره المندوب، ويحدّث الرنين
+    function applyRemoteOrders(raw) {
+      const prev = new Map((state.orders || []).map(o => [String(o.id), normalizeOrderStatus(o.status)]));
+      state.orders = parseOrders(raw);
+      state.orders.forEach(o => { const was = prev.get(String(o.id)); if (was && was !== o.status) syncOrderTracking(o); });
+      const fresh = newOrderIds().filter(id => !lastKnownOrderIds.has(id));
+      fresh.forEach(id => lastKnownOrderIds.add(id));
+      if (fresh.length && !isFirstCloudSync) toast('وصل طلب جديد من الموقع!');
+      isFirstCloudSync = false;
+      cacheState(); refreshAlarm();
     }
-
     async function fetchSegmentedSections() {
       const paths = ['storeOpen', 'deliveryOpen', 'pickupOpen', 'autoPrintOnAccept', 'soundAlertEnabled', 'nextOrderSeq', 'branch', 'delivery', 'settings', 'categories', 'subItems', 'items', 'districts', 'orders', 'drivers'];
       const results = await Promise.all(paths.map(async (p) => [p, await fb(p, 'GET')]));
@@ -1388,49 +1476,49 @@
 
     async function syncNow(showMessage = false) {
       if (!authSession || syncing) return;
-      if (!showMessage && isAnyFormEditing()) return;
-      syncing = true; const startRev = localRev;
+      syncing = true;
+      const startRev = localRev, startOrderSeq = orderWriteSeq, epoch = sessionEpoch;
+      const ordersFresh = () => !pendingOrderWrites && startOrderSeq === orderWriteSeq;
+      // أثناء التعديل نجلب الطلبات فقط: لا نلمس الحقول ولا يفوت الكاشير أي طلب
+      const ordersOnly = () => remoteLoaded && isAnyFormEditing();
       try {
         const cloudRev = await fb('meta/rev', 'GET');
-        const needFull = showMessage || !remoteLoaded || cloudRev !== lastSeenRev || (Date.now() - lastFullSync > 120000);
-        const prevNewIds = new Set(state.orders.filter(o => normalizeOrderStatus(o.status) === 'NEW').map(o => o.id));
+        const needFull = !ordersOnly() && (showMessage || !remoteLoaded || cloudRev !== lastSeenRev || (Date.now() - lastFullSync > 120000));
         if (needFull) {
-          const data = await fetchSegmentedSections();
-          if (localRev !== startRev || isAnyFormEditing()) return;
-          const hasAnyData = Object.values(data).some(v => v !== null && v !== undefined);
-          if (!hasAnyData) { remoteLoaded = true; await pushStateToFirebase(); return; }
-          remoteLoaded = true; lastFullSync = Date.now(); lastSeenRev = cloudRev; itemsFormatOk = !Array.isArray(data.items);
-          mergeSnapshot(data, false); applyAutoSchedules();
-          handleNewOrders(prevNewIds);
-          if (!hasUnsavedDistrictEdits) renderAll(); else { renderOperationalButtons(); renderOrders(); renderDrivers(); }
+          const { orders, ...data } = await fetchSegmentedSections();
+          if (epoch !== sessionEpoch) return;
+          if (!orders && !Object.values(data).some(v => v !== null && v !== undefined)) { remoteLoaded = true; await pushStateToFirebase(); return; }
+          if (localRev === startRev && !ordersOnly()) {
+            remoteLoaded = true; lastFullSync = Date.now(); lastSeenRev = cloudRev; itemsFormatOk = !Array.isArray(data.items);
+            mergeSnapshot(data); applyAutoSchedules();
+            if (ordersFresh()) applyRemoteOrders(orders);
+            if (!hasUnsavedDistrictEdits) renderAll(); else { renderOperationalButtons(); renderOrders(); renderDrivers(); }
+          } else if (ordersFresh()) { applyRemoteOrders(orders); renderOrders(); }
         } else {
-          const orders = await fb('orders', 'GET'); if (localRev !== startRev) return;
-          state.orders = toArr(orders).map(o => {
-            const copy = { ...o, status: normalizeOrderStatus(o.status) };
-            delete copy.assignedDriverCode;
-            return copy;
-          });
-          cacheState();
-          handleNewOrders(prevNewIds); renderOrders();
+          const orders = await fb('orders', 'GET');
+          if (epoch !== sessionEpoch) return;
+          if (ordersFresh()) { applyRemoteOrders(orders); renderOrders(); }
         }
-        if (!isAnyFormEditing() && !sessionAlertActive) setStatus(`مزامنة مجزأة ومؤمّنة (${authSession.email}) — ${nowLabel()}`, '#1f7a3e');
+        clearSessionAlert();
+        if (!isAnyFormEditing()) setStatus(`مزامنة مجزأة ومؤمّنة (${authSession.email}) — ${nowLabel()}`, '#1f7a3e');
+        if (showMessage) toast(needFull ? 'تمت المزامنة' : 'تم تحديث الطلبات — بقية البيانات تُحدّث بعد انتهاء التعديل');
       } catch (e) {
-        const hasNewLocal = (state.orders || []).some(o => normalizeOrderStatus(o.status) === 'NEW');
+        if (epoch !== sessionEpoch) return;
+        const hasNewLocal = newOrderIds().length > 0;
         if (e.message === 'AUTH_REQUIRED' || e.message === 'SESSION_EXPIRED') showSessionAlert('⚠️ انتهت الجلسة أو فشل التجديد. أعد تسجيل الدخول فوراً.', hasNewLocal);
-        else if (e.message !== 'PERMISSION_DENIED_403') setStatus(`خطأ في المزامنة: ${e.message}`, '#9a4f0a');
+        else if (e.message !== 'PERMISSION_DENIED_403') setStatus(`⚠️ لا يوجد اتصال — الطلبات الجديدة لن تظهر حتى يعود (${e.message})`, '#b3261e');
       } finally { syncing = false; }
     }
-
     function escapeHtml(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
-    function escapeJs(str) { return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
+    function escapeJs(str) { return escapeHtml(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
 
+    document.getElementById('tab-settings').querySelector('.card').addEventListener('input', () => { settingsDirty = true; });
+    document.getElementById('tab-branches').querySelector('.card').addEventListener('input', () => { branchDirty = true; });
     loadLocalCache(); applyAutoSchedules(); document.getElementById('catSort').value = getSortedCategories().length + 1; updateEditModeUI(); renderAll();
     authSession = loadAuthSession();
     if (authSession) {
       authGate.style.display = 'none';
-      refreshIdTokenIfNeeded(false).then(() => syncNow(true)).then(() => {
-        if (state.orders.some(o => normalizeOrderStatus(o.status) === 'NEW')) startOrderAlarm();
-      });
+      refreshIdTokenIfNeeded(false).then(() => syncNow(false)).then(refreshAlarm);
     }
     setInterval(() => {
       if (!authSession) return;
@@ -1450,11 +1538,13 @@
     var card = document.createElement('div'); card.className = 'card';
     card.innerHTML = '<h2>التوصيل بالكيلومتر</h2><p style="color:#6e5659; font-size:13px; margin-top:0;">السعر = المسافة مقرّبة للأعلى × سعر الكيلو، وأقل شي «أقل رسوم توصيل».</p><div class="grid"><div><label for="dlvPerKm">سعر الكيلو (ر.س)</label><input id="dlvPerKm" type="number" min="0" step="0.5" /></div><div><label for="dlvMinFee">أقل رسوم توصيل (ر.س)</label><input id="dlvMinFee" type="number" min="0" step="0.5" /></div><div><label for="dlvMaxKm">حد التغطية (كم حول الفرع)</label><input id="dlvMaxKm" type="number" min="1" step="1" /></div><div><label for="dlvMinOrder">الحد الأدنى للطلب (ر.س)</label><input id="dlvMinOrder" type="number" min="0" step="0.5" /></div><div><label for="dlvLat">خط عرض الفرع</label><input id="dlvLat" type="number" step="0.000001" /></div><div><label for="dlvLng">خط طول الفرع</label><input id="dlvLng" type="number" step="0.000001" /></div></div><div class="actions-row"><button class="btn-primary" type="button" onclick="saveDeliverySettings()">حفظ إعدادات التوصيل</button></div>';
     document.getElementById('tab-settings').appendChild(card);
-    function fill() { var c = cfg(); dlvPerKm.value = c.perKm; dlvMinFee.value = c.minFee; dlvMaxKm.value = c.maxKm; dlvMinOrder.value = c.minOrder; dlvLat.value = c.lat; dlvLng.value = c.lng; }
+    var dirty = false; card.addEventListener('input', function () { dirty = true; });
+    function fill() { if (dirty) return; var c = cfg(); dlvPerKm.value = c.perKm; dlvMinFee.value = c.minFee; dlvMaxKm.value = c.maxKm; dlvMinOrder.value = c.minOrder; dlvLat.value = c.lat; dlvLng.value = c.lng; }
     window.saveDeliverySettings = async function () {
       var v = { perKm: +dlvPerKm.value, minFee: +dlvMinFee.value, maxKm: +dlvMaxKm.value, minOrder: +dlvMinOrder.value, lat: +dlvLat.value, lng: +dlvLng.value };
       if (Object.values(v).some(x => !isFinite(x)) || v.perKm < 0 || v.minFee < 0 || v.minOrder < 0 || v.maxKm <= 0) return alert('تأكد من الأرقام.');
-      state.delivery = v; var ok = await saveKeys(['delivery']); toast(ok ? 'تم حفظ إعدادات التوصيل ✓' : 'تعذر الحفظ');
+      if (!dlvLat.value || !dlvLng.value || Math.abs(v.lat) > 90 || Math.abs(v.lng) > 180 || !v.lat || !v.lng) return alert('موقع الفرع (خط العرض والطول) غير صحيح، وعليه تُحسب رسوم التوصيل.');
+      state.delivery = v; var ok = await saveKeys(['delivery']); if (ok) dirty = false; toast(ok ? 'تم حفظ إعدادات التوصيل ✓' : 'تعذر الحفظ');
     };
     var _rs = window.renderSettings; window.renderSettings = function () { _rs(); fill(); }; fill();
   })();
@@ -1462,7 +1552,7 @@
 
   <script>
   window.addEventListener('load', function () {
-    var CUTOFF_HOUR = 0, WEEK_START = 6, period = 'day', loading = false, lastReport = null, busy = false, warned = false;
+    var CUTOFF_HOUR = 0, WEEK_START = 6, period = 'day', reqNo = 0, lastReport = null, busy = false, warned = false;
     function p2(n) { return String(n).padStart(2, '0'); }
     function keyOfDate(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
     function dayKey(ts) { return keyOfDate(new Date(Number(ts) - CUTOFF_HOUR * 3600000)); }
@@ -1485,33 +1575,33 @@
     function feeOf(o) { if (o.type !== 'DELIVERY') return 0; if (o.deliveryFee != null) return Number(o.deliveryFee) || 0; var m = String(o.district || '').match(/(\d+(?:\.\d+)?)\s*كم/); if (m) { var c = Object.assign({ perKm: 2, minFee: 10 }, state.delivery || {}); return Math.max(Number(c.minFee), Math.ceil(Number(m[1])) * Number(c.perKm)); } var d = (state.districts || []).find(function (x) { return x.name === o.district; }); return d ? (Number(d.fee) || 0) : 0; }
 
     async function loadOrders(r) {
-      var map = {};
+      var map = {}, failed = false;
       try {
         var tok = await refreshIdTokenIfNeeded(false);
         if (tok) {
           var url = FIREBASE_DB_URL + '/archive.json?orderBy=' + encodeURIComponent('"$key"') + '&startAt=' + encodeURIComponent('"' + r.s + '"') + '&endAt=' + encodeURIComponent('"' + r.e + '"') + '&auth=' + encodeURIComponent(tok);
           var res = await fetch(url, { cache: 'no-store' });
-          if (res.ok) { var data = (await res.json()) || {}; Object.keys(data).forEach(function (day) { Object.values(data[day] || {}).forEach(function (o) { if (o && o.id && !o.isDemo) map[o.id] = Object.assign({}, o, { status: normalizeOrderStatus(o.status) }); }); }); }
-        }
-      } catch (e) {}
+          if (!res.ok) failed = true; else { var data = (await res.json()) || {}; Object.keys(data).forEach(function (day) { Object.values(data[day] || {}).forEach(function (o) { if (o && o.id && !o.isDemo) map[o.id] = Object.assign({}, o, { status: normalizeOrderStatus(o.status) }); }); }); }
+        } else failed = true;
+      } catch (e) { failed = true; }
       (state.orders || []).forEach(function (o) { if (o && o.ts && !o.isDemo) { var k = dayKey(o.ts); if (k >= r.s && k <= r.e) map[o.id] = Object.assign({}, o, { status: normalizeOrderStatus(o.status) }); } });
-      return Object.values(map);
+      return { list: Object.values(map), failed: failed };
     }
     function box(label, val, sub, color) { return '<div class="ops-box"><div style="font-size:13px; color:#6e5659;">' + label + '</div><div style="font-size:24px; font-weight:bold; color:' + (color || '#7c1f29') + ';">' + val + '</div>' + (sub ? '<div style="font-size:12px; color:#6e5659; margin-top:4px;">' + sub + '</div>' : '') + '</div>'; }
     var STATUS = { NEW: 'جديد', PREPARING: 'قيد التحضير', READY: 'جاهز', OUT: 'مع المندوب', DONE: 'تم التسليم', REJECTED: 'مرفوض' };
 
     window.renderAccounts = async function () {
-      if (!authSession || loading) return;
-      loading = true; var r = range(); accSummary.innerHTML = '<div class="empty-box">جاري تحميل التقرير...</div>';
-      var all = await loadOrders(r); loading = false;
+      if (!authSession) return;
+      var my = ++reqNo, r = range(); if (!lastReport || lastReport.key !== period + r.s) accSummary.innerHTML = '<div class="empty-box">جاري تحميل التقرير...</div>';
+      var got = await loadOrders(r), all = got.list; if (my !== reqNo || !authSession) return;
       var mode = accMode.value, counted = all.filter(function (o) { var st = normalizeOrderStatus(o.status); return mode === 'ALL' ? st !== 'REJECTED' : st === 'DONE'; });
       var rej = all.filter(function (o) { return normalizeOrderStatus(o.status) === 'REJECTED'; }).length, pend = all.filter(function (o) { var st = normalizeOrderStatus(o.status); return st !== 'DONE' && st !== 'REJECTED'; }).length;
       var s = { n: counted.length, dn: 0, pn: 0, dAmt: 0, pAmt: 0, fees: 0, total: 0 }, days = {};
       counted.forEach(function (o) { var f = feeOf(o), t = Number(o.total) || 0, k = dayKey(o.ts); var d = days[k] || (days[k] = { n: 0, dn: 0, pn: 0, fees: 0, total: 0 }); d.n++; d.total += t; d.fees += f; s.total += t; s.fees += f; if (o.type === 'DELIVERY') { s.dn++; s.dAmt += t; d.dn++; } else { s.pn++; s.pAmt += t; d.pn++; } });
       var label = period === 'day' ? r.s : (period === 'week' ? 'من ' + r.s + ' إلى ' + r.e : 'شهر ' + r.s.slice(0, 7));
-      lastReport = { label: label, s: s, days: days, rej: rej };
+      lastReport = { key: period + r.s, failed: got.failed, label: label, s: s, days: days, rej: rej };
       accTitle.textContent = 'الفترة: ' + label + ' — ' + (mode === 'ALL' ? 'كل الطلبات عدا المرفوضة (بدون التجريبية)' : 'الطلبات المكتملة فقط (بدون التجريبية)');
-      accSummary.innerHTML = '<div class="ops-grid">' + box('إجمالي المبيعات (الكلي)', money(s.total) + ' ر.س', s.n + ' طلب', '#1f7a3e') + box('أرباح رسوم التوصيل', money(s.fees) + ' ر.س', 'من ' + s.dn + ' طلب توصيل') + box('مبيعات الأصناف (بدون التوصيل)', money(s.total - s.fees) + ' ر.س', '') + box('طلبات التوصيل', s.dn, 'مبلغها ' + money(s.dAmt) + ' ر.س') + box('طلبات الاستلام', s.pn, 'مبلغها ' + money(s.pAmt) + ' ر.س') + box('متوسط الطلب', money(s.n ? s.total / s.n : 0) + ' ر.س', 'مرفوض: ' + rej + ' — غير مكتمل: ' + pend) + '</div>';
+      accSummary.innerHTML = (got.failed ? '<div style="background:#fdeaea; border:1px solid #b3261e; color:#7c1f29; padding:10px 14px; border-radius:10px; margin-bottom:12px; font-weight:bold;">⚠️ التقرير ناقص: تعذر تحميل الأرشيف. الأرقام أدناه لا تشمل الطلبات المؤرشفة — اضغط «تحديث».</div>' : '') + '<div class="ops-grid">' + box('إجمالي المبيعات (الكلي)', money(s.total) + ' ر.س', s.n + ' طلب', '#1f7a3e') + box('أرباح رسوم التوصيل', money(s.fees) + ' ر.س', 'من ' + s.dn + ' طلب توصيل') + box('مبيعات الأصناف (بدون التوصيل)', money(s.total - s.fees) + ' ر.س', '') + box('طلبات التوصيل', s.dn, 'مبلغها ' + money(s.dAmt) + ' ر.س') + box('طلبات الاستلام', s.pn, 'مبلغها ' + money(s.pAmt) + ' ر.س') + box('متوسط الطلب', money(s.n ? s.total / s.n : 0) + ' ر.س', 'مرفوض: ' + rej + ' — غير مكتمل: ' + pend) + '</div>';
       var keys = Object.keys(days).sort();
       accDays.innerHTML = keys.length ? keys.map(function (k) { var d = days[k]; return '<tr><td>' + k + '</td><td>' + d.n + '</td><td>' + d.dn + '</td><td>' + d.pn + '</td><td>' + money(d.fees) + '</td><td><strong>' + money(d.total) + '</strong></td></tr>'; }).join('') : '<tr><td colspan="6" style="text-align:center; color:#6e5659;">لا توجد طلبات في هذه الفترة.</td></tr>';
       accOrders.innerHTML = all.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300).map(function (o) { var st = normalizeOrderStatus(o.status); return '<tr><td>#' + escapeHtml(o.displayId || o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' + (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (STATUS[st] || escapeHtml(st)) + '</td><td>' + money(feeOf(o)) + '</td><td>' + money(o.total) + '</td></tr>'; }).join('');
@@ -1522,15 +1612,18 @@
       var s = lastReport.s, ks = Object.keys(lastReport.days).sort(), T = { day: 'يومي', week: 'أسبوعي', month: 'شهري' }[period];
       var html = '<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">تقرير الحسابات — ' + T + '</div><div class="r-center r-sub">' + escapeHtml(lastReport.label) + '</div><div class="r-line"></div><div class="r-row">عدد الطلبات: ' + s.n + '</div><div class="r-row">توصيل: ' + s.dn + ' طلب — ' + money(s.dAmt) + ' ر.س</div><div class="r-row">استلام: ' + s.pn + ' طلب — ' + money(s.pAmt) + ' ر.س</div><div class="r-row">مرفوض: ' + lastReport.rej + '</div><div class="r-line"></div><div class="r-row">مبيعات الأصناف: ' + money(s.total - s.fees) + ' ر.س</div><div class="r-row">أرباح رسوم التوصيل: ' + money(s.fees) + ' ر.س</div><div class="r-total">الإجمالي الكلي: ' + money(s.total) + ' ر.س</div><div class="r-line"></div>';
       if (period !== 'day' && ks.length) html += '<div class="r-row">التفصيل اليومي:</div>' + ks.map(function (k) { var d = lastReport.days[k]; return '<div class="r-row">' + k.slice(5) + ': ' + d.n + ' طلب — ' + money(d.total) + ' ر.س</div>'; }).join('') + '<div class="r-line"></div>';
+      if (lastReport.failed) html += '<div class="r-row">تنبيه: التقرير ناقص (تعذر تحميل الأرشيف)</div>';
       html += '<div class="r-row">طُبع: ' + new Date().toLocaleString('ar-SA') + '</div>';
-      thermalPrintArea.innerHTML = html; setTimeout(function () { window.print(); }, 150);
+      enqueuePrintHtml(html);
     };
 
     async function maintain(forceAllDone) {
-      if (!authSession || busy || !remoteLoaded || isPushingToCloud || syncing) return; busy = true;
+      if (!authSession || busy || !remoteLoaded || isPushingToCloud || syncing) { if (forceAllDone) toast('البيانات قيد المزامنة، أعد المحاولة بعد ثوانٍ'); return; } busy = true;
+      var epoch = sessionEpoch; pendingOrderWrites++; orderWriteSeq++;
       try {
         var t = todayKey(), changed = false, archivedCount = 0, orders = (state.orders || []).slice();
         for (var i = 0; i < orders.length; i++) {
+          if (epoch !== sessionEpoch) return;
           var o = orders[i]; if (!o || !o.id) continue;
           var st = normalizeOrderStatus(o.status);
           if (!o.ts) { o.ts = Date.now(); await fb('orders/' + encodeURIComponent(o.id), 'PATCH', { ts: o.ts }); changed = true; continue; }
@@ -1542,9 +1635,9 @@
             state.orders = state.orders.filter(function (x) { return x.id !== o.id; }); changed = true; archivedCount++;
           }
         }
-        if (changed) { localRev++; cacheState(); await fb('meta/rev', 'PUT', Date.now()); renderOrders(); }
+        if (changed) { cacheState(); renderOrders(); }
         if (forceAllDone) toast(archivedCount ? 'تمت أرشفة ' + archivedCount + ' طلب' : 'لا توجد طلبات مكتملة أو مرفوضة للأرشفة');
-      } catch (e) { if (!warned) { warned = true; toast('تعذر الترحيل للأرشيف: ' + e.message); } } finally { busy = false; }
+      } catch (e) { if (!warned) { warned = true; toast('تعذر الترحيل للأرشيف: ' + e.message); } } finally { busy = false; pendingOrderWrites--; orderWriteSeq++; }
     }
     window.archiveCompletedNow = function () { maintain(true); };
     setInterval(function () { maintain(false); }, 20000); setTimeout(function () { maintain(false); }, 6000);
