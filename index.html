@@ -177,6 +177,7 @@
         <span id="sessionAlertText">انتهت صلاحية الجلسة أو تعذر التحقق من الصلاحيات. أعد تسجيل الدخول فوراً حتى لا تفوتك الطلبات.</span>
         <button class="btn-primary btn-sm" type="button" onclick="openReauthModal()">إعادة تسجيل الدخول الآن</button>
       </div>
+      <div id="guardBanner" class="o-warn" role="alert" style="margin:0 0 14px;" hidden><strong id="guardBannerText"></strong><span>العميل ما يقدر يطلب الحين. يفتح المحل لحاله أول ما يرجع الاتصال.</span></div>
       <div id="editModeBanner" class="edit-mode-banner">
         <span><strong>وضع التعديل شغّال.</strong> تحديث المنيو والإعدادات متوقف مؤقتاً، والطلبات الجديدة توصل وترن عادي.</span>
         <button type="button" class="btn-primary btn-sm" onclick="toggleEditMode(false)">إنهاء التعديل</button>
@@ -369,6 +370,9 @@
           </div>
           <div style="margin-top:16px; max-width:320px;"><label for="contactPhone">رقم التواصل للعملاء</label><input id="contactPhone" type="tel" value="0563040470" /></div>
           <div class="actions-row"><button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button></div>
+        </div>
+        <div class="card"><h2>قفل المحل إذا انقطع النت</h2><p class="hint" style="margin:-8px 0 14px;">إذا انقطع جهاز الكاشير أو تقفلت اللوحة فيه أكثر من دقيقتين، يطلع المحل مقفل عند العميل وما يقدر يطلب. وأول ما يرجع، يفتح لحاله.</p>
+          <div class="cat-pill" style="flex-wrap:wrap;"><strong id="guardText" role="status"></strong><button id="guardBtn" type="button" class="btn-primary btn-sm" onclick="toggleGuard()"></button><button id="guardOffBtn" type="button" class="btn-secondary btn-sm" onclick="setGuard(false)" hidden>إيقاف الخاصية</button></div>
         </div>
         <div class="card"><h2>الدخول للوحة التحكم</h2><p class="hint" style="margin:-8px 0 14px;">كل اسم مستخدم هنا يدخل اللوحة كاملة، فلا تعطيه إلا لشخص تثق فيه.</p>
           <div class="cat-list" id="adminUsersList" style="margin:0 0 18px;"></div>
@@ -830,7 +834,49 @@
       if (s.deliveryAutoSchedule) state.deliveryOpen = state.storeOpen && isTimeWithinRange(s.deliveryOpenTime, s.deliveryCloseTime);
       if (s.pickupAutoSchedule) state.pickupOpen = state.storeOpen && isTimeWithinRange(s.pickupOpenTime, s.pickupCloseTime);
     }
+    const DEVICE_ID = (() => { try { let v = localStorage.getItem('ALREWAQ_DEVICE_ID'); if (!v) { v = 'dev-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('ALREWAQ_DEVICE_ID', v); } return v; } catch (e) { return 'dev-' + Math.random().toString(36).slice(2); } })();
+    // إشارة جهاز الكاشير: يرسلها كل 20 ثانية، وموقع العميل يقفل إذا مر أكثر من دقيقتين بدونها
+    let guardOkAt = 0, guardLastSeen = null, guardWake = null, guardWasDown = false;
+    function isCashierDevice() { return (state.settings || {}).panelGuard === DEVICE_ID; }
+    async function guardTick() {
+      if (!authSession || !remoteLoaded || !(state.settings || {}).panelGuard) { guardOkAt = 0; renderGuard(); return; }
+      if (!guardOkAt) guardOkAt = Date.now();
+      const mine = isCashierDevice(); if (mine) keepGuardAwake();
+      try {
+        if (mine) { await fb('settings/panelSeen', 'PUT', { '.sv': 'timestamp' }); guardOkAt = Date.now(); }
+        else { const seen = await fb('settings/panelSeen', 'GET'); if (seen !== guardLastSeen) { guardLastSeen = seen; guardOkAt = Date.now(); } }
+      } catch (e) {}
+      renderGuard();
+    }
+    async function keepGuardAwake() {
+      if (guardWake || document.hidden || !navigator.wakeLock) return;
+      try { guardWake = await navigator.wakeLock.request('screen'); guardWake.addEventListener('release', () => { guardWake = null; }); } catch (e) { guardWake = null; }
+    }
+    function renderGuard() {
+      const on = Boolean((state.settings || {}).panelGuard), mine = isCashierDevice(), down = on && authSession && guardOkAt > 0 && Date.now() - guardOkAt > 120000;
+      document.getElementById('guardText').textContent = !on ? 'الخاصية متوقفة' : mine ? 'شغالة، وهذا الجهاز هو جهاز الكاشير' : 'شغالة، وجهاز الكاشير جهاز ثاني';
+      const btn = document.getElementById('guardBtn'); btn.textContent = on ? 'خل هذا الجهاز هو الكاشير' : 'شغّلها على هذا الجهاز'; btn.hidden = mine;
+      document.getElementById('guardOffBtn').hidden = !on;
+      document.getElementById('guardBannerText').textContent = mine ? 'انقطع النت عن هذا الجهاز، والمحل مقفل عند العميل' : 'جهاز الكاشير منقطع، والمحل مقفل عند العميل';
+      document.getElementById('guardBanner').hidden = !down;
+      if (guardWasDown && !down && on) toast('رجع الاتصال، والمحل فتح للعميل');
+      guardWasDown = down;
+    }
+    async function setGuard(on) {
+      if (!on && !confirm('إذا أوقفتها، المحل يبقى مفتوح عند العميل حتى لو انقطع النت عن الكاشير. متابعة؟')) return;
+      const val = on ? DEVICE_ID : null;
+      const ok = await cloudWrite(async () => { await fb('', 'PATCH', { 'settings/panelGuard': val, 'settings/panelSeen': { '.sv': 'timestamp' } }); const s = { ...state.settings }; if (val) s.panelGuard = val; else delete s.panelGuard; state.settings = s; });
+      if (ok) { guardOkAt = Date.now(); if (!on && guardWake) guardWake.release().catch(() => {}); toast(on ? 'تم. خل اللوحة مفتوحة على هذا الجهاز وقت الدوام' : 'تم إيقاف الخاصية'); }
+      guardTick();
+    }
+    function toggleGuard() {
+      if (confirm('هذا الجهاز بيصير جهاز الكاشير.\nإذا انقطع عنه النت أو تقفلت اللوحة أو الشاشة أكثر من دقيقتين، يقفل المحل عند العميل. متابعة؟')) setGuard(true);
+    }
+    setInterval(guardTick, 20000);
+    window.addEventListener('online', guardTick);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) guardTick(); });
     function renderOperationalButtons() {
+      renderGuard();
       const paint = (ids, on, text) => ids.forEach((id, i) => { const b = document.getElementById(id); b.className = `svc ${i ? 'wide ' : ''}${on ? 'on' : 'off'}`; b.textContent = text + (i ? (on ? '، اضغط للإيقاف' : '، اضغط للتشغيل') : ''); });
       paint(['storeStatusBtn', 'opsStoreBtn'], state.storeOpen, state.storeOpen ? 'المطعم مفتوح' : 'المطعم مغلق');
       paint(['deliveryQuickBtn', 'opsDeliveryBtn'], state.deliveryOpen, state.deliveryOpen ? 'التوصيل متاح' : 'التوصيل متوقف');
@@ -1557,7 +1603,7 @@
         await fb('', 'PATCH', {
           storeOpen: state.storeOpen, deliveryOpen: state.deliveryOpen, pickupOpen: state.pickupOpen,
           autoPrintOnAccept: state.autoPrintOnAccept, soundAlertEnabled: state.soundAlertEnabled,
-          branch: state.branch, delivery: state.delivery, settings: state.settings,
+          branch: state.branch, delivery: state.delivery, ...settingsPatch({}),
           categories: state.categories, subItems: state.subItems,
           items: ITEMS_AS_OBJECT ? itemsObj() : state.items, districts: state.districts
         });
@@ -1572,9 +1618,11 @@
       if (ok && exitEditMode && editModeActive) editModeActive = false;
       updateEditModeUI(); return ok;
     }
+    // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
+    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
       return cloudWrite(async () => {
-        const p = {}; keys.forEach(k => { p[k] = state[k]; });
+        const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
         await fb('', 'PATCH', p);
       });
     }
@@ -1816,7 +1864,7 @@
           if (epoch !== sessionEpoch) return;
           if (ordersFresh()) { applyRemoteOrders(orders); renderOrders(); }
         }
-        clearSessionAlert(); linkDrivers();
+        clearSessionAlert(); linkDrivers(); if (!guardOkAt) guardTick();
         if (!isAnyFormEditing()) setStatus(`متصل، آخر تحديث ${nowLabel()}`, '#1f7a3e');
         if (showMessage) toast(needFull ? 'تمت المزامنة' : 'تم تحديث الطلبات — بقية البيانات تُحدّث بعد انتهاء التعديل');
       } catch (e) {
