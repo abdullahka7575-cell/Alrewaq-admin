@@ -132,7 +132,7 @@
     <form class="auth-card" onsubmit="handleAdminLogin(event)">
       <img src="logo.png" alt="الرواق العنابي" />
       <h2>لوحة التحكم</h2>
-      <div style="margin-bottom:14px;"><label for="adminEmail">البريد الإلكتروني</label><input id="adminEmail" type="email" dir="ltr" required autocomplete="username" /></div>
+      <div style="margin-bottom:14px;"><label for="adminEmail">اسم المستخدم</label><input id="adminEmail" type="text" dir="auto" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
       <div><label for="adminPassword">كلمة المرور</label><input id="adminPassword" type="password" dir="ltr" required autocomplete="current-password" /></div>
       <div id="authError" role="alert" style="color:#b3261e; font-size:14px; margin:10px 0; min-height:20px;"></div>
       <button id="authSubmitBtn" class="btn-primary" type="submit" style="width:100%; min-height:52px; font-size:16px;">دخول</button>
@@ -348,6 +348,15 @@
           <div style="margin-top:16px; max-width:320px;"><label for="contactPhone">رقم التواصل للعملاء</label><input id="contactPhone" type="tel" value="0563040470" /></div>
           <div class="actions-row"><button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button></div>
         </div>
+        <div class="card"><h2>الدخول للوحة التحكم</h2><p class="hint" style="margin:-8px 0 14px;">كل اسم مستخدم هنا يدخل اللوحة كاملة، فلا تعطيه إلا لشخص تثق فيه.</p>
+          <div class="cat-list" id="adminUsersList" style="margin:0 0 18px;"></div>
+          <p class="hint" id="adminUserOwnerHint" hidden>لإضافة أو إلغاء مستخدم، ادخل بحساب المالك (البريد الإلكتروني).</p>
+          <form id="adminUserForm" onsubmit="handleAddAdminUser(event)" autocomplete="off"><div class="grid">
+            <div><label for="newAdminName">اسم المستخدم</label><input id="newAdminName" type="text" dir="auto" autocomplete="off" autocapitalize="none" required /></div>
+            <div><label for="newAdminPass">كلمة المرور (8 خانات أو أكثر)</label><input id="newAdminPass" type="password" dir="ltr" autocomplete="new-password" required /></div>
+            <div><label for="newAdminPass2">أعد كلمة المرور</label><input id="newAdminPass2" type="password" dir="ltr" autocomplete="new-password" required /></div>
+          </div><div class="actions-row"><button id="newAdminBtn" class="btn-primary" type="submit">إضافة مستخدم</button></div></form>
+        </div>
         <div class="card"><h2>استعادة البيانات الافتراضية</h2><p class="hint" style="margin:-8px 0 14px;">تمسح المنيو والمناديب الحاليين وترجع البيانات الأولى. ما يمكن التراجع عنها.</p><button class="btn-danger" type="button" onclick="resetToDefault()">استعادة الافتراضي</button></div>
       </section>
     </main>
@@ -419,7 +428,7 @@
       if (sessionRing) { sessionRing = false; refreshAlarm(); }
     }
     function openReauthModal() {
-      if (authSession && authSession.email) adminEmail.value = authSession.email;
+      if (authSession && authSession.email && isOwnerSession()) adminEmail.value = authSession.email;
       document.getElementById('authGate').style.display = 'flex';
     }
 
@@ -467,27 +476,73 @@
     }
 
     const LOGIN_ERRORS = {
-      INVALID_LOGIN_CREDENTIALS: 'البريد أو كلمة المرور غير صحيحة', INVALID_PASSWORD: 'البريد أو كلمة المرور غير صحيحة',
-      EMAIL_NOT_FOUND: 'البريد أو كلمة المرور غير صحيحة', INVALID_EMAIL: 'صيغة البريد غير صحيحة',
+      INVALID_LOGIN_CREDENTIALS: 'اسم المستخدم أو كلمة المرور غير صحيحة', INVALID_PASSWORD: 'اسم المستخدم أو كلمة المرور غير صحيحة',
+      EMAIL_NOT_FOUND: 'اسم المستخدم أو كلمة المرور غير صحيحة', INVALID_EMAIL: 'صيغة البريد غير صحيحة',
       USER_DISABLED: 'هذا الحساب موقوف', TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة'
     };
     function loginErrorText(err) {
       const code = String((err && err.message) || '').split(/[\s:]/)[0];
       return LOGIN_ERRORS[code] || (err instanceof TypeError ? 'تعذر الاتصال بالإنترنت' : err.message);
     }
+    // الدخول باسم مستخدم: يتحول الاسم إلى معرّف ثابت، والصلاحية من عقدة admins في القواعد. البريد يبقى يعمل
+    const ADMIN_USER_DOMAIN = '@admin.alrewaq.app';
+    async function adminLoginEmail(input) {
+      const v = String(input || '').trim();
+      return v.includes('@') ? v : (await nameHash(v)) + ADMIN_USER_DOMAIN;
+    }
+    const isOwnerSession = () => Boolean(authSession && !String(authSession.email || '').endsWith(ADMIN_USER_DOMAIN));
+    async function renderAdminUsers() {
+      const list = document.getElementById('adminUsersList'), owner = isOwnerSession();
+      document.getElementById('adminUserForm').hidden = !owner;
+      document.getElementById('adminUserOwnerHint').hidden = owner;
+      if (!authSession) { list.innerHTML = ''; return; }
+      try {
+        const users = Object.entries((await fb('admins', 'GET')) || {});
+        list.innerHTML = users.length ? users.map(([uid, u]) => `<div class="cat-pill"><strong>${escapeHtml(u && u.name || '')}</strong>${owner ? `<button class="btn-danger btn-sm" type="button" onclick="removeAdminUser('${escapeJs(uid)}')">إلغاء الدخول</button>` : ''}</div>`).join('') : '<div class="hint">ما فيه أسماء مستخدمين للحين.</div>';
+      } catch (e) { list.innerHTML = '<div class="hint">تعذر تحميل القائمة.</div>'; }
+    }
+    async function handleAddAdminUser(e) {
+      e.preventDefault();
+      const form = e.target, name = document.getElementById('newAdminName').value.trim(), pass = document.getElementById('newAdminPass').value, btn = document.getElementById('newAdminBtn');
+      if (!driverNameKey(name) || name.includes('@')) { alert('اكتب اسم مستخدم بدون علامة @'); return; }
+      if (pass.length < 8) { alert('كلمة المرور لازم 8 خانات أو أكثر'); return; }
+      if (pass !== document.getElementById('newAdminPass2').value) { alert('كلمتا المرور غير متطابقتين'); return; }
+      btn.disabled = true;
+      try {
+        const cred = { email: await adminLoginEmail(name), password: pass };
+        let acc, created = true;
+        try { acc = await authCall('signUp', cred); }
+        catch (err) {
+          if (err.code !== 'EMAIL_EXISTS') throw err;
+          created = false;
+          try { acc = await authCall('signInWithPassword', cred); }
+          catch (err2) { if (['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD'].includes(err2.code)) { alert('اسم المستخدم هذا مستخدم من قبل، اختر اسم ثاني'); return; } throw err2; }
+        }
+        try { await fb(`admins/${encodeURIComponent(acc.localId)}`, 'PUT', { name, ts: Date.now() }); }
+        catch (err) { if (created) authCall('delete', { idToken: acc.idToken }).catch(() => {}); throw err; }
+        form.reset(); toast(`تم إنشاء الدخول باسم: ${name}`); renderAdminUsers();
+      } catch (err) { alert('تعذر إنشاء اسم المستخدم: ' + loginErrorText(err)); }
+      finally { btn.disabled = false; }
+    }
+    async function removeAdminUser(uid) {
+      if (!confirm('إلغاء دخول هذا المستخدم للوحة التحكم؟')) return;
+      try { await fb(`admins/${encodeURIComponent(uid)}`, 'DELETE'); toast('تم إلغاء الدخول'); } catch (e) { toast('تعذر الإلغاء'); }
+      renderAdminUsers();
+    }
     async function handleAdminLogin(e) {
       e.preventDefault();
       const errEl = document.getElementById('authError'), btn = document.getElementById('authSubmitBtn');
       errEl.textContent = ''; btn.disabled = true;
       try {
+        const email = await adminLoginEmail(adminEmail.value);
         const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_API_KEY)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: adminEmail.value.trim(), password: adminPassword.value, returnSecureToken: true })
+          body: JSON.stringify({ email, password: adminPassword.value, returnSecureToken: true })
         });
         const d = await res.json();
         if (!res.ok) throw new Error((d && d.error && d.error.message) || 'بيانات الدخول غير صحيحة');
-        authSession = { idToken: d.idToken, refreshToken: d.refreshToken, email: d.email, expiresAt: Date.now() + (Number(d.expiresIn) || 3600) * 1000 };
+        authSession = { idToken: d.idToken, refreshToken: d.refreshToken, email: d.email || email, expiresAt: Date.now() + (Number(d.expiresIn) || 3600) * 1000 };
         writeStoredSession(authSession);
         clearSessionAlert();
         document.getElementById('authGate').style.display = 'none';
@@ -686,6 +741,7 @@
       document.getElementById('pageTitle').textContent = { 'tab-orders': 'الطلبات', 'tab-accounts': 'الحسابات والتقارير', 'tab-menu': 'المنيو', 'tab-drivers': 'المناديب', 'tab-branches': 'الفرع والتوصيل', 'tab-settings': 'الدوام والإعدادات' }[tabId] || '';
       window.scrollTo(0, 0);
       if (tabId === 'tab-settings' || tabId === 'tab-branches') renderSettings();
+      if (tabId === 'tab-settings') renderAdminUsers();
       if (tabId === 'tab-drivers') renderDrivers();
       if (tabId === 'tab-accounts' && typeof renderAccounts === 'function') renderAccounts();
     }
@@ -760,10 +816,11 @@
     // حساب دخول المندوب يُشتق من اسمه ورمزه. يجب أن تتطابق هذه الدوال بين الأدمن وبوابة المندوب
     const latinDigits = s => String(s ?? '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6F0);
     function driverNameKey(name) { return latinDigits(name).normalize('NFKC').toLowerCase().replace(/[\u064B-\u0652\u0640\u200B-\u200F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
-    async function driverEmail(name) {
+    async function nameHash(name) {
       const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(driverNameKey(name)));
-      return Array.from(new Uint8Array(h)).slice(0, 14).map(b => b.toString(16).padStart(2, '0')).join('') + '@driver.alrewaq.app';
+      return Array.from(new Uint8Array(h)).slice(0, 14).map(b => b.toString(16).padStart(2, '0')).join('');
     }
+    async function driverEmail(name) { return (await nameHash(name)) + '@driver.alrewaq.app'; }
     const driverPassword = code => 'Rwq-' + latinDigits(code).trim();
     async function authCall(action, body) {
       const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${action}?key=${encodeURIComponent(FIREBASE_API_KEY)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true, ...body }) });
