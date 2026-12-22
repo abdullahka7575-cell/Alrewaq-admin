@@ -69,6 +69,7 @@
     .order-card { background:#fff; border-radius:18px; padding:16px; } .order-card.new-order { box-shadow:0 0 0 3px var(--m); } .order-card.rejected-order { opacity:.75; }
     .cp-items { background:var(--soft); border-radius:16px; padding:14px; margin-top:14px; max-height:420px; overflow-y:auto; } .cp-items[hidden] { display:none; } .cp-items .cp-cat { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:14px 0 8px; } .cp-items .cp-cat:first-child { margin-top:0; } .cp-items .comp-check,.cp-items .cp-cat button { background:#fff; }
     .o-warn[hidden] { display:none; }
+    .o-wait { display:flex; justify-content:space-between; gap:8px; background:var(--warnb); color:var(--warn); border-radius:12px; padding:10px 14px; margin-bottom:12px; font-weight:700; }
     .o-off { display:flex; justify-content:space-between; gap:8px; color:var(--ok); font-weight:500; margin:0 2px 10px; }
     .o-warn { background:#b3261e; color:#fff; border-radius:14px; padding:12px 14px; margin:12px 0; display:grid; gap:4px; } .o-warn strong { font-size:16px; } .o-warn small { color:#ffe3df; font-size:13px; }
     .o-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .o-num { font:700 21px/1.3 var(--head); } .o-top .ago { margin-inline-start:auto; font-size:13px; color:var(--mut); } .ago.late { color:var(--bad); font-weight:700; }
@@ -412,8 +413,16 @@
       if (s === 'OUT' || s === 'OUT_FOR_DELIVERY' || s === 'ON_THE_WAY') return 'OUT';
       if (s === 'READY' || s === 'READY_FOR_PICKUP') return 'READY';
       if (s === 'PREPARING' || s === 'ACCEPTED' || s === 'COOKING') return 'PREPARING';
+      if (s === 'AWAITING') return 'AWAITING';
       return 'NEW';
     }
+    // الدفع الإلكتروني: يدفع العميل بعد قبول الطلب وخلال هذه المدة، ولا يُطبع الطلب قبل تأكيد البوابة
+    const PAY_WINDOW = 600000;
+    let serverSkew = 0;
+    function isPaidOrder(o) { return Boolean(o && o.payment && o.payment.status === 'CAPTURED'); }
+    function isOnlineOrder(o) { return Boolean(o && !o.isDemo && o.payment && o.payment.method === 'دفع إلكتروني' && Number(o.total) > 0); }
+    function needsRefund(o) { return isPaidOrder(o) && normalizeOrderStatus(o.status) === 'REJECTED'; }
+    function payDeadline(o) { return (Number(o.payAskedAt) || Date.now() + serverSkew) + PAY_WINDOW - serverSkew; }
 
     function readStoredSession() {
       try {
@@ -808,6 +817,7 @@
     // زر «كتم الرنين»: يكتم الطلبات الحالية فقط، وأي طلب بعدها يرن من جديد
     function stopOrderAlarm() { newOrderIds().forEach(id => mutedOrderIds.add(id)); sessionRing = false; haltOrderAlarm(); }
     // الرنين يتبع الواقع: يعمل ما دام هناك طلب بانتظار القبول غير مكتوم، ويقف حتى لو قُبل من جهاز آخر
+    function chimePaid() { if (state.soundAlertEnabled === false || orderAlarmInterval) return; try { playBeepChime(); } catch (e) {} }
     function refreshAlarm() {
       const ids = newOrderIds();
       [...mutedOrderIds].forEach(id => { if (!ids.includes(id)) mutedOrderIds.delete(id); });
@@ -843,7 +853,7 @@
       if (!guardOkAt) guardOkAt = Date.now();
       const mine = isCashierDevice(); if (mine) keepGuardAwake();
       try {
-        if (mine) { await fb('settings/panelSeen', 'PUT', { '.sv': 'timestamp' }); guardOkAt = Date.now(); }
+        if (mine) { const at = Number(await fb('settings/panelSeen', 'PUT', { '.sv': 'timestamp' })); if (at) serverSkew = at - Date.now(); guardOkAt = Date.now(); }
         else { const seen = await fb('settings/panelSeen', 'GET'); if (seen !== guardLastSeen) { guardLastSeen = seen; guardOkAt = Date.now(); } }
       } catch (e) {}
       renderGuard();
@@ -1042,7 +1052,7 @@
       try { return await fn(); } finally { pendingOrderWrites--; orderWriteSeq++; }
     }
     // يحفظ التغيير في السحابة أولاً ثم يعرضه؛ عند الفشل يبقى الطلب على حالته الحقيقية
-    async function changeOrder(ord, patch) {
+    async function changeOrder(ord, patch, stillOk) {
       const id = String(ord.id), label = ord.displayId || ord.id;
       if (busyOrderIds.has(id)) return false;
       busyOrderIds.add(id);
@@ -1059,8 +1069,9 @@
             toast(`حالة الطلب #${label} تغيّرت من جهاز آخر: ${getOrderStatusLabel(ord)}`);
             return false;
           }
+          if (stillOk && !stillOk(live)) { Object.assign(ord, live, { id: ord.id, status: normalizeOrderStatus(live.status) }); return false; }
           await fb(`orders/${encodeURIComponent(id)}`, 'PATCH', patch);
-          Object.assign(ord, patch);
+          Object.entries(patch).forEach(([k, v]) => { if (k.startsWith('payment/')) ord.payment = { ...ord.payment, [k.slice(8)]: v }; else ord[k] = v; });
           await syncOrderTracking(ord);
           return true;
         });
@@ -1077,7 +1088,8 @@
       return updateOrderTrackingSafe(ord.id, {
         status: normalizeOrderStatus(ord.status), type: ord.type || 'DELIVERY',
         assignedDriverId: ord.assignedDriverId || '', assignedDriverName: ord.assignedDriverName || '',
-        driverUid: ord.driverUid || '', driverAccepted: ord.driverAccepted === true
+        driverUid: ord.driverUid || '', driverAccepted: ord.driverAccepted === true,
+        ...(ord.payAskedAt ? { payAskedAt: ord.payAskedAt } : {}), ...(ord.rejectReason ? { rejectReason: ord.rejectReason } : {})
       });
     }
 
@@ -1141,10 +1153,61 @@
         if (isUnverifiedOnlinePayment(ord)) problems.push('الدفع «طويق باي» غير مؤكد: لم يصل إثبات من بوابة الدفع أن المبلغ محجوز. تأكد من استلامه أو حصّله عند التسليم');
         if (problems.length && !confirm(`تنبيه مراجعة الطلب #${ord.displayId || ord.id}:\n• ${problems.join('\n• ')}\nتبي تقبله رغم ذلك؟`)) return;
       }
+      if (isOnlineOrder(ord) && !isPaidOrder(ord)) {
+        if (!await changeOrder(ord, { status: 'AWAITING', payAskedAt: { '.sv': 'timestamp' } })) return;
+        rememberPayWatch(ord.id);
+        const at = Number(await fb(`orders/${encodeURIComponent(ord.id)}/payAskedAt`, 'GET').catch(() => 0));
+        if (at) serverSkew = at - Date.now();
+        ord.payAskedAt = at || Date.now(); renderOrders();
+        toast(`تم قبول الطلب #${ord.displayId || ord.id}، ننتظر دفع العميل`);
+        return;
+      }
       if (!await changeOrder(ord, { status: 'PREPARING' })) return;
       toast(`تم قبول الطلب #${ord.displayId || ord.id}`);
       if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
     }
+    // جهاز واحد فقط يطبع ويلغي تلقائياً: جهاز الكاشير، أو الجهاز الذي قبل الطلب إن لم يُحدد جهاز
+    function payWatchList() { try { return JSON.parse(localStorage.getItem('ALREWAQ_PAY_WATCH')) || []; } catch (e) { return []; } }
+    function rememberPayWatch(id) { try { localStorage.setItem('ALREWAQ_PAY_WATCH', JSON.stringify([...payWatchList(), String(id)].slice(-100))); } catch (e) {} }
+    let payWatching = false;
+    async function watchPayments() {
+      if (payWatching || !authSession || !remoteLoaded) return;
+      payWatching = true;
+      try {
+        for (const ord of state.orders.filter(o => normalizeOrderStatus(o.status) === 'AWAITING')) {
+          const mine = (state.settings || {}).panelGuard ? isCashierDevice() : payWatchList().includes(String(ord.id)), late = Date.now() - payDeadline(ord);
+          if (isPaidOrder(ord)) { if (mine) await startPaidOrder(ord.id); }
+          else if (ord.switchCash === true) { if (mine) await convertToCash(ord.id, true); }
+          else if (late > (mine ? 60000 : 600000)) {
+            if (await changeOrder(ord, { status: 'REJECTED', rejectReason: 'PAYMENT_TIMEOUT' }, live => !isPaidOrder(live) && live.switchCash !== true)) toast(`تلغى الطلب #${ord.displayId || ord.id}، العميل ما دفع`);
+          }
+        }
+      } finally { payWatching = false; }
+    }
+    async function startPaidOrder(orderId) {
+      const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (!await changeOrder(ord, { status: 'PREPARING' }, isPaidOrder)) return;
+      chimePaid(); toast(`العميل دفع الطلب #${ord.displayId || ord.id}، ابدأ التحضير`);
+      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+    }
+    async function convertToCash(orderId, byCustomer) {
+      const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (!byCustomer && !confirm(`تحويل الطلب #${ord.displayId || ord.id} إلى كاش عند الاستلام؟ بينطبع للمطبخ على طول.`)) return;
+      const patch = { status: 'PREPARING', 'payment/method': 'كاش عند الاستلام', customer: String(ord.customer || '').replace(/الدفع\s*:\s*دفع إلكتروني/, 'الدفع: كاش عند الاستلام') };
+      if (!await changeOrder(ord, patch, live => !isPaidOrder(live))) { if (isPaidOrder(ord)) toast(`العميل دفع الطلب #${ord.displayId || ord.id} إلكترونياً`); return; }
+      if (byCustomer) chimePaid();
+      toast(`الطلب #${ord.displayId || ord.id} صار كاش عند الاستلام`);
+      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+    }
+    async function markRefunded(orderId) {
+      const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (!confirm(`هل رجّعت ${Number(ord.total) || 0} ر.س للعميل من حساب بوابة الدفع؟\nهذا الزر يسجل الإرجاع بس، وما يرجّع المبلغ بنفسه.`)) return;
+      if (await changeOrder(ord, { 'payment/status': 'REFUNDED' })) toast('تم تسجيل إرجاع المبلغ');
+    }
+    function paintPayClocks() {
+      document.querySelectorAll('[data-pay-until]').forEach(el => { const s = Math.max(0, Math.ceil((Number(el.dataset.payUntil) - Date.now()) / 1000)); el.textContent = s ? `باقي ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'انتهى الوقت'; });
+    }
+    setInterval(paintPayClocks, 1000); setInterval(watchPayments, 5000);
     function isUnverifiedOnlinePayment(ord) {
       const p = ord && ord.payment;
       return Boolean(p && typeof p === 'object' && p.provider === 'tuwaiqpay' && p.status === 'AUTHORIZED');
@@ -1396,7 +1459,7 @@
       if (del && ord.houseDetails) rows += `<div class="r-row">التفاصيل: ${escapeHtml(ord.houseDetails)}</div>`;
       if (ord.assignedDriverName) rows += `<div class="r-row">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>`;
       const itemsTxt = formatKitchenItems(ord.itemsSummary, ord);
-      document.getElementById('thermalPrintArea').innerHTML = `<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">${escapeHtml(state.branch.name || 'فرع الصفا')}</div><div class="r-line"></div>${rows}<div class="r-line"></div><div class="r-items">${escapeHtml(itemsTxt)}</div><div class="r-line"></div>${pay ? `<div class="r-row">الدفع: ${escapeHtml(pay)}</div>` : ''}${Number(ord.discount) > 0 ? `<div class="r-row">المبلغ قبل الخصم: ${round2(Number(ord.total) + Number(ord.discount))} ر.س</div><div class="r-row">الخصم${ord.coupon ? ` (${escapeHtml(ord.coupon.code)})` : ''}: &lrm;-${Number(ord.discount)} ر.س</div>` : ''}<div class="r-total">الإجمالي: ${Number(ord.total) || 0} ر.س</div><div class="r-line"></div>`;
+      document.getElementById('thermalPrintArea').innerHTML = `<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">${escapeHtml(state.branch.name || 'فرع الصفا')}</div><div class="r-line"></div>${rows}<div class="r-line"></div><div class="r-items">${escapeHtml(itemsTxt)}</div><div class="r-line"></div>${pay ? `<div class="r-row">الدفع: ${escapeHtml(pay)}${isPaidOrder(ord) ? ' (مدفوع)' : ''}</div>` : ''}${Number(ord.discount) > 0 ? `<div class="r-row">المبلغ قبل الخصم: ${round2(Number(ord.total) + Number(ord.discount))} ر.س</div><div class="r-row">الخصم${ord.coupon ? ` (${escapeHtml(ord.coupon.code)})` : ''}: &lrm;-${Number(ord.discount)} ر.س</div>` : ''}<div class="r-total">الإجمالي: ${Number(ord.total) || 0} ر.س</div><div class="r-line"></div>`;
       setTimeout(() => { window.print(); }, 200);
     }
 
@@ -1408,16 +1471,18 @@
     }
     function getOrderStatusLabel(ord) {
       const st = normalizeOrderStatus(ord.status);
-      return ({ NEW: 'بانتظار القبول', PREPARING: 'قيد التحضير', READY: 'جاهز للاستلام', OUT: 'مع المندوب', DONE: 'تم التسليم', REJECTED: 'مرفوض' })[st] || st;
+      return ({ NEW: 'بانتظار القبول', AWAITING: 'بانتظار الدفع', PREPARING: 'قيد التحضير', READY: 'جاهز للاستلام', OUT: 'مع المندوب', DONE: 'تم التسليم', REJECTED: 'مرفوض' })[st] || st;
     }
     function orderSortVal(o) { return Number(o.ts) || parseInt(String(o.id).split('-')[0], 10) || 0; }
 
     // لا يُعتبر الطلب مدفوعاً إلا بتأكيد من بوابة الدفع
     function orderPayment(ord) {
       const p = ord.payment, obj = p && typeof p === 'object';
+      if (needsRefund(ord)) return { cls: 'b-bad', text: 'مدفوع، ولازم يرجع المبلغ' };
       if (obj && p.status === 'CAPTURED') return { cls: 'b-ok', text: 'مدفوع' };
       if (obj && p.status === 'REFUNDED') return { cls: 'b-bad', text: 'مُسترجع' };
       if (isUnverifiedOnlinePayment(ord)) return { cls: 'b-bad', text: 'دفع إلكتروني غير مؤكد' };
+      if (isOnlineOrder(ord) && ['NEW', 'AWAITING'].includes(normalizeOrderStatus(ord.status))) return { cls: 'badge-pickup', text: normalizeOrderStatus(ord.status) === 'NEW' ? 'إلكتروني، يدفع بعد القبول' : 'ينتظر دفع العميل' };
       const m = String(ord.customer || '').match(/الدفع\s*:\s*([^|)]+)/);
       const how = String((obj && p.method) || (typeof p === 'string' && p) || (m && m[1]) || '').trim();
       return { cls: 'b-bad', text: how ? `غير مدفوع، ${how}` : 'طريقة الدفع غير واضحة' };
@@ -1443,7 +1508,7 @@
       const container = document.getElementById('ordersContainer');
       let list = [...state.orders].sort((a, b) => orderSortVal(b) - orderSortVal(a));
       const map = {
-        ACTIVE: o => { const st = normalizeOrderStatus(o.status); return st !== 'DONE' && st !== 'REJECTED'; },
+        ACTIVE: o => { const st = normalizeOrderStatus(o.status); return (st !== 'DONE' && st !== 'REJECTED') || needsRefund(o); },
         NEW: o => normalizeOrderStatus(o.status) === 'NEW',
         DELIVERY_ONLY: o => o.type === 'DELIVERY',
         PICKUP_ONLY: o => o.type === 'PICKUP',
@@ -1462,7 +1527,7 @@
         const oid = escapeHtml(ord.id);
         const labelId = escapeHtml(ord.displayId || ord.id);
         let assignHtml = '';
-        if (isDelivery && st !== 'REJECTED' && st !== 'DONE') {
+        if (isDelivery && st !== 'REJECTED' && st !== 'DONE' && st !== 'AWAITING' && !(st === 'NEW' && isOnlineOrder(ord))) {
           const opts = [`<option value="">اختر المندوب</option>`].concat(everyDriver.filter(d => d.active !== false || String(d.id) === String(ord.assignedDriverId || '')).map(d => {
             const isAvail = d.available !== false && d.active !== false;
             const selected = String(pendingAssign.has(String(ord.id)) ? pendingAssign.get(String(ord.id)) : (ord.assignedDriverId || '')) === String(d.id) ? 'selected' : '';
@@ -1475,17 +1540,23 @@
           ? `<div class="drv">المندوب: <strong>${escapeHtml(ord.assignedDriverName || (assignedDrv && assignedDrv.name) || '')}</strong>${st === 'DONE' || st === 'REJECTED' ? '' : ord.driverAccepted === true ? '، وافق على الطلب' : '، بانتظار موافقته'}</div>` : '';
         let actionButtonsHtml = '';
         if (st === 'NEW') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="accept" data-ord-id="${oid}">قبول الطلب</button><button class="btn-danger btn-sm" data-ord-action="reject" data-ord-id="${oid}">رفض</button></div>`;
+        else if (st === 'AWAITING') actionButtonsHtml = isPaidOrder(ord)
+          ? `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="startpaid" data-ord-id="${oid}">ابدأ التحضير واطبع</button></div>`
+          : `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="tocash" data-ord-id="${oid}">حوّله كاش</button><button class="btn-danger btn-sm" data-ord-action="reject" data-ord-id="${oid}">إلغاء الطلب</button></div>`;
+        else if (needsRefund(ord)) actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="refunded" data-ord-id="${oid}">رجّعت المبلغ للعميل</button></div>`;
         else if (st === 'PREPARING') actionButtonsHtml = `<div class="o-act">${isDelivery ? `<button class="btn-info btn-sm" data-ord-action="out" data-ord-id="${oid}">تسليم للمندوب</button>` : `<button class="btn-success btn-sm" data-ord-action="ready" data-ord-id="${oid}">جاهز للاستلام</button>`}<button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
         else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="done" data-ord-id="${oid}">تم التسليم للعميل</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
         else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button><button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
         const demoBadge = ord.isDemo ? ` <span class="badge badge-demo">تجريبي</span>` : '';
         const who = orderCustomer(ord), pay = orderPayment(ord), audit = auditOrder(ord), open = st !== 'DONE' && st !== 'REJECTED';
-        return `<article class="order-card ${st === 'NEW' ? 'new-order' : ''} ${st === 'REJECTED' ? 'rejected-order' : ''}">
+        return `<article class="order-card ${st === 'NEW' ? 'new-order' : ''} ${st === 'REJECTED' && !needsRefund(ord) ? 'rejected-order' : ''}">
           <div class="o-top"><span class="o-num">#${labelId}</span><span class="badge ${isDelivery ? 'badge-delivery' : 'badge-pickup'}">${isDelivery ? 'توصيل' : 'استلام'}</span>${demoBadge}${currentOrderFilter === 'ACTIVE' && st !== 'OUT' && st !== 'READY' ? '' : `<span class="badge">${escapeHtml(getOrderStatusLabel(ord))}</span>`}<span class="ago" ${ord.ts ? `data-ts="${Number(ord.ts)}" data-open="${open ? 1 : 0}"` : ''} title="${escapeHtml(ord.createdAt || '')}">${escapeHtml(ord.createdAt || '')}</span></div>
           <div class="o-who"><div><strong>${escapeHtml(who.name)}</strong><span class="hint">${who.phone ? `<span dir="ltr">${escapeHtml(who.phone)}</span>` : escapeHtml(ord.customer || '')}${who.place ? `، ${escapeHtml(who.place)}` : ''}</span></div>${who.phone ? `<a class="ic" href="tel:${escapeHtml(who.phone)}" aria-label="اتصال بالعميل"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></svg></a>` : ''}${who.map && isDelivery ? `<a class="ic" href="${escapeHtml(who.map)}" target="_blank" rel="noopener" aria-label="موقع العميل"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg></a>` : ''}</div>
           <div class="o-items">${escapeHtml(formatKitchenItems(ord.itemsSummary, ord))}</div>
           ${audit.length ? `<div class="o-warn" role="alert"><strong>انتبه، راجع السعر قبل القبول</strong>${audit.map(p => `<span>${escapeHtml(p)}</span>`).join('')}<small>إذا غيّرت المنيو قبل شوي، ممكن يكون الطلب سليم.</small></div>` : ''}
           ${Number(ord.discount) > 0 ? `<div class="o-off"><span>خصم${ord.coupon ? ` بكود <b dir="auto">${escapeHtml(ord.coupon.code)}</b>` : ''}</span><strong>&lrm;-${Number(ord.discount)} ر.س</strong></div>` : ''}
+          ${needsRefund(ord) ? '<div class="o-warn" role="alert"><strong>العميل دفع بعد ما تلغى الطلب</strong><span>لا تجهزه. رجّع المبلغ من حساب بوابة الدفع، ثم اضغط الزر تحت.</span></div>' : ''}
+          ${st === 'AWAITING' && !isPaidOrder(ord) ? `<div class="o-wait"><span>لا تبدأ التحضير قبل الدفع</span><strong data-pay-until="${payDeadline(ord)}"></strong></div>` : ''}
           <div class="o-pay"><span class="badge ${pay.cls}">${escapeHtml(pay.text)}</span><strong>${Number(ord.total) || 0} ر.س</strong></div>
           ${drvLine}${assignHtml}${actionButtonsHtml}</article>`;
       };
@@ -1502,7 +1573,7 @@
     // لا نعيد الرسم إذا لم يتغير شيء، حتى لا تُغلق قائمة المندوب أثناء الاختيار
     function paintOrders(container, html) {
       if (container._html === html) return;
-      container._html = html; container.innerHTML = html; refreshOrderAges();
+      container._html = html; container.innerHTML = html; refreshOrderAges(); paintPayClocks();
     }
     document.getElementById('ordersContainer').addEventListener('change', (e) => {
       const sel = e.target.closest('select[data-assign-drv]');
@@ -1514,6 +1585,9 @@
       const act = btn.dataset.ordAction, id = btn.dataset.ordId;
       if (act === 'accept') acceptOrderAndPrint(id);
       else if (act === 'reject') rejectOrder(id);
+      else if (act === 'startpaid') startPaidOrder(id);
+      else if (act === 'tocash') convertToCash(id);
+      else if (act === 'refunded') markRefunded(id);
       else if (act === 'assign') assignDriverToOrder(id);
       else if (act === 'out') advanceOrderStatus(id, 'OUT');
       else if (act === 'ready') advanceOrderStatus(id, 'READY');
@@ -1949,13 +2023,13 @@
       return { list: Object.values(map), failed: failed };
     }
     function box(label, val, sub) { return '<div class="ops-box stat">' + label + '<b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
-    var STATUS = { NEW: 'جديد', PREPARING: 'قيد التحضير', READY: 'جاهز', OUT: 'مع المندوب', DONE: 'تم التسليم', REJECTED: 'مرفوض' };
+    var STATUS = { NEW: 'جديد', AWAITING: 'بانتظار الدفع', PREPARING: 'قيد التحضير', READY: 'جاهز', OUT: 'مع المندوب', DONE: 'تم التسليم', REJECTED: 'مرفوض' };
 
     window.renderAccounts = async function () {
       if (!authSession) return;
       var my = ++reqNo, r = range(); if (!lastReport || lastReport.key !== period + r.s) accSummary.innerHTML = '<div class="empty-box">جاري تحميل التقرير...</div>';
       var got = await loadOrders(r), all = got.list; if (my !== reqNo || !authSession) return;
-      var mode = accMode.value, counted = all.filter(function (o) { var st = normalizeOrderStatus(o.status); return mode === 'ALL' ? st !== 'REJECTED' : st === 'DONE'; });
+      var mode = accMode.value, counted = all.filter(function (o) { var st = normalizeOrderStatus(o.status); return mode === 'ALL' ? st !== 'REJECTED' && st !== 'AWAITING' : st === 'DONE'; });
       var rej = all.filter(function (o) { return normalizeOrderStatus(o.status) === 'REJECTED'; }).length, pend = all.filter(function (o) { var st = normalizeOrderStatus(o.status); return st !== 'DONE' && st !== 'REJECTED'; }).length;
       var s = { n: counted.length, dn: 0, pn: 0, dAmt: 0, pAmt: 0, fees: 0, total: 0, off: 0, offN: 0 }, days = {};
       counted.forEach(function (o) { var f = feeOf(o), t = Number(o.total) || 0, k = dayKey(o.ts); var d = days[k] || (days[k] = { n: 0, dn: 0, pn: 0, fees: 0, total: 0 }); d.n++; d.total += t; d.fees += f; s.total += t; s.fees += f; if (offOf(o) > 0) { s.off += offOf(o); s.offN++; } if (o.type === 'DELIVERY') { s.dn++; s.dAmt += t; d.dn++; } else { s.pn++; s.pAmt += t; d.pn++; } });
@@ -1989,7 +2063,7 @@
           var st = normalizeOrderStatus(o.status);
           if (!o.ts) { o.ts = Date.now(); await fb('orders/' + encodeURIComponent(o.id), 'PATCH', { ts: o.ts }); changed = true; continue; }
           var day = dayKey(o.ts);
-          if ((day < t || forceAllDone) && (st === 'DONE' || st === 'REJECTED')) {
+          if ((day < t || forceAllDone) && (st === 'DONE' || st === 'REJECTED') && !needsRefund(o)) {
             await fb('archive/' + day + '/' + encodeURIComponent(o.id), 'PUT', Object.assign({}, o, { status: st }));
             await fb('orderTracking/' + encodeURIComponent(o.id), 'PATCH', { status: st, archivedDay: day, ts: Date.now() });
             await fb('orders/' + encodeURIComponent(o.id), 'DELETE');
