@@ -830,20 +830,90 @@
       opsPick.textContent = state.pickupOpen ? 'الاستلام من الفرع متاح (اضغط للإيقاف)' : 'الاستلام من الفرع مقفل الآن (اضغط للتفعيل)';
     }
 
+    // حساب دخول المندوب يُشتق من اسمه ورمزه. يجب أن تتطابق هذه الدوال بين الأدمن وبوابة المندوب
+    const latinDigits = s => String(s ?? '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x6F0);
+    function driverNameKey(name) { return latinDigits(name).normalize('NFKC').toLowerCase().replace(/[\u064B-\u0652\u0640\u200B-\u200F]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim(); }
+    async function driverEmail(name) {
+      const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(driverNameKey(name)));
+      return Array.from(new Uint8Array(h)).slice(0, 14).map(b => b.toString(16).padStart(2, '0')).join('') + '@driver.alrewaq.app';
+    }
+    const driverPassword = code => 'Rwq-' + latinDigits(code).trim();
+    async function authCall(action, body) {
+      const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${action}?key=${encodeURIComponent(FIREBASE_API_KEY)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true, ...body }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { const e = new Error((d.error && d.error.message) || 'HTTP ' + res.status); e.code = e.message.split(/[\s:]/)[0]; throw e; }
+      return d;
+    }
+    const DRIVER_AUTH_ERRORS = {
+      NAME_TAKEN: 'يوجد حساب بنفس الاسم ورمز مختلف. أضف المندوب باسم مميز (مثل: أحمد 2)',
+      TOO_MANY_ATTEMPTS_TRY_LATER: 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة',
+      OPERATION_NOT_ALLOWED: 'فعّل Email/Password من Firebase ← Authentication'
+    };
+    const driverAuthError = e => DRIVER_AUTH_ERRORS[e && e.code] || (e instanceof TypeError ? 'تعذر الاتصال بالإنترنت' : 'تعذر تفعيل دخول المندوب');
+    // ينشئ حساب دخول المندوب، أو يستخدم الموجود إذا كان بنفس الاسم والرمز
+    async function ensureDriverAccount(name, code) {
+      const cred = { email: await driverEmail(name), password: driverPassword(code) };
+      try { return await authCall('signUp', cred); }
+      catch (e) {
+        if (e.code !== 'EMAIL_EXISTS') throw e;
+        try { return await authCall('signInWithPassword', cred); }
+        catch (e2) { if (['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD'].includes(e2.code)) e2.code = 'NAME_TAKEN'; throw e2; }
+      }
+    }
+    // يفعّل دخول المناديب القدامى تلقائياً، ويربط طلباتهم بحساباتهم
+    const driverLinkErrors = {}, driverLinkRetryAt = {};
+    let linkingDrivers = false;
+    async function linkDrivers() {
+      if (linkingDrivers || !authSession || !remoteLoaded) return;
+      linkingDrivers = true;
+      const epoch = sessionEpoch; let changed = false;
+      try {
+        for (const d of (state.drivers || []).slice()) {
+          if (!d || !d.id || d.uid || !d.name || !String(d.code || '').trim() || (driverLinkRetryAt[d.id] || 0) > Date.now()) continue;
+          try {
+            const acc = await ensureDriverAccount(d.name, d.code);
+            if (epoch !== sessionEpoch) return;
+            if (state.drivers.some(x => x.uid === acc.localId && String(x.id) !== String(d.id))) throw Object.assign(new Error('NAME_TAKEN'), { code: 'NAME_TAKEN' });
+            if (!await fb(`drivers/${encodeURIComponent(d.id)}/name`, 'GET')) continue; // حُذف من جهاز آخر
+            await fb(`drivers/${encodeURIComponent(d.id)}`, 'PATCH', { uid: acc.localId });
+            const cur = state.drivers.find(x => String(x.id) === String(d.id)); if (cur) cur.uid = acc.localId;
+            delete driverLinkErrors[d.id];
+          } catch (e) { driverLinkErrors[d.id] = driverAuthError(e); driverLinkRetryAt[d.id] = Date.now() + 300000; }
+          changed = true;
+        }
+        for (const o of (state.orders || []).slice()) {
+          const drv = o && o.assignedDriverId && state.drivers.find(d => String(d.id) === String(o.assignedDriverId));
+          if (!drv || !drv.uid || o.driverUid === drv.uid || busyOrderIds.has(String(o.id))) continue;
+          await withOrderWrite(async () => {
+            const live = await fb(`orders/${encodeURIComponent(o.id)}/assignedDriverId`, 'GET');
+            if (epoch !== sessionEpoch || String(live || '') !== String(drv.id)) return;
+            await fb(`orders/${encodeURIComponent(o.id)}/driverUid`, 'PUT', drv.uid); o.driverUid = drv.uid;
+          });
+        }
+      } catch (e) {} finally { linkingDrivers = false; }
+      if (changed && epoch === sessionEpoch) { cacheState(); renderDrivers(); }
+    }
+
     function driversToObj() { const out = {}; (state.drivers || []).forEach(d => { if (d && d.id) out[d.id] = d; }); return out; }
 
     async function handleAddDriver(e) {
       e.preventDefault();
       const name = document.getElementById('driverName').value.trim();
-      const code = document.getElementById('driverCode').value.trim();
+      const code = latinDigits(document.getElementById('driverCode').value).trim();
       const phone = document.getElementById('driverPhone').value.trim();
       if (!name || !code) return;
-      if ((state.drivers || []).some(d => d && String(d.code).trim() === code)) {
+      if ((state.drivers || []).some(d => d && driverNameKey(d.name) === driverNameKey(name))) {
+        toast('يوجد مندوب بنفس الاسم. اكتب اسماً مميزاً (مثل: أحمد 2)');
+        return;
+      }
+      if ((state.drivers || []).some(d => d && latinDigits(d.code).trim() === code)) {
         toast('رمز الدخول (PIN) مستخدم بالفعل لمندوب آخر');
         return;
       }
       const driver = { id: 'drv-' + Date.now(), name, code, phone, available: true, active: true };
       const form = e.target;
+      if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return; }
+      try { driver.uid = (await ensureDriverAccount(name, code)).localId; } catch (err) { toast(driverAuthError(err)); return; }
       if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(driver.id)}`, 'PATCH', driver), 'تعذر حفظ المندوب في السحابة')) return;
       state.drivers.push(driver); form.reset();
       cacheState(); renderDrivers(); renderOrders();
@@ -860,13 +930,24 @@
     async function editDriverCode(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
       const newCode = prompt(`رمز الدخول الجديد للمندوب ${drv.name}:`, drv.code || ''); if (!newCode || !newCode.trim()) return;
-      const trimmed = newCode.trim();
-      if ((state.drivers || []).some(d => d && String(d.id) !== String(driverId) && String(d.code).trim() === trimmed)) {
+      const trimmed = latinDigits(newCode).trim();
+      if ((state.drivers || []).some(d => d && String(d.id) !== String(driverId) && latinDigits(d.code).trim() === trimmed)) {
         toast('هذا الرمز مستخدم لمندوب آخر، اختر رمزاً مختلفاً');
         return;
       }
-      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { code: trimmed }), 'تعذر تحديث رمز الدخول')) return;
-      drv.code = trimmed;
+      if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return; }
+      const patch = { code: trimmed }; let changedAcc = null;
+      try {
+        if (drv.uid) {
+          const cur = await authCall('signInWithPassword', { email: await driverEmail(drv.name), password: driverPassword(drv.code) });
+          changedAcc = await authCall('update', { idToken: cur.idToken, password: driverPassword(trimmed) });
+        } else patch.uid = (await ensureDriverAccount(drv.name, trimmed)).localId;
+      } catch (err) { toast('لم يتغير الرمز: ' + driverAuthError(err)); return; }
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', patch), 'تعذر تحديث رمز الدخول')) {
+        if (changedAcc) await authCall('update', { idToken: changedAcc.idToken, password: driverPassword(drv.code) }).catch(() => {});
+        return;
+      }
+      Object.assign(state.drivers.find(d => String(d.id) === String(driverId)) || drv, patch); delete driverLinkErrors[drv.id];
       cacheState(); renderDrivers(); renderOrders();
       toast('تم تحديث رمز الدخول');
     }
@@ -876,6 +957,7 @@
       state.drivers = state.drivers.filter(d => String(d.id) !== String(driverId));
       cacheState(); renderDrivers(); renderOrders();
       toast('تم حذف المندوب');
+      if (drv.uid) try { const acc = await authCall('signInWithPassword', { email: await driverEmail(drv.name), password: driverPassword(drv.code) }); await authCall('delete', { idToken: acc.idToken }); } catch (e) {}
     }
     function renderDrivers() {
       const navCount = document.getElementById('driversNavCount'); if (navCount) navCount.textContent = String((state.drivers || []).length);
@@ -884,7 +966,7 @@
       tbody.innerHTML = state.drivers.map(d => {
         const isAvail = d.available !== false && d.active !== false;
         const id = escapeHtml(d.id);
-        return `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td><code>${escapeHtml(d.code)}</code></td><td>${escapeHtml(d.phone || '-')}</td><td><span class="badge" style="background:${isAvail ? '#e3f5ea' : '#fdeaea'}; color:${isAvail ? '#1f7a3e' : '#b3261e'};">${isAvail ? 'متاح' : 'مقفل'}</span></td><td><div style="display:flex; gap:6px; flex-wrap:wrap;"><button class="btn-sm ${isAvail ? 'btn-warning' : 'btn-success'}" type="button" data-drv-action="toggle" data-drv-id="${id}">${isAvail ? 'إقفال (غير متاح)' : 'فتح (متاح)'}</button><button class="btn-secondary btn-sm" type="button" data-drv-action="code" data-drv-id="${id}">تغيير الرمز</button><button class="btn-danger btn-sm" type="button" data-drv-action="delete" data-drv-id="${id}">حذف</button></div></td></tr>`;
+        return `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td><code>${escapeHtml(d.code)}</code></td><td>${escapeHtml(d.phone || '-')}</td><td><span class="badge" style="background:${isAvail ? '#e3f5ea' : '#fdeaea'}; color:${isAvail ? '#1f7a3e' : '#b3261e'};">${isAvail ? 'متاح' : 'مقفل'}</span>${d.uid ? '' : `<br><small style="color:#b3261e;">${escapeHtml(driverLinkErrors[d.id] || 'جاري تفعيل الدخول...')}</small>`}</td><td><div style="display:flex; gap:6px; flex-wrap:wrap;"><button class="btn-sm ${isAvail ? 'btn-warning' : 'btn-success'}" type="button" data-drv-action="toggle" data-drv-id="${id}">${isAvail ? 'إقفال (غير متاح)' : 'فتح (متاح)'}</button><button class="btn-secondary btn-sm" type="button" data-drv-action="code" data-drv-id="${id}">تغيير الرمز</button><button class="btn-danger btn-sm" type="button" data-drv-action="delete" data-drv-id="${id}">حذف</button></div></td></tr>`;
       }).join('');
     }
     document.getElementById('driversTableBody').addEventListener('click', (e) => {
@@ -1499,7 +1581,7 @@
           if (epoch !== sessionEpoch) return;
           if (ordersFresh()) { applyRemoteOrders(orders); renderOrders(); }
         }
-        clearSessionAlert();
+        clearSessionAlert(); linkDrivers();
         if (!isAnyFormEditing()) setStatus(`مزامنة مجزأة ومؤمّنة (${authSession.email}) — ${nowLabel()}`, '#1f7a3e');
         if (showMessage) toast(needFull ? 'تمت المزامنة' : 'تم تحديث الطلبات — بقية البيانات تُحدّث بعد انتهاء التعديل');
       } catch (e) {
