@@ -67,6 +67,7 @@
     .orders-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; align-items:start; } .col-empty { border:2px dashed #dfd0cd; border-radius:18px; padding:26px 10px; text-align:center; color:var(--mut); font-size:14px; }
     @media (min-width:1100px) { .board { grid-template-columns:repeat(3,1fr); align-items:start; gap:16px; } .board .orders-grid { grid-template-columns:1fr; } }
     .order-card { background:#fff; border-radius:18px; padding:16px; } .order-card.new-order { box-shadow:0 0 0 3px var(--m); } .order-card.rejected-order { opacity:.75; }
+    .cp-items { background:var(--soft); border-radius:16px; padding:14px; margin-top:14px; max-height:420px; overflow-y:auto; } .cp-items[hidden] { display:none; } .cp-items .cp-cat { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:14px 0 8px; } .cp-items .cp-cat:first-child { margin-top:0; } .cp-items .comp-check,.cp-items .cp-cat button { background:#fff; }
     .o-off { display:flex; justify-content:space-between; gap:8px; color:var(--ok); font-weight:500; margin:0 2px 10px; }
     .o-warn { background:#b3261e; color:#fff; border-radius:14px; padding:12px 14px; margin:12px 0; display:grid; gap:4px; } .o-warn strong { font-size:16px; } .o-warn small { color:#ffe3df; font-size:13px; }
     .o-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .o-num { font:700 21px/1.3 var(--head); } .o-top .ago { margin-inline-start:auto; font-size:13px; color:var(--mut); } .ago.late { color:var(--bad); font-weight:700; }
@@ -338,10 +339,11 @@
             <div><label for="cpCode">الكود</label><input id="cpCode" type="text" dir="auto" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="RWAQ10" required /></div>
             <div><label for="cpType">نوع الخصم</label><select id="cpType" onchange="renderCouponPreview()"><option value="PERCENT">نسبة بالمية (%)</option><option value="FIXED">مبلغ بالريال</option></select></div>
             <div><label for="cpValue" id="cpValueLabel">كم بالمية؟</label><input id="cpValue" type="number" inputmode="decimal" step="any" min="0" dir="ltr" required /></div>
-            <div><label for="cpTarget">الخصم على</label><select id="cpTarget" onchange="renderCouponPreview()"><option value="TOTAL">الفاتورة كاملة</option><option value="DELIVERY">التوصيل فقط</option></select></div>
+            <div><label for="cpTarget">الخصم على</label><select id="cpTarget" onchange="onCouponTarget()"><option value="TOTAL">الفاتورة كاملة مع التوصيل</option><option value="ALL_ITEMS">كل الأصناف بدون التوصيل</option><option value="SOME_ITEMS">أصناف محددة أختارها</option><option value="DELIVERY">التوصيل فقط</option></select></div>
+            <div><label for="cpStart">يبدأ الخصم يوم</label><input id="cpStart" type="date" required /></div>
+            <div><label for="cpEnd">ينتهي الخصم يوم</label><input id="cpEnd" type="date" required /></div>
             <div><label for="cpMin">أقل طلب بالريال (اختياري)</label><input id="cpMin" type="number" inputmode="decimal" step="any" min="0" dir="ltr" placeholder="بدون حد" /></div>
-            <div><label for="cpEnd">آخر يوم للكود (اختياري)</label><input id="cpEnd" type="date" /></div>
-          </div><p class="hint" id="cpPreview" role="status" style="margin:14px 0 0;"></p>
+          </div><div id="cpItemsBox" class="cp-items" hidden></div><p class="hint" id="cpPreview" role="status" style="margin:14px 0 0;"></p>
           <div class="actions-row"><button id="cpSaveBtn" class="btn-primary" type="submit">إضافة الكود</button><button id="cpCancelBtn" class="btn-secondary" type="button" onclick="resetCouponForm()" hidden>إلغاء التعديل</button></div></form>
         </div>
         <div class="card"><h2>أكواد الخصم</h2><div class="tiles" id="couponsList"></div></div>
@@ -1104,6 +1106,7 @@
     function auditOrder(ord) {
       if (!ord || ord.isDemo || normalizeOrderStatus(ord.status) !== 'NEW') return [];
       const problems = [], kitchen = [], label = c => String((c && typeof c === 'object' ? c.label : c) || '').trim();
+      const lines = [];
       let expected = 0, unknown = 0;
       String(ord.itemsSummary || '').split('\n').map(l => l.replace(/^[•\-*]\s*/, '').trim()).filter(Boolean).forEach(line => {
         const rest = line.replace(/\s*\[ملاحظة:\s*(.*?)\]\s*$/, ''), m = rest.match(/^(\d+)\s*[x×]\s+(.+)$/i), text = m ? m[2].trim() : '', qty = m ? Number(m[1]) : 0;
@@ -1124,7 +1127,7 @@
           if (picked.length < (Number(g.minSelect) || 0)) ok = false;
           if (picked.length) kitchen.push(picked.map(i => label(ch[i])).join('، '));
         });
-        if (!ok || left.length) unknown++; else expected += price * qty;
+        if (!ok || left.length) unknown++; else { expected += price * qty; lines.push({ id: item.id, amount: price * qty }); }
       });
       const sent = Number(ord.subtotal ?? (Number(ord.total) || 0) + (Number(ord.discount) || 0) - (Number(ord.deliveryFee) || 0)) || 0;
       if (unknown || !kitchen.length) problems.push('فيه أصناف أو خيارات ما تطابق المنيو الحالي، احسب السعر بنفسك');
@@ -1142,53 +1145,66 @@
           if (Number.isFinite(fee) && (Number(ord.deliveryFee) || 0) < fee - 0.01) problems.push(`رسوم التوصيل المفروض ${fee} ر.س (${km.toFixed(1)} كم)، والطلب واصل بـ ${Number(ord.deliveryFee) || 0} ر.س`);
         }
       }
-      const badCoupon = auditCoupon(ord); if (badCoupon) problems.push(badCoupon);
+      const badCoupon = unknown ? '' : auditCoupon(ord, lines); if (badCoupon) problems.push(badCoupon);
       return problems;
     }
     // حساب كود الخصم: يجب أن يبقى مطابقاً بين موقع العميل ولوحة التحكم
     const round2 = n => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
     function couponKey(s) { return String(s || '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660).replace(/\s+/g, '').toUpperCase(); }
-    function couponAmount(c, subTotal, fee) {
-      const base = c.target === 'DELIVERY' ? fee : subTotal + fee, v = Math.max(0, Number(c.value) || 0);
+    // lines: أصناف الطلب [{ id, amount }]، وخصم الأصناف المحددة ينحسب عليها فقط
+    function couponAmount(c, lines, fee) {
+      const sum = lines.reduce((s, l) => s + (c.target === 'ITEMS' && Array.isArray(c.items) && !c.items.includes(l.id) ? 0 : l.amount), 0);
+      const base = c.target === 'DELIVERY' ? fee : c.target === 'ITEMS' ? sum : sum + fee, v = Math.max(0, Number(c.value) || 0);
       return round2(Math.min(base, c.type === 'PERCENT' ? base * Math.min(v, 100) / 100 : v));
     }
-    function couponText(c) { return `خصم ${Number(c.value) || 0}${c.type === 'PERCENT' ? '%' : ' ر.س'} ${c.target === 'DELIVERY' ? 'على التوصيل فقط' : 'على الفاتورة كاملة'}`; }
-    function auditCoupon(ord) {
+    function couponText(c) { return `خصم ${Number(c.value) || 0}${c.type === 'PERCENT' ? '%' : ' ر.س'} ${c.target === 'DELIVERY' ? 'على التوصيل فقط' : c.target !== 'ITEMS' ? 'على الفاتورة كاملة مع التوصيل' : c.items ? 'على أصناف محددة' : 'على كل الأصناف بدون التوصيل'}`; }
+    function couponDay(ts) { return new Date(Number(ts)).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'); }
+    function auditCoupon(ord, lines) {
       const got = Number(ord.discount) || 0; if (got <= 0) return '';
       const code = couponKey(ord.coupon && ord.coupon.code), c = code && (state.coupons || {})[code], sub = Number(ord.subtotal) || 0, fee = Number(ord.deliveryFee) || 0, when = Number(ord.ts) || Date.now();
       if (!c) return `الطلب فيه خصم ${got} ر.س بكود غير موجود عندك (${code || 'بدون كود'})`;
       if (c.active === false) return `كود الخصم ${code} متوقف، والطلب فيه خصم ${got} ر.س`;
+      if (Number(c.startsAt) && when < Number(c.startsAt) - 60000) return `كود الخصم ${code} ما بدأ للحين، والطلب فيه خصم ${got} ر.س`;
       if (Number(c.expiresAt) && when > Number(c.expiresAt) + 60000) return `كود الخصم ${code} منتهي، والطلب فيه خصم ${got} ر.س`;
       if (sub < (Number(c.minOrder) || 0)) return `كود الخصم ${code} يبدأ من طلب بـ ${Number(c.minOrder)} ر.س`;
-      const max = couponAmount(c, sub, fee);
+      const max = couponAmount(c, lines, fee);
       return got > max + 0.01 ? `خصم كود ${code} المفروض ${max} ر.س، والطلب واصل بخصم ${got} ر.س` : '';
     }
-    let editingCoupon = null;
+    let editingCoupon = null, cpPicked = new Set();
+    const isoDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    function renderCouponItems() {
+      const box = document.getElementById('cpItemsBox'); box.hidden = document.getElementById('cpTarget').value !== 'SOME_ITEMS'; if (box.hidden) return;
+      const cats = getSortedCategories(), known = new Set(cats.map(c => c.id)), groups = [...cats, { id: null, name: 'بدون تصنيف' }].map(c => [c, state.items.filter(i => i && (c.id === null ? !known.has(i.categoryId) : i.categoryId === c.id))]).filter(g => g[1].length);
+      box.innerHTML = groups.map(([c, items], gi) => `<div class="cp-cat"><strong>${escapeHtml(c.name)}</strong><button type="button" class="btn-secondary btn-sm" data-cp-all="${escapeHtml(items.map(i => i.id).join('|'))}">${items.every(i => cpPicked.has(i.id)) ? 'إلغاء الكل' : 'اختيار الكل'}</button></div><div class="comp-selector">${items.map(i => `<label class="comp-check"><input type="checkbox" value="${escapeHtml(i.id)}" ${cpPicked.has(i.id) ? 'checked' : ''} /><span>${escapeHtml(i.name)}</span></label>`).join('')}</div>`).join('') || '<div class="hint">المنيو فاضي</div>';
+    }
     function readCouponForm() {
-      const el = id => document.getElementById(id), end = el('cpEnd').value;
-      const c = { type: el('cpType').value, value: Number(el('cpValue').value), target: el('cpTarget').value, active: true };
+      const el = id => document.getElementById(id), start = el('cpStart').value, end = el('cpEnd').value, t = el('cpTarget').value;
+      const c = { type: el('cpType').value, value: Number(el('cpValue').value), target: t.endsWith('_ITEMS') ? 'ITEMS' : t, active: true };
+      if (t === 'SOME_ITEMS') c.items = state.items.filter(i => i && cpPicked.has(i.id)).map(i => i.id);
       if (Number(el('cpMin').value) > 0) c.minOrder = Number(el('cpMin').value);
+      if (start) c.startsAt = new Date(start + 'T00:00:00').getTime();
       if (end) c.expiresAt = new Date(end + 'T23:59:59').getTime();
       return c;
     }
     function renderCouponPreview() {
-      const c = readCouponForm(), pct = c.type === 'PERCENT';
+      const c = readCouponForm(), pct = c.type === 'PERCENT', some = Boolean(c.items), pay = round2(100 - couponAmount({ ...c, items: null }, [{ amount: 80 }], 20));
       document.getElementById('cpValueLabel').textContent = pct ? 'كم بالمية؟' : 'كم ريال؟';
-      document.getElementById('cpPreview').textContent = c.value > 0 ? `مثال: طلب بـ 80 ر.س وتوصيله 20 ر.س، يدفع العميل ${round2(100 - couponAmount(c, 80, 20))} ر.س بدل 100 ر.س.` : '';
+      document.getElementById('cpPreview').textContent = (some ? `اخترت ${c.items.length} من ${state.items.length} صنف. ` : '') + (c.value > 0 ? `مثال: طلب بـ 80 ر.س${some ? ' كله من الأصناف المختارة' : ''} وتوصيله 20 ر.س، يدفع العميل ${pay} ر.س بدل 100 ر.س.${pct ? '' : ' الخصم مرة وحدة على الطلب، مو على كل حبة.'}` : '');
     }
+    function onCouponTarget() { renderCouponItems(); renderCouponPreview(); }
     function resetCouponForm() {
       editingCoupon = null; document.getElementById('couponForm').reset(); document.getElementById('cpCode').disabled = false;
       document.getElementById('couponFormTitle').textContent = 'إضافة كود خصم'; document.getElementById('cpSaveBtn').textContent = 'إضافة الكود';
-      document.getElementById('cpCancelBtn').hidden = true; renderCouponPreview();
+      document.getElementById('cpCancelBtn').hidden = true; cpPicked = new Set(); document.getElementById('cpStart').value = isoDay(Date.now()); onCouponTarget();
     }
     function editCoupon(code) {
       const c = (state.coupons || {})[code]; if (!c) return;
-      const el = id => document.getElementById(id), d = Number(c.expiresAt) ? new Date(Number(c.expiresAt)) : null;
+      const el = id => document.getElementById(id);
       editingCoupon = code; el('cpCode').value = code; el('cpCode').disabled = true;
-      el('cpType').value = c.type; el('cpValue').value = c.value; el('cpTarget').value = c.target; el('cpMin').value = c.minOrder || '';
-      el('cpEnd').value = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
+      el('cpType').value = c.type; el('cpValue').value = c.value; el('cpTarget').value = c.target !== 'ITEMS' ? c.target : c.items ? 'SOME_ITEMS' : 'ALL_ITEMS'; cpPicked = new Set(toArr(c.items)); el('cpMin').value = c.minOrder || '';
+      el('cpStart').value = c.startsAt ? isoDay(Number(c.startsAt)) : ''; el('cpEnd').value = c.expiresAt ? isoDay(Number(c.expiresAt)) : '';
       el('couponFormTitle').textContent = `تعديل الكود ${code}`; el('cpSaveBtn').textContent = 'حفظ التعديل'; el('cpCancelBtn').hidden = false;
-      renderCouponPreview(); window.scrollTo(0, 0);
+      onCouponTarget(); window.scrollTo(0, 0);
     }
     async function putCoupon(code, c) {
       return cloudWrite(async () => { await fb('coupons/' + encodeURIComponent(code), c ? 'PUT' : 'DELETE', c || undefined); const next = { ...(state.coupons || {}) }; if (c) next[code] = c; else delete next[code]; state.coupons = next; }, 'تعذر حفظ كود الخصم');
@@ -1199,7 +1215,10 @@
       if (!/^[\p{L}\p{N}_-]{3,20}$/u.test(code)) { alert('الكود لازم يكون من 3 إلى 20 حرف أو رقم، بدون رموز'); return; }
       if (!(c.value > 0)) { alert('اكتب قيمة الخصم'); return; }
       if (c.type === 'PERCENT' && c.value > 100) { alert('النسبة ما تزيد عن 100%'); return; }
-      if (c.expiresAt && c.expiresAt < Date.now()) { alert('آخر يوم للكود قد فات، اختر تاريخ جاي'); return; }
+      if (c.items && !c.items.length) { alert('اختر صنف واحد على الأقل'); return; }
+      if (!c.startsAt || !c.expiresAt) { alert('حدد يوم بداية الخصم ويوم نهايته'); return; }
+      if (c.expiresAt < c.startsAt) { alert('يوم النهاية لازم يكون بعد يوم البداية أو نفسه'); return; }
+      if (c.expiresAt < Date.now()) { alert('يوم النهاية قد فات، اختر يوم جاي'); return; }
       if (old && !editingCoupon && !confirm(`الكود ${code} موجود من قبل (${couponText(old)}). تبي تستبدله؟`)) return;
       if (editingCoupon && old) c.active = old.active !== false;
       c.ts = Date.now(); btn.disabled = true;
@@ -1220,14 +1239,21 @@
     function renderCoupons() {
       const list = Object.entries(state.coupons || {}).filter(([, c]) => c && typeof c === 'object').sort((a, b) => (Number(b[1].ts) || 0) - (Number(a[1].ts) || 0));
       document.getElementById('couponsList').innerHTML = list.length ? list.map(([code, c]) => {
-        const used = state.orders.filter(o => !o.isDemo && o.coupon && couponKey(o.coupon.code) === code && normalizeOrderStatus(o.status) !== 'REJECTED'), expired = Number(c.expiresAt) && Date.now() > Number(c.expiresAt), on = c.active !== false, key = escapeJs(code);
-        return `<div class="drv-card"><div class="drv-top"><div><strong dir="auto" style="font:700 19px/1.4 var(--head);">${escapeHtml(code)}</strong></div><span class="badge ${on && !expired ? 'b-ok' : 'b-bad'}">${expired ? 'منتهي' : on ? 'شغال' : 'متوقف'}</span></div>
+        const used = state.orders.filter(o => !o.isDemo && o.coupon && couponKey(o.coupon.code) === code && normalizeOrderStatus(o.status) !== 'REJECTED'), expired = Number(c.expiresAt) && Date.now() > Number(c.expiresAt), soon = Number(c.startsAt) && Date.now() < Number(c.startsAt), names = c.items ? state.items.filter(i => i && c.items.includes(i.id)).map(i => i.name) : [], on = c.active !== false, key = escapeJs(code);
+        return `<div class="drv-card"><div class="drv-top"><div><strong dir="auto" style="font:700 19px/1.4 var(--head);">${escapeHtml(code)}</strong></div><span class="badge ${!on || expired ? 'b-bad' : soon ? 'badge-pickup' : 'b-ok'}">${expired ? 'منتهي' : !on ? 'متوقف' : soon ? 'ما بدأ' : 'شغال'}</span></div>
           <p style="margin:8px 0 4px; font-weight:500;">${escapeHtml(couponText(c))}</p>
-          <div class="hint">${Number(c.minOrder) > 0 ? `أقل طلب ${Number(c.minOrder)} ر.س<br>` : ''}${Number(c.expiresAt) ? `آخر يوم ${escapeHtml(new Date(Number(c.expiresAt)).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn'))}<br>` : ''}${used.length ? `استُخدم في ${used.length} طلب، بخصم ${round2(used.reduce((s, o) => s + (Number(o.discount) || 0), 0))} ر.س (بدون المؤرشفة)` : 'ما استُخدم للحين'}</div>
+          ${c.items ? `<div style="font-size:14px; margin-bottom:4px;">${escapeHtml(names.slice(0, 5).join('، ') || 'الأصناف المختارة انحذفت من المنيو')}${names.length > 5 ? ` و${names.length - 5} غيرها` : ''}</div>` : ''}
+          <div class="hint">${Number(c.minOrder) > 0 ? `أقل طلب ${Number(c.minOrder)} ر.س<br>` : ''}${Number(c.startsAt) ? `من ${escapeHtml(couponDay(c.startsAt))} إلى ${escapeHtml(couponDay(c.expiresAt))}<br>` : ''}${used.length ? `استُخدم في ${used.length} طلب، بخصم ${round2(used.reduce((s, o) => s + (Number(o.discount) || 0), 0))} ر.س (بدون المؤرشفة)` : 'ما استُخدم للحين'}</div>
           <div class="o-act"><button class="${on ? 'btn-secondary' : 'btn-success'} btn-sm" type="button" onclick="toggleCoupon('${key}')">${on ? 'إيقاف' : 'تشغيل'}</button><button class="btn-secondary btn-sm" type="button" onclick="editCoupon('${key}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteCoupon('${key}')">حذف</button></div></div>`;
       }).join('') : '<div class="hint">ما فيه أكواد للحين. أضف أول كود من فوق.</div>';
     }
     document.getElementById('cpValue').addEventListener('input', renderCouponPreview);
+    document.getElementById('cpItemsBox').addEventListener('change', e => { if (e.target.checked) cpPicked.add(e.target.value); else cpPicked.delete(e.target.value); onCouponTarget(); });
+    document.getElementById('cpItemsBox').addEventListener('click', e => {
+      const b = e.target.closest('[data-cp-all]'); if (!b) return;
+      const ids = b.dataset.cpAll.split('|'), all = ids.every(i => cpPicked.has(i)); ids.forEach(i => all ? cpPicked.delete(i) : cpPicked.add(i)); onCouponTarget();
+    });
+    resetCouponForm();
     async function rejectOrder(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (!confirm(`رفض الطلب #${ord.displayId || ord.id}؟ سيظهر للعميل أنه مرفوض.`)) return;
