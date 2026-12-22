@@ -68,6 +68,7 @@
     @media (min-width:1100px) { .board { grid-template-columns:repeat(3,1fr); align-items:start; gap:16px; } .board .orders-grid { grid-template-columns:1fr; } }
     .order-card { background:#fff; border-radius:18px; padding:16px; } .order-card.new-order { box-shadow:0 0 0 3px var(--m); } .order-card.rejected-order { opacity:.75; }
     .cp-items { background:var(--soft); border-radius:16px; padding:14px; margin-top:14px; max-height:420px; overflow-y:auto; } .cp-items[hidden] { display:none; } .cp-items .cp-cat { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:14px 0 8px; } .cp-items .cp-cat:first-child { margin-top:0; } .cp-items .comp-check,.cp-items .cp-cat button { background:#fff; }
+    .o-warn[hidden] { display:none; }
     .o-off { display:flex; justify-content:space-between; gap:8px; color:var(--ok); font-weight:500; margin:0 2px 10px; }
     .o-warn { background:#b3261e; color:#fff; border-radius:14px; padding:12px 14px; margin:12px 0; display:grid; gap:4px; } .o-warn strong { font-size:16px; } .o-warn small { color:#ffe3df; font-size:13px; }
     .o-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .o-num { font:700 21px/1.3 var(--head); } .o-top .ago { margin-inline-start:auto; font-size:13px; color:var(--mut); } .ago.late { color:var(--bad); font-weight:700; }
@@ -231,6 +232,7 @@
           <div class="head-row">
             <h2>الأصناف (<span id="itemsCount">0</span>)</h2>
             <div style="display:flex; gap:8px; flex-wrap:wrap;"><select id="filterCategory" aria-label="التصنيف" style="width:190px;" onchange="renderItems()"><option value="ALL">كل التصنيفات</option></select><button type="button" class="btn-primary" onclick="openNewItem()">إضافة صنف</button></div>
+            <div id="heavyImages" class="o-warn" style="flex-basis:100%; margin:0;" hidden><strong>صور المنيو ثقيلة</strong><span id="heavyImagesText"></span><button type="button" class="btn-secondary" style="justify-self:start; margin-top:6px;" onclick="shrinkMenuImages(this)">تخفيف الصور</button></div>
           </div>
           <div class="items" id="itemsTableBody"></div>
         </div>
@@ -393,7 +395,7 @@
     const ITEMS_AS_OBJECT = true;
 
     let authSession = null;
-    let localRev = 0, syncing = false, remoteLoaded = false, liteCache = false, itemsFormatOk = false, lastSeenRev = null, lastFullSync = 0;
+    let localRev = 0, syncing = false, remoteLoaded = false, liteCache = false, itemsFormatOk = false, lastSeenRev = null, lastFullSync = 0, lastItemsSync = 0;
     let audioCtx = null, refreshPromise = null, sessionAlertActive = false, sessionRing = false, sessionEpoch = 0, accessDenied = false;
     let pendingOrderWrites = 0, orderWriteSeq = 0;
     const busyOrderIds = new Set(), mutedOrderIds = new Set(), pendingAssign = new Map();
@@ -1624,6 +1626,37 @@
       reader.readAsDataURL(f);
     }
 
+    // الصور الثقيلة تتحمل مع كل زيارة لموقع العميل فتبطئه وترفع فاتورة Firebase
+    const HEAVY_IMAGE = 75000;
+    function heavyItems() { return state.items.filter(i => i && String(i.image || '').startsWith('data:image') && i.image.length > HEAVY_IMAGE && !i.imgLite); }
+    function renderHeavyImages() {
+      const h = heavyItems(); document.getElementById('heavyImages').hidden = !h.length || !remoteLoaded;
+      document.getElementById('heavyImagesText').textContent = `${h.length} صور حجمها كبير وتبطئ الموقع على العميل. خففها بضغطة، والشكل يبقى نفسه تقريباً.`;
+    }
+    function shrinkImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image(); img.onerror = () => reject(new Error('image'));
+        img.onload = () => {
+          const k = Math.min(1, 720 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); resolve(c.toDataURL('image/jpeg', 0.72));
+        };
+        img.src = src;
+      });
+    }
+    async function shrinkMenuImages(btn) {
+      if (!itemsFormatOk) { toast('انتظر حتى يكتمل تحميل المنيو ثم أعد المحاولة'); return; }
+      btn.disabled = true; let before = 0, after = 0, failed = 0;
+      for (const it of heavyItems()) {
+        try {
+          const small = await shrinkImage(it.image), image = small.length < it.image.length ? small : it.image, size = it.image.length;
+          if (!await cloudWrite(() => fb('items/' + encodeURIComponent(it.id), 'PATCH', { image, imgLite: true }), 'تعذر حفظ الصورة')) { failed++; break; }
+          const live = state.items.find(x => x.id === it.id); if (live) { live.image = image; live.imgLite = true; }
+          before += size; after += image.length;
+        } catch (e) { failed++; }
+      }
+      btn.disabled = false; renderItems();
+      if (before) toast(`تم تخفيف الصور من ${(before / 1e6).toFixed(1)} إلى ${(after / 1e6).toFixed(1)} ميجا${failed ? '، وبقي بعضها: أعد المحاولة' : ''}`); else if (failed) toast('تعذر تخفيف الصور، أعد المحاولة');
+    }
     function normalizeChoice(ch) { return typeof ch === 'string' ? { label: ch, price: 0 } : { label: ch.label || '', price: Number(ch.price) || 0 }; }
     function addPresetGroup(presetType) {
       const presets = {
@@ -1690,7 +1723,7 @@
     function resetItemForm() { document.getElementById('itemDrawer').classList.remove('open'); editingItemId = null; draftOptionGroups = []; draftItemImage = ''; document.getElementById('itemFormTitle').textContent = 'إضافة صنف جديد'; document.getElementById('itemForm').reset(); document.getElementById('itemAvailable').checked = true; document.getElementById('itemSubmitBtn').textContent = 'إضافة الصنف'; document.getElementById('itemCancelBtn').style.display = 'none'; showImagePreview(''); populateCategoryDropdowns(); renderComponentCheckboxes([]); renderOptionGroupsBuilder(); updateEditModeUI(); }
     function populateCategoryDropdowns() { const cats = getSortedCategories(), s = document.getElementById('itemCategory'), f = document.getElementById('filterCategory'); const sv = s.value, fv = f.value; s.innerHTML = cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); f.innerHTML = '<option value="ALL">كل التصنيفات</option>' + cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); if (cats.some(c => c.id === sv)) s.value = sv; if (cats.some(c => c.id === fv)) f.value = fv; }
     function renderCategories() { document.getElementById('categoriesContainer').innerHTML = getSortedCategories().map(cat => `<div class="cat-pill"><strong>${escapeHtml(cat.name)}</strong><span class="badge">${state.items.filter(i => i.categoryId === cat.id).length} صنف</span><button class="btn-secondary btn-sm" type="button" onclick="editCategory('${escapeJs(cat.id)}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteCategory('${escapeJs(cat.id)}')">حذف</button></div>`).join(''); }
-    function renderItems() {
+    function renderItems() { renderHeavyImages();
       const fv = document.getElementById('filterCategory').value, list = fv === 'ALL' ? state.items : state.items.filter(i => i.categoryId === fv);
       document.getElementById('itemsCount').textContent = list.length;
       document.getElementById('itemsTableBody').innerHTML = list.map(item => {
@@ -1748,9 +1781,10 @@
       isFirstCloudSync = false;
       cacheState(); refreshAlarm();
     }
-    async function fetchSegmentedSections() {
+    // withItems=false: المنيو بصوره كبير، فلا نعيد تنزيله ما دام رقم الإصدار لم يتغير
+    async function fetchSegmentedSections(withItems = true) {
       const paths = ['storeOpen', 'deliveryOpen', 'pickupOpen', 'autoPrintOnAccept', 'soundAlertEnabled', 'nextOrderSeq', 'branch', 'delivery', 'settings', 'categories', 'subItems', 'items', 'districts', 'orders', 'coupons', 'drivers'];
-      const results = await Promise.all(paths.map(async (p) => [p, await fb(p, 'GET')]));
+      const results = await Promise.all(paths.map(async (p) => [p, p === 'items' && !withItems ? state.items : await fb(p, 'GET')]));
       const out = {};
       results.forEach(([k, v]) => { out[k] = v; });
       return out;
@@ -1767,11 +1801,12 @@
         const cloudRev = await fb('meta/rev', 'GET');
         const needFull = !ordersOnly() && (showMessage || !remoteLoaded || cloudRev !== lastSeenRev || (Date.now() - lastFullSync > 120000));
         if (needFull) {
-          const { orders, ...data } = await fetchSegmentedSections();
+          const withItems = showMessage || !remoteLoaded || cloudRev !== lastSeenRev || Date.now() - lastItemsSync > 1800000;
+          const { orders, ...data } = await fetchSegmentedSections(withItems);
           if (epoch !== sessionEpoch) return;
           if (!orders && !Object.values(data).some(v => v !== null && v !== undefined)) { remoteLoaded = true; await pushStateToFirebase(); return; }
           if (localRev === startRev && !ordersOnly()) {
-            remoteLoaded = true; lastFullSync = Date.now(); lastSeenRev = cloudRev; itemsFormatOk = !Array.isArray(data.items);
+            remoteLoaded = true; lastFullSync = Date.now(); lastSeenRev = cloudRev; if (withItems) { itemsFormatOk = !Array.isArray(data.items); lastItemsSync = Date.now(); }
             mergeSnapshot(data); applyAutoSchedules();
             if (ordersFresh()) applyRemoteOrders(orders);
             if (!hasUnsavedDistrictEdits) renderAll(); else { renderOperationalButtons(); renderOrders(); renderDrivers(); }
