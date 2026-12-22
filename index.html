@@ -597,7 +597,7 @@
       authSession = null;
       writeStoredSession(null);
       // إيقاف أي مزامنة جارية ومسح بيانات العملاء من هذا الجهاز
-      sessionEpoch++; localRev++;
+      sessionEpoch++; localRev++; closeLive();
       remoteLoaded = false; liteCache = false; lastSeenRev = null; lastFullSync = 0; isFirstCloudSync = true;
       settingsDirty = branchDirty = hasUnsavedDistrictEdits = editModeActive = false;
       lastKnownOrderIds.clear(); mutedOrderIds.clear(); pendingAssign.clear(); printQueue = [];
@@ -1912,6 +1912,50 @@
       return out;
     }
 
+    // بث مباشر من Firebase: الطلب الجديد وحالة المندوب تصل خلال لحظة، والتحديث الدوري يبقى احتياطاً
+    const live = { orders: { pull: pullOrders }, drivers: { pull: pullDrivers } };
+    function closeLive() { Object.values(live).forEach(c => { clearTimeout(c.retry); c.retry = null; if (c.es) c.es.close(); c.es = null; c.dirty = false; }); }
+    async function openLive(key) {
+      const c = live[key], epoch = sessionEpoch;
+      if (c.es || c.opening || c.retry || !authSession || !remoteLoaded || typeof EventSource !== 'function') return;
+      c.opening = true;
+      const token = await refreshIdTokenIfNeeded(false).catch(() => null); c.opening = false;
+      if (!token || epoch !== sessionEpoch || c.es) return;
+      const es = c.es = new EventSource(`${FIREBASE_DB_URL}/${key}.json?auth=${encodeURIComponent(token)}`);
+      const seen = () => { c.at = Date.now(); }, changed = () => { if (c.es === es) { seen(); drainLive(c); } };
+      const drop = () => { if (c.es !== es) return; es.close(); c.es = null; c.retry = setTimeout(() => { c.retry = null; openLive(key); }, 5000); };
+      seen(); es.addEventListener('put', changed); es.addEventListener('patch', changed); es.addEventListener('keep-alive', seen);
+      es.addEventListener('auth_revoked', drop); es.addEventListener('cancel', drop); es.onerror = drop;
+    }
+    function checkLive() {
+      Object.entries(live).forEach(([key, c]) => { if (c.es && Date.now() - c.at > 75000) { c.es.close(); c.es = null; } openLive(key); });
+    }
+    async function drainLive(c) {
+      c.dirty = true; if (c.busy) return;
+      c.busy = true;
+      try { while (c.dirty && authSession) { c.dirty = false; if (!await c.pull()) { c.dirty = true; await new Promise(r => setTimeout(r, 250)); } } }
+      catch (e) {} finally { c.busy = false; }
+    }
+    // ترجع false إذا تزامنت مع كتابة على الطلبات، فتُعاد بعد لحظة
+    async function pullOrders() {
+      if (pendingOrderWrites) return false;
+      const seq = orderWriteSeq, epoch = sessionEpoch, raw = await fb('orders', 'GET');
+      if (epoch !== sessionEpoch) return true;
+      if (pendingOrderWrites || seq !== orderWriteSeq) return false;
+      orderWriteSeq++; // أي مزامنة بدأت قبل هذه اللحظة تحمل قائمة أقدم فلا تُطبَّق
+      applyRemoteOrders(raw); renderOrders(); watchPayments();
+      return true;
+    }
+    async function pullDrivers() {
+      const epoch = sessionEpoch, rev = localRev, raw = await fb('drivers', 'GET');
+      if (epoch !== sessionEpoch || rev !== localRev || !raw) return true;
+      let changed = false;
+      state.drivers.forEach(d => { const r = raw[d.id] || Object.values(raw).find(x => x && String(x.id) === String(d.id)); if (r && (r.available !== false) !== (d.available !== false)) { d.available = r.available !== false; changed = true; } });
+      if (changed) { cacheState(); renderDrivers(); renderOrders(); }
+      return true;
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && authSession) { closeLive(); checkLive(); syncNow(false); } });
+
     async function syncNow(showMessage = false) {
       if (!authSession || syncing) return;
       syncing = true;
@@ -1938,7 +1982,7 @@
           if (epoch !== sessionEpoch) return;
           if (ordersFresh()) { applyRemoteOrders(orders); renderOrders(); }
         }
-        clearSessionAlert(); linkDrivers(); if (!guardOkAt) guardTick();
+        clearSessionAlert(); checkLive(); linkDrivers(); if (!guardOkAt) guardTick();
         if (!isAnyFormEditing()) setStatus(`متصل، آخر تحديث ${nowLabel()}`, '#1f7a3e');
         if (showMessage) toast(needFull ? 'تمت المزامنة' : 'تم تحديث الطلبات — بقية البيانات تُحدّث بعد انتهاء التعديل');
       } catch (e) {
