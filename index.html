@@ -67,6 +67,7 @@
     .orders-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; align-items:start; } .col-empty { border:2px dashed #dfd0cd; border-radius:18px; padding:26px 10px; text-align:center; color:var(--mut); font-size:14px; }
     @media (min-width:1100px) { .board { grid-template-columns:repeat(3,1fr); align-items:start; gap:16px; } .board .orders-grid { grid-template-columns:1fr; } }
     .order-card { background:#fff; border-radius:18px; padding:16px; } .order-card.new-order { box-shadow:0 0 0 3px var(--m); } .order-card.rejected-order { opacity:.75; }
+    .o-warn { background:#b3261e; color:#fff; border-radius:14px; padding:12px 14px; margin:12px 0; display:grid; gap:4px; } .o-warn strong { font-size:16px; } .o-warn small { color:#ffe3df; font-size:13px; }
     .o-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .o-num { font:700 21px/1.3 var(--head); } .o-top .ago { margin-inline-start:auto; font-size:13px; color:var(--mut); } .ago.late { color:var(--bad); font-weight:700; }
     .o-who { display:flex; align-items:center; gap:10px; margin-top:10px; } .o-who > div { flex:1; line-height:1.45; } .o-who strong { display:block; } .o-who .hint { display:block; overflow-wrap:anywhere; }
     .ic { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:var(--soft); color:var(--m); flex:none; }
@@ -1065,7 +1066,7 @@
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (!ord.isDemo) {
         const sub = Number(ord.subtotal), fee = Number(ord.deliveryFee) || 0, tot = Number(ord.total) || 0;
-        const problems = [];
+        const problems = auditOrder(ord);
         if (tot <= 0) problems.push('الإجمالي 0 أو غير محدد');
         if (Number.isFinite(sub) && Math.abs(sub + fee - tot) > 0.01) problems.push(`الإجمالي (${tot}) لا يطابق الأصناف + التوصيل (${sub + fee})`);
         if (!/الدفع\s*:/.test(String(ord.customer || ''))) problems.push('طريقة الدفع غير واضحة');
@@ -1079,6 +1080,51 @@
     function isUnverifiedOnlinePayment(ord) {
       const p = ord && ord.payment;
       return Boolean(p && typeof p === 'object' && p.provider === 'tuwaiqpay' && p.status === 'AUTHORIZED');
+    }
+    // يعيد حساب الطلب من المنيو والمسافة. السعر القادم من جوال العميل لا يُعتمد عليه.
+    // قراءة الأصناف والخيارات هنا يجب أن تطابق priceFor و selectionsFromText و buildKitchenText في موقع العميل
+    function auditOrder(ord) {
+      if (!ord || ord.isDemo || normalizeOrderStatus(ord.status) !== 'NEW') return [];
+      const problems = [], kitchen = [], label = c => String((c && typeof c === 'object' ? c.label : c) || '').trim();
+      let expected = 0, unknown = 0;
+      String(ord.itemsSummary || '').split('\n').map(l => l.replace(/^[•\-*]\s*/, '').trim()).filter(Boolean).forEach(line => {
+        const rest = line.replace(/\s*\[ملاحظة:\s*(.*?)\]\s*$/, ''), m = rest.match(/^(\d+)\s*[x×]\s+(.+)$/i), text = m ? m[2].trim() : '', qty = m ? Number(m[1]) : 0;
+        const item = (state.items || []).filter(i => i && i.name && (text === i.name.trim() || text.startsWith(i.name.trim() + ' ('))).sort((a, b) => b.name.length - a.name.length)[0];
+        if (!item || qty < 1) { unknown++; return; }
+        const left = text.slice(item.name.trim().length).trim().replace(/^\(/, '').replace(/\)$/, '').split(' • ').map(s => s.trim()).filter(Boolean);
+        let price = Number(item.price) || 0, priced = false, ok = true;
+        kitchen.push(`${qty}x ${item.name.trim()}`);
+        toArr(item.optionGroups).forEach(g => {
+          const ch = toArr(g.choices), picked = [];
+          while (left.length && picked.length < (Number(g.maxSelect) || 1)) {
+            const i = ch.findIndex(c => label(c) === left[0]);
+            if (i < 0 || picked.includes(i)) break;
+            picked.push(i); left.shift();
+            const p = Number(ch[i] && ch[i].price) || 0;
+            if (p > 0) { if (g.priced && !priced) { price = p; priced = true; } else price += p; }
+          }
+          if (picked.length < (Number(g.minSelect) || 0)) ok = false;
+          if (picked.length) kitchen.push(picked.map(i => label(ch[i])).join('، '));
+        });
+        if (!ok || left.length) unknown++; else expected += price * qty;
+      });
+      const sent = Number(ord.subtotal ?? (Number(ord.total) || 0) - (Number(ord.deliveryFee) || 0)) || 0;
+      if (unknown || !kitchen.length) problems.push('فيه أصناف أو خيارات ما تطابق المنيو الحالي، احسب السعر بنفسك');
+      else if (sent < expected - 0.01) problems.push(`سعر الأصناف في المنيو ${expected} ر.س، والطلب واصل بـ ${sent} ر.س`);
+      // المطبوع للمطبخ يجب أن يكون نفس الأصناف المحسوبة
+      const flat = s => s.replace(/\s+/g, ' ').trim();
+      const printed = String(ord.kitchen || '').split('\n').map(flat).filter(l => l && !l.startsWith('★')).map(l => l.startsWith('▪') ? flat(l.slice(1)) : l.replace(/^- (?:[^:]*: )?/, ''));
+      if (!unknown && ord.kitchen && printed.join('\n') !== kitchen.map(flat).join('\n')) problems.push('الأصناف المكتوبة للمطبخ تختلف عن الأصناف المحسوبة في السعر');
+      if (ord.type === 'DELIVERY' && state.delivery) {
+        const c = state.delivery, at = String(ord.mapLink || '').match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/), rad = Math.PI / 180;
+        if (!at) problems.push('موقع التوصيل ما فيه إحداثيات، تأكد من رسوم التوصيل');
+        else {
+          const la = Number(c.lat), ln = Number(c.lng), x = Math.sin((at[1] - la) * rad / 2) ** 2 + Math.cos(la * rad) * Math.cos(at[1] * rad) * Math.sin((at[2] - ln) * rad / 2) ** 2;
+          const km = 12742 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)), fee = Math.max(Number(c.minFee) || 0, Math.ceil(km - 0.002) * (Number(c.perKm) || 0));
+          if (Number.isFinite(fee) && (Number(ord.deliveryFee) || 0) < fee - 0.01) problems.push(`رسوم التوصيل المفروض ${fee} ر.س (${km.toFixed(1)} كم)، والطلب واصل بـ ${Number(ord.deliveryFee) || 0} ر.س`);
+        }
+      }
+      return problems;
     }
     async function rejectOrder(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
@@ -1257,11 +1303,12 @@
         else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="done" data-ord-id="${oid}">تم التسليم للعميل</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
         else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button><button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
         const demoBadge = ord.isDemo ? ` <span class="badge badge-demo">تجريبي</span>` : '';
-        const who = orderCustomer(ord), pay = orderPayment(ord), open = st !== 'DONE' && st !== 'REJECTED';
+        const who = orderCustomer(ord), pay = orderPayment(ord), audit = auditOrder(ord), open = st !== 'DONE' && st !== 'REJECTED';
         return `<article class="order-card ${st === 'NEW' ? 'new-order' : ''} ${st === 'REJECTED' ? 'rejected-order' : ''}">
           <div class="o-top"><span class="o-num">#${labelId}</span><span class="badge ${isDelivery ? 'badge-delivery' : 'badge-pickup'}">${isDelivery ? 'توصيل' : 'استلام'}</span>${demoBadge}${currentOrderFilter === 'ACTIVE' && st !== 'OUT' && st !== 'READY' ? '' : `<span class="badge">${escapeHtml(getOrderStatusLabel(ord))}</span>`}<span class="ago" ${ord.ts ? `data-ts="${Number(ord.ts)}" data-open="${open ? 1 : 0}"` : ''} title="${escapeHtml(ord.createdAt || '')}">${escapeHtml(ord.createdAt || '')}</span></div>
           <div class="o-who"><div><strong>${escapeHtml(who.name)}</strong><span class="hint">${who.phone ? `<span dir="ltr">${escapeHtml(who.phone)}</span>` : escapeHtml(ord.customer || '')}${who.place ? `، ${escapeHtml(who.place)}` : ''}</span></div>${who.phone ? `<a class="ic" href="tel:${escapeHtml(who.phone)}" aria-label="اتصال بالعميل"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/></svg></a>` : ''}${who.map && isDelivery ? `<a class="ic" href="${escapeHtml(who.map)}" target="_blank" rel="noopener" aria-label="موقع العميل"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg></a>` : ''}</div>
           <div class="o-items">${escapeHtml(formatKitchenItems(ord.itemsSummary, ord))}</div>
+          ${audit.length ? `<div class="o-warn" role="alert"><strong>انتبه، راجع السعر قبل القبول</strong>${audit.map(p => `<span>${escapeHtml(p)}</span>`).join('')}<small>إذا غيّرت المنيو قبل شوي، ممكن يكون الطلب سليم.</small></div>` : ''}
           <div class="o-pay"><span class="badge ${pay.cls}">${escapeHtml(pay.text)}</span><strong>${Number(ord.total) || 0} ر.س</strong></div>
           ${drvLine}${assignHtml}${actionButtonsHtml}</article>`;
       };
