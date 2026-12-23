@@ -877,7 +877,7 @@
       const { key, name } = PAY_WAYS[w], on = !payWayOn(w);
       if (!on && !Object.keys(PAY_WAYS).some(k => k !== w && payWayOn(k))) { toast('لازم تبقى طريقة دفع وحدة على الأقل. شغّل طريقة ثانية أول'); return; }
       if (!confirm(on ? `بيطلع خيار «${name}» لكل العملاء. متابعة؟` : `بيختفي خيار «${name}» من الطلبات الجديدة، والطلبات الحالية ما تتأثر. متابعة؟`)) return;
-      if (await cloudWrite(async () => { await fb('settings/' + key, 'PUT', on); state.settings = { ...state.settings, [key]: on }; })) toast(on ? `اشتغل «${name}» عند العملاء` : `توقف «${name}»`);
+      if (await cloudWrite({ ['settings/' + key]: on }, undefined, 'lite')) { state.settings = { ...state.settings, [key]: on }; cacheState(); toast(on ? `اشتغل «${name}» عند العملاء` : `توقف «${name}»`); }
       renderPayWays();
     }
     function renderPayWays() {
@@ -897,7 +897,7 @@
     async function setGuard(on) {
       if (!on && !confirm('إذا أوقفتها، المحل يبقى مفتوح عند العميل حتى لو انقطع النت عن الكاشير. متابعة؟')) return;
       const val = on ? DEVICE_ID : null;
-      const ok = await cloudWrite(async () => { await fb('', 'PATCH', { 'settings/panelGuard': val, 'settings/panelSeen': { '.sv': 'timestamp' } }); const s = { ...state.settings }; if (val) s.panelGuard = val; else delete s.panelGuard; state.settings = s; });
+      const ok = await cloudWrite(async () => { await fb('', 'PATCH', { 'settings/panelGuard': val, 'settings/panelSeen': { '.sv': 'timestamp' } }); const s = { ...state.settings }; if (val) s.panelGuard = val; else delete s.panelGuard; state.settings = s; }, undefined, 'lite');
       if (ok) { guardOkAt = Date.now(); if (!on && guardWake) guardWake.release().catch(() => {}); toast(on ? 'تم. خل اللوحة مفتوحة على هذا الجهاز وقت الدوام' : 'تم إيقاف الخاصية'); }
       guardTick();
     }
@@ -999,7 +999,7 @@
       const form = e.target;
       if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return; }
       try { driver.uid = (await ensureDriverAccount(name, code)).localId; } catch (err) { toast(driverAuthError(err)); return; }
-      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(driver.id)}`, 'PATCH', driver), 'تعذر حفظ المندوب في السحابة')) return;
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(driver.id)}`, 'PATCH', driver), 'تعذر حفظ المندوب في السحابة', 'lite')) return;
       state.drivers.push(driver); form.reset();
       cacheState(); renderDrivers(); renderOrders();
       toast(`تمت إضافة المندوب ${name}`);
@@ -1007,7 +1007,7 @@
     async function toggleDriverAvailable(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
       const available = !(drv.available !== false && drv.active !== false);
-      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { available, active: available }), 'تعذر تحديث حالة المندوب')) return;
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', { available, active: available }), 'تعذر تحديث حالة المندوب', 'lite')) return;
       drv.available = drv.active = available;
       cacheState(); renderDrivers(); renderOrders();
       toast(`${drv.name}: ${available ? 'متاح الآن' : 'مقفل / غير متاح'}`);
@@ -1028,7 +1028,7 @@
           changedAcc = await authCall('update', { idToken: cur.idToken, password: driverPassword(trimmed) });
         } else patch.uid = (await ensureDriverAccount(drv.name, trimmed)).localId;
       } catch (err) { toast('لم يتغير الرمز: ' + driverAuthError(err)); return; }
-      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', patch), 'تعذر تحديث رمز الدخول')) {
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(drv.id)}`, 'PATCH', patch), 'تعذر تحديث رمز الدخول', 'lite')) {
         if (changedAcc) await authCall('update', { idToken: changedAcc.idToken, password: driverPassword(drv.code) }).catch(() => {});
         return;
       }
@@ -1038,7 +1038,7 @@
     }
     async function deleteDriver(driverId) {
       const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv || !confirm(`حذف المندوب ${drv.name}؟`)) return;
-      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(driverId)}`, 'DELETE'), 'تعذر حذف المندوب')) return;
+      if (!await cloudWrite(() => fb(`drivers/${encodeURIComponent(driverId)}`, 'DELETE'), 'تعذر حذف المندوب', 'lite')) return;
       state.drivers = state.drivers.filter(d => String(d.id) !== String(driverId));
       cacheState(); renderDrivers(); renderOrders();
       toast('تم حذف المندوب');
@@ -1347,7 +1347,7 @@
       onCouponTarget(); window.scrollTo(0, 0);
     }
     async function putCoupon(code, c) {
-      return cloudWrite(async () => { await fb('coupons/' + encodeURIComponent(code), c ? 'PUT' : 'DELETE', c || undefined); const next = { ...(state.coupons || {}) }; if (c) next[code] = c; else delete next[code]; state.coupons = next; }, 'تعذر حفظ كود الخصم');
+      return cloudWrite(async () => { await fb('coupons/' + encodeURIComponent(code), c ? 'PUT' : 'DELETE', c || undefined); const next = { ...(state.coupons || {}) }; if (c) next[code] = c; else delete next[code]; state.coupons = next; }, 'تعذر حفظ كود الخصم', 'lite');
     }
     async function handleSaveCoupon(e) {
       e.preventDefault();
@@ -1675,14 +1675,20 @@
     }
 
     // غلاف موحد لأي حفظ: لا يكتب قبل تحميل بيانات السحابة، وعند الفشل يعيد التحميل منها بدل إبقاء تعديل غير محفوظ
-    async function cloudWrite(fn, failMsg = 'تعذر حفظ التعديلات في Firebase') {
+    // رقم الإصدار: الوقت~الإصدار السابق~ما الذي تغيّر، فيجلب موقع العميل الجزء المتغير وحده بدل المنيو بصوره
+    let lastWrittenRev = 0;
+    const revTime = r => Number(String(r ?? '').split('~')[0]) || 0;
+    function nextRev(hint) { const prev = Math.max(lastWrittenRev, revTime(lastSeenRev)); lastWrittenRev = Math.max(Date.now(), prev + 1); return `${lastWrittenRev}~${prev}~${hint}`; }
+    const itemHint = id => ITEMS_AS_OBJECT && itemsFormatOk ? 'i:' + id : '';
+    // fn دالة تكتب بنفسها، أو كائن مسارات يُحفظ مع رقم الإصدار دفعة واحدة. hint: فارغ = كل شيء، lite = بدون المنيو، i:رقم = صنف واحد
+    async function cloudWrite(fn, failMsg = 'تعذر حفظ التعديلات في Firebase', hint = '') {
       if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return false; }
       isPushingToCloud = true; localRev++; lastLocalMutationAt = Date.now();
       setStatus('جاري الحفظ...', '#9a4f0a');
       let ok = false;
       try {
-        await fn(); ok = true;
-        await fb('meta/rev', 'PUT', Date.now()).catch(() => {});
+        if (typeof fn === 'function') { await fn(); ok = true; await fb('meta/rev', 'PUT', nextRev(hint)).catch(() => {}); }
+        else { await fb('', 'PATCH', { ...fn, 'meta/rev': nextRev(hint) }); ok = true; }
         cacheState(); setStatus(`تم الحفظ ${nowLabel()}`, '#1f7a3e');
       } catch (e) {
         if (e.message !== 'PERMISSION_DENIED_403') setStatus(`فشل الحفظ: ${e.message}`, '#b3261e');
@@ -1715,7 +1721,7 @@
         await saveNextOrderSeqMonotonic(state.nextOrderSeq);
         if (ITEMS_AS_OBJECT) itemsFormatOk = true;
         hasUnsavedDistrictEdits = false;
-      });
+      }, undefined, targetItemId && state.items.some(it => it && it.id === targetItemId) ? itemHint(targetItemId) : '');
     }
     async function saveState(exitEditMode = true, targetItemId = null) {
       const ok = await pushStateToFirebase(targetItemId);
@@ -1725,10 +1731,8 @@
     // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
     function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
-      return cloudWrite(async () => {
-        const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
-        await fb('', 'PATCH', p);
-      });
+      const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
+      return cloudWrite(p, undefined, keys.includes('items') ? '' : 'lite');
     }
     async function toggleManualFlag(key) {
       const nextVal = !state[key];
@@ -1801,7 +1805,7 @@
       for (const it of heavyItems()) {
         try {
           const small = await shrinkImage(it.image), image = small.length < it.image.length ? small : it.image, size = it.image.length;
-          if (!await cloudWrite(() => fb('items/' + encodeURIComponent(it.id), 'PATCH', { image, imgLite: true }), 'تعذر حفظ الصورة')) { failed++; break; }
+          if (!await cloudWrite(() => fb('items/' + encodeURIComponent(it.id), 'PATCH', { image, imgLite: true }), 'تعذر حفظ الصورة', itemHint(it.id))) { failed++; break; }
           const live = state.items.find(x => x.id === it.id); if (live) { live.image = image; live.imgLite = true; }
           before += size; after += image.length;
         } catch (e) { failed++; }
@@ -1869,9 +1873,9 @@
       }
       return '';
     }
-    async function toggleItemAvailability(id) { const it = state.items.find(x => x.id === id); if (!it) return; const available = !(it.available !== false); if (!itemsFormatOk) { it.available = available; await saveState(false, id); } else if (await cloudWrite(() => fb(`items/${encodeURIComponent(id)}`, 'PATCH', { available, updatedAt: Date.now() }))) { it.available = available; cacheState(); } renderItems(); }
+    async function toggleItemAvailability(id) { const it = state.items.find(x => x.id === id); if (!it) return; const available = !(it.available !== false); if (!itemsFormatOk) { it.available = available; await saveState(false, id); } else if (await cloudWrite({ [`items/${id}/available`]: available, [`items/${id}/updatedAt`]: Date.now() }, undefined, itemHint(id))) { it.available = available; cacheState(); } renderItems(); }
     function editItem(id) { const it = state.items.find(x => x.id === id); if (!it) return; editingItemId = id; updateEditModeUI(); document.getElementById('itemFormTitle').textContent = `تعديل صنف: ${it.name}`; document.getElementById('itemName').value = it.name; document.getElementById('itemCategory').value = it.categoryId; document.getElementById('itemPrice').value = it.price; document.getElementById('itemCalories').value = it.calories || ''; document.getElementById('itemDescription').value = it.description || ''; document.getElementById('itemAvailable').checked = it.available !== false; draftItemImage = it.image || ''; document.getElementById('itemImageUrl').value = (it.image || '').startsWith('http') ? it.image : ''; showImagePreview(draftItemImage); renderComponentCheckboxes(it.components || []); draftOptionGroups = (it.optionGroups || []).map(g => ({ ...g, choices: (g.choices || []).map(normalizeChoice) })); renderOptionGroupsBuilder(); document.getElementById('itemSubmitBtn').textContent = 'حفظ التعديلات'; document.getElementById('itemCancelBtn').style.display = 'inline-block'; openItemDrawer(); }
-    async function deleteItem(id) { if (!confirm('حذف الصنف؟')) return; const before = state.items; state.items = before.filter(x => x.id !== id); const ok = itemsFormatOk ? await cloudWrite(() => fb(`items/${encodeURIComponent(id)}`, 'DELETE')) : await saveState(true, null); if (!ok) state.items = before; else if (editingItemId === id) resetItemForm(); cacheState(); renderAll(); }
+    async function deleteItem(id) { if (!confirm('حذف الصنف؟')) return; const before = state.items; state.items = before.filter(x => x.id !== id); const ok = itemsFormatOk ? await cloudWrite(() => fb(`items/${encodeURIComponent(id)}`, 'DELETE'), undefined, itemHint(id)) : await saveState(true, null); if (!ok) state.items = before; else if (editingItemId === id) resetItemForm(); cacheState(); renderAll(); }
     function resetItemForm() { document.getElementById('itemDrawer').classList.remove('open'); editingItemId = null; draftOptionGroups = []; draftItemImage = ''; document.getElementById('itemFormTitle').textContent = 'إضافة صنف جديد'; document.getElementById('itemForm').reset(); document.getElementById('itemAvailable').checked = true; document.getElementById('itemSubmitBtn').textContent = 'إضافة الصنف'; document.getElementById('itemCancelBtn').style.display = 'none'; showImagePreview(''); populateCategoryDropdowns(); renderComponentCheckboxes([]); renderOptionGroupsBuilder(); updateEditModeUI(); }
     function populateCategoryDropdowns() { const cats = getSortedCategories(), s = document.getElementById('itemCategory'), f = document.getElementById('filterCategory'); const sv = s.value, fv = f.value; s.innerHTML = cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); f.innerHTML = '<option value="ALL">كل التصنيفات</option>' + cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); if (cats.some(c => c.id === sv)) s.value = sv; if (cats.some(c => c.id === fv)) f.value = fv; }
     function renderCategories() { document.getElementById('categoriesContainer').innerHTML = getSortedCategories().map(cat => `<div class="cat-pill"><strong>${escapeHtml(cat.name)}</strong><span class="badge">${state.items.filter(i => i.categoryId === cat.id).length} صنف</span><button class="btn-secondary btn-sm" type="button" onclick="editCategory('${escapeJs(cat.id)}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteCategory('${escapeJs(cat.id)}')">حذف</button></div>`).join(''); }
@@ -1943,7 +1947,14 @@
     }
 
     // بث مباشر من Firebase: الطلب الجديد وحالة المندوب تصل خلال لحظة، والتحديث الدوري يبقى احتياطاً
-    const live = { orders: { pull: pullOrders }, drivers: { pull: pullDrivers } };
+    const live = { orders: { pull: pullOrders }, drivers: { pull: pullDrivers }, 'meta/rev': { pull: pullRev } };
+    // تغيير حفظه جهاز لوحة ثانٍ
+    async function pullRev() {
+      if (isAnyFormEditing()) return true;
+      if (syncing) return false;
+      if (await fb('meta/rev', 'GET') !== lastSeenRev) await syncNow(false);
+      return true;
+    }
     function closeLive() { Object.values(live).forEach(c => { clearTimeout(c.retry); c.retry = null; if (c.es) c.es.close(); c.es = null; c.dirty = false; }); }
     async function openLive(key) {
       const c = live[key], epoch = sessionEpoch;
