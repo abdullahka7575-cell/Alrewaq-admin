@@ -372,6 +372,9 @@
           <div style="margin-top:16px; max-width:320px;"><label for="contactPhone">رقم التواصل للعملاء</label><input id="contactPhone" type="tel" value="0563040470" /></div>
           <div class="actions-row"><button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button></div>
         </div>
+        <div class="card"><h2>الدفع الإلكتروني (طويق باي)</h2><p class="hint" style="margin:-8px 0 14px;">العميل يدفع بعد ما تقبل طلبه. إذا تعطلت البوابة أوقفه من هنا، والكاش والشبكة عند الاستلام يبقون شغالين.</p>
+          <div class="cat-pill" style="flex-wrap:wrap;"><strong id="onlinePayText" role="status"></strong><button id="onlinePayBtn" type="button" class="btn-primary btn-sm" onclick="toggleOnlinePay()"></button></div>
+        </div>
         <div class="card"><h2>قفل المحل إذا انقطع النت</h2><p class="hint" style="margin:-8px 0 14px;">إذا انقطع جهاز الكاشير أو تقفلت اللوحة فيه أكثر من دقيقتين، يطلع المحل مقفل عند العميل وما يقدر يطلب. وأول ما يرجع، يفتح لحاله.</p>
           <div class="cat-pill" style="flex-wrap:wrap;"><strong id="guardText" role="status"></strong><button id="guardBtn" type="button" class="btn-primary btn-sm" onclick="toggleGuard()"></button><button id="guardOffBtn" type="button" class="btn-secondary btn-sm" onclick="setGuard(false)" hidden>إيقاف الخاصية</button></div>
         </div>
@@ -422,7 +425,7 @@
     function isPaidOrder(o) { return Boolean(o && o.payment && o.payment.status === 'CAPTURED'); }
     function isOnlineOrder(o) { return Boolean(o && !o.isDemo && o.payment && o.payment.method === 'دفع إلكتروني' && Number(o.total) > 0); }
     function needsRefund(o) { return isPaidOrder(o) && normalizeOrderStatus(o.status) === 'REJECTED'; }
-    function payDeadline(o) { return (Number(o.payAskedAt) || Date.now() + serverSkew) + PAY_WINDOW - serverSkew; }
+    function payDeadline(o) { return Number(o.payUntil) ? Number(o.payUntil) - serverSkew : (Number(o.payAskedAt) || Date.now() + serverSkew) + PAY_WINDOW - serverSkew; }
 
     function readStoredSession() {
       try {
@@ -862,7 +865,19 @@
       if (guardWake || document.hidden || !navigator.wakeLock) return;
       try { guardWake = await navigator.wakeLock.request('screen'); guardWake.addEventListener('release', () => { guardWake = null; }); } catch (e) { guardWake = null; }
     }
+    async function toggleOnlinePay() {
+      const on = !((state.settings || {}).onlinePay === true);
+      if (!confirm(on ? 'بيطلع خيار الدفع الإلكتروني لكل العملاء. لا تشغله إلا بعد ما تجرب عملية حقيقية وتتأكد أنها وصلت. متابعة؟' : 'بيختفي خيار الدفع الإلكتروني من الطلبات الجديدة. متابعة؟')) return;
+      if (await cloudWrite(async () => { await fb('settings/onlinePay', 'PUT', on); state.settings = { ...state.settings, onlinePay: on }; })) toast(on ? 'اشتغل الدفع الإلكتروني عند العملاء' : 'توقف الدفع الإلكتروني');
+      renderOnlinePay();
+    }
+    function renderOnlinePay() {
+      const on = (state.settings || {}).onlinePay === true, btn = document.getElementById('onlinePayBtn');
+      document.getElementById('onlinePayText').textContent = on ? 'شغال، والعملاء يقدرون يدفعون إلكترونياً' : 'متوقف، ويطلع للعميل "قريباً"';
+      btn.textContent = on ? 'أوقفه' : 'شغّله للعملاء'; btn.className = on ? 'btn-secondary btn-sm' : 'btn-primary btn-sm';
+    }
     function renderGuard() {
+      renderOnlinePay();
       const on = Boolean((state.settings || {}).panelGuard), mine = isCashierDevice(), down = on && authSession && guardOkAt > 0 && Date.now() - guardOkAt > 120000;
       document.getElementById('guardText').textContent = !on ? 'الخاصية متوقفة' : mine ? 'شغالة، وهذا الجهاز هو جهاز الكاشير' : 'شغالة، وجهاز الكاشير جهاز ثاني';
       const btn = document.getElementById('guardBtn'); btn.textContent = on ? 'خل هذا الجهاز هو الكاشير' : 'شغّلها على هذا الجهاز'; btn.hidden = mine;
@@ -1089,7 +1104,7 @@
         status: normalizeOrderStatus(ord.status), type: ord.type || 'DELIVERY',
         assignedDriverId: ord.assignedDriverId || '', assignedDriverName: ord.assignedDriverName || '',
         driverUid: ord.driverUid || '', driverAccepted: ord.driverAccepted === true,
-        ...(ord.payAskedAt ? { payAskedAt: ord.payAskedAt } : {}), ...(ord.rejectReason ? { rejectReason: ord.rejectReason } : {})
+        ...(ord.payAskedAt ? { payAskedAt: ord.payAskedAt } : {}), ...(ord.payUntil ? { payUntil: ord.payUntil } : {}), ...(ord.rejectReason ? { rejectReason: ord.rejectReason } : {})
       });
     }
 
@@ -1179,7 +1194,7 @@
           if (isPaidOrder(ord)) { if (mine) await startPaidOrder(ord.id); }
           else if (ord.switchCash === true) { if (mine) await convertToCash(ord.id, true); }
           else if (late > (mine ? 60000 : 600000)) {
-            if (await changeOrder(ord, { status: 'REJECTED', rejectReason: 'PAYMENT_TIMEOUT' }, live => !isPaidOrder(live) && live.switchCash !== true)) toast(`تلغى الطلب #${ord.displayId || ord.id}، العميل ما دفع`);
+            if (await changeOrder(ord, { status: 'REJECTED', rejectReason: 'PAYMENT_TIMEOUT' }, live => !isPaidOrder(live) && live.switchCash !== true && Date.now() - payDeadline(live) > 60000)) toast(`تلغى الطلب #${ord.displayId || ord.id}، العميل ما دفع`);
           }
         }
       } finally { payWatching = false; }
@@ -1693,7 +1708,7 @@
       updateEditModeUI(); return ok;
     }
     // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
-    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen') p['settings/' + k] = v; }); return p; }
+    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
       return cloudWrite(async () => {
         const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
