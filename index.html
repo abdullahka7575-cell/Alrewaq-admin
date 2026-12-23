@@ -225,6 +225,7 @@
       </section>
 
       <section id="tab-menu" class="tab-section">
+        <div class="card" id="menuUpdateCard" style="margin-bottom:16px;" hidden></div>
         <div class="seg">
           <button type="button" class="on" data-part="items" onclick="showMenuPart('items')">الأصناف</button>
           <button type="button" data-part="avail" onclick="showMenuPart('avail')">توفر المكونات</button>
@@ -1871,6 +1872,49 @@
       container.innerHTML = draftOptionGroups.map((grp, idx) => `<div class="option-group-box"><div class="option-group-header"><div style="flex:2; min-width:200px;"><label>عنوان مجموعة الخيارات</label><input type="text" value="${escapeHtml(grp.title)}" oninput="updateGroupField(${idx}, 'title', this.value)" /></div><div style="width:100px;"><label>الحد الأدنى</label><input type="number" min="0" value="${Number(grp.minSelect)}" oninput="updateGroupField(${idx}, 'minSelect', this.value)" /></div><div style="width:100px;"><label>الحد الأقصى</label><input type="number" min="1" value="${Number(grp.maxSelect)}" oninput="updateGroupField(${idx}, 'maxSelect', this.value)" /></div><label class="comp-check" style="align-self:flex-end;" title="فعّلها للأحجام والكميات. بدونها يُضاف سعر الخيار فوق السعر الأساسي"><input type="checkbox" ${grp.priced ? 'checked' : ''} onchange="updateGroupField(${idx}, 'priced', this.checked)" /><span>سعر الخيار بدل السعر الأساسي</span></label><div style="align-self:flex-end;"><button type="button" class="btn-danger btn-sm" onclick="removeOptionGroup(${idx})">حذف المجموعة</button></div></div><div class="choices-tags">${(grp.choices || []).map(normalizeChoice).map((ch, cIdx) => `<span class="choice-chip"><span>${escapeHtml(ch.label)}${ch.price > 0 ? ` — ${ch.price} ر.س` : ''}</span><button type="button" onclick="removeChoiceFromGroup(${idx}, ${cIdx})">×</button></span>`).join('')}</div><div style="display:flex; gap:8px; margin-top:8px; max-width:440px; flex-wrap:wrap;"><input id="newChoiceInput-${idx}" type="text" placeholder="اسم الخيار..." style="flex:2;" /><input id="newChoicePrice-${idx}" type="number" min="0" step="0.5" placeholder="السعر" style="flex:1; min-width:80px;" /><button type="button" class="btn-secondary btn-sm" onclick="addChoiceToGroup(${idx})">+ إضافة</button></div></div>`).join('');
     }
 
+    // تعديلات منيو مجهزة تُطبق بضغطة واحدة. رقم التعديل يُحفظ في settings/menuUpdate حتى لا تظهر البطاقة مرة ثانية
+    const pieces = (n, few, many) => `${n} ${n % 100 >= 3 && n % 100 <= 10 ? few : many}`;
+    const steps = (per, few, many) => Array.from({ length: 20 }, (_, i) => ({ label: pieces(per * (i + 1), few, many), price: 5 * (i + 1) }));
+    const qtyGroup = (id, choices, title = 'اختر الكمية') => ({ id, title, minSelect: 1, maxSelect: 1, priced: true, choices });
+    const MENU_UPDATE = {
+      id: 'dec23-qty',
+      cats: ['cat-boxes', 'cat-waraq-malfoof', 'cat-fried', 'cat-fatteh', 'cat-mantoo'],
+      items: {
+        'item-samosa-unified': { note: 'من 6 حبات بـ 5 ريال لين 120 حبة بـ 100 ريال، والزيادة 5 ريال', set: { name: 'سمبوسة', price: 5 }, group: qtyGroup('grp-sam-qty', steps(6, 'حبات', 'حبة')) },
+        'item-kibbeh-unified': { note: 'من 4 حبات بـ 5 ريال لين 80 حبة بـ 100 ريال، والزيادة 5 ريال', set: { name: 'كبة', price: 5, description: 'كبة مقرمشة، لحم أو دجاج' }, group: qtyGroup('grp-kib-qty', steps(4, 'حبات', 'حبة')) },
+        'item-mantoo-unified': { note: 'من 5 قطع بـ 5 ريال لين 100 قطعة بـ 100 ريال، والزيادة 5 ريال', set: { name: 'منتو', price: 5, calories: 245, description: 'منتو طازج' }, group: qtyGroup('grp-man-qty', steps(5, 'قطع', 'قطعة')) },
+        'item-fatteh-unified': { note: 'الصغيرة 10 ريال والكبيرة 15 ريال، ويطلع للعميل «من 10»', set: { price: 10 } },
+        'item-waraq-malfoof-unified': { note: '10 بـ 12، 25 بـ 28، 30 بـ 33، 35 بـ 38، 40 بـ 43، 50 بـ 53، 60 بـ 63، 70 بـ 73، 80 بـ 83', set: { price: 12 }, group: qtyGroup('grp-wm-qty', [[10, 12], [25, 28], [30, 33], [35, 38], [40, 43], [50, 53], [60, 63], [70, 73], [80, 83]].map(([n, p]) => ({ label: `${pieces(n, 'قطع', 'قطعة')} (${p} ر.س)`, price: p })), 'اختر الحجم') }
+      }
+    };
+    const menuUpdatePending = () => remoteLoaded && itemsFormatOk && (state.settings || {}).menuUpdate !== MENU_UPDATE.id;
+    function renderMenuUpdate() {
+      const el = document.getElementById('menuUpdateCard'); el.hidden = !menuUpdatePending();
+      if (el.hidden) { el.innerHTML = ''; return; }
+      const cats = MENU_UPDATE.cats.filter(id => state.categories.some(c => c.id === id)).map(getCategoryName);
+      const items = Object.entries(MENU_UPDATE.items).filter(([id]) => state.items.some(i => i.id === id));
+      el.innerHTML = `<h2>تعديلات جاهزة على المنيو</h2><p class="hint" style="margin:-8px 0 12px;">راجعها، وإذا تمام اضغط الزر وبتظهر عند العملاء على طول.</p><div class="cat-list" style="margin:0 0 14px;"><div class="cat-pill"><div><strong>ترتيب الأقسام</strong><div class="hint">${escapeHtml(cats.join('، ثم '))}</div></div></div>${items.map(([id, u]) => `<div class="cat-pill"><div><strong>${escapeHtml(u.set.name || state.items.find(i => i.id === id).name)}</strong><div class="hint">${escapeHtml(u.note)}</div></div></div>`).join('')}</div><button id="menuUpdateBtn" class="btn-primary" type="button" onclick="applyMenuUpdate()">طبّق تعديلات المنيو</button>`;
+    }
+    async function applyMenuUpdate() {
+      if (!menuUpdatePending()) return;
+      const btn = document.getElementById('menuUpdateBtn'), now = Date.now(), patch = { 'settings/menuUpdate': MENU_UPDATE.id }, backup = { ts: now, categories: state.categories, items: {} };
+      if (btn.disabled) return; btn.disabled = true;
+      const rank = id => { const i = MENU_UPDATE.cats.indexOf(id); return i < 0 ? 999 : i; };
+      const categories = getSortedCategories().sort((a, b) => rank(a.id) - rank(b.id)).map((c, i) => ({ ...c, sortOrder: i + 1 }));
+      const items = state.items.map(it => {
+        const u = MENU_UPDATE.items[it.id]; if (!u) return it;
+        const { image, ...old } = it; backup.items[it.id] = old;
+        const next = { ...it, ...u.set, updatedAt: now }, groups = toArr(it.optionGroups);
+        if (u.group) next.optionGroups = groups.some(g => g.id === u.group.id) ? groups.map(g => g.id === u.group.id ? u.group : g) : [u.group, ...groups];
+        [...Object.keys(u.set), 'updatedAt', 'optionGroups'].forEach(k => { if (next[k] !== undefined) patch[`items/${it.id}/${k}`] = next[k]; });
+        return next;
+      });
+      patch.categories = categories; patch['menuBackup/' + MENU_UPDATE.id] = backup; // نسخة قبل التعديل للرجوع لها
+      if (await cloudWrite(patch, 'تعذر تطبيق تعديلات المنيو، أعد المحاولة')) {
+        state.items = items; state.categories = categories; state.settings = { ...state.settings, menuUpdate: MENU_UPDATE.id };
+        cacheState(); renderAll(); toast('تم تعديل المنيو وظهر عند العملاء');
+      } else btn.disabled = false;
+    }
     function getSortedCategories() { return [...state.categories].sort((a, b) => (Number(a.sortOrder) || 999) - (Number(b.sortOrder) || 999)); }
     function getCategoryName(categoryId) { return (state.categories.find(c => c.id === categoryId) || {}).name || 'بدون تصنيف'; }
     async function handleCategorySubmit(e) {
@@ -1950,7 +1994,7 @@
       deliveryAutoSchedule.checked = !!s.deliveryAutoSchedule; deliveryOpenTime.value = s.deliveryOpenTime || '13:00'; deliveryCloseTime.value = s.deliveryCloseTime || '00:00';
       pickupAutoSchedule.checked = !!s.pickupAutoSchedule; pickupOpenTime.value = s.pickupOpenTime || '13:00'; pickupCloseTime.value = s.pickupCloseTime || '00:30';
     }
-    function renderAll() { renderCoupons(); renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); }
+    function renderAll() { renderCoupons(); renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderMenuUpdate(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); }
     async function resetToDefault() {
       const word = prompt('تحذير شديد: هذا يمسح المنيو والمناديب والأحياء ويعيد البيانات الافتراضية.\nاكتب كلمة: مسح');
       if (word !== 'مسح') return;
