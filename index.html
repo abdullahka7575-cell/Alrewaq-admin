@@ -380,12 +380,13 @@
         </div>
         <div class="card"><h2>الدخول للوحة التحكم</h2><p class="hint" style="margin:-8px 0 14px;">كل اسم مستخدم هنا يدخل اللوحة كاملة، فلا تعطيه إلا لشخص تثق فيه.</p>
           <div class="cat-list" id="adminUsersList" style="margin:0 0 18px;"></div>
-          <p class="hint" id="adminUserOwnerHint" hidden>لإضافة أو إلغاء مستخدم، ادخل بحساب المالك (البريد الإلكتروني).</p>
-          <form id="adminUserForm" onsubmit="handleAddAdminUser(event)" autocomplete="off"><div class="grid">
+          <div id="adminUserOwnerHint" hidden><p class="hint" style="margin:0 0 12px;">الإضافة والتعديل والحذف لحساب المالك فقط. ادخل بالبريد الإلكتروني بدل اسم المستخدم.</p><button type="button" class="btn-secondary" onclick="openOwnerLogin()">دخول المالك</button></div>
+          <form id="adminUserForm" onsubmit="handleAddAdminUser(event)" autocomplete="off"><strong id="adminUserFormTitle" style="display:block; margin-bottom:4px;">إضافة مستخدم</strong><p class="hint" id="adminUserEditHint" style="margin:0 0 12px;" hidden>إذا غيّرت الاسم اكتب له كلمة مرور جديدة. وإذا تبي تغيّر كلمة المرور بس، اكتب الحالية أول. إذا نسيتها، غيّر الاسم.</p><div class="grid">
             <div><label for="newAdminName">اسم المستخدم</label><input id="newAdminName" type="text" dir="auto" autocomplete="off" autocapitalize="none" required /></div>
+            <div id="curAdminPassRow" hidden><label for="curAdminPass">كلمة المرور الحالية</label><input id="curAdminPass" type="password" dir="ltr" autocomplete="off" /></div>
             <div><label for="newAdminPass">كلمة المرور (8 خانات أو أكثر)</label><input id="newAdminPass" type="password" dir="ltr" autocomplete="new-password" required /></div>
             <div><label for="newAdminPass2">أعد كلمة المرور</label><input id="newAdminPass2" type="password" dir="ltr" autocomplete="new-password" required /></div>
-          </div><div class="actions-row"><button id="newAdminBtn" class="btn-primary" type="submit">إضافة مستخدم</button></div></form>
+          </div><div class="actions-row"><button id="newAdminBtn" class="btn-primary" type="submit">إضافة مستخدم</button><button id="cancelAdminEdit" class="btn-secondary" type="button" onclick="editAdminUser(null)" hidden>إلغاء التعديل</button></div></form>
         </div>
         <div class="card"><h2>استعادة البيانات الافتراضية</h2><p class="hint" style="margin:-8px 0 14px;">تمسح المنيو والمناديب الحاليين وترجع البيانات الأولى. ما يمكن التراجع عنها.</p><button class="btn-danger" type="button" onclick="resetToDefault()">استعادة الافتراضي</button></div>
       </section>
@@ -536,36 +537,71 @@
       document.getElementById('adminUserOwnerHint').hidden = owner;
       if (!authSession) { list.innerHTML = ''; return; }
       try {
-        const users = Object.entries((await fb('admins', 'GET')) || {});
-        list.innerHTML = users.length ? users.map(([uid, u]) => `<div class="cat-pill"><strong>${escapeHtml(u && u.name || '')}</strong>${owner ? `<button class="btn-danger btn-sm" type="button" onclick="removeAdminUser('${escapeJs(uid)}')">إلغاء الدخول</button>` : ''}</div>`).join('') : '<div class="hint">ما فيه أسماء مستخدمين للحين.</div>';
+        adminUsers = (await fb('admins', 'GET')) || {};
+        const users = Object.entries(adminUsers);
+        list.innerHTML = users.length ? users.map(([uid, u]) => `<div class="cat-pill"><strong>${escapeHtml(u && u.name || '')}</strong>${owner ? `<button class="btn-secondary btn-sm" type="button" onclick="editAdminUser('${escapeJs(uid)}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="removeAdminUser('${escapeJs(uid)}')">حذف</button>` : ''}</div>`).join('') : '<div class="hint">ما فيه أسماء مستخدمين للحين.</div>';
       } catch (e) { list.innerHTML = '<div class="hint">تعذر تحميل القائمة.</div>'; }
+    }
+    let adminUsers = {}, editingAdminUid = null;
+    function openOwnerLogin() { openReauthModal(); adminEmail.value = ''; adminPassword.value = ''; document.getElementById('authError').textContent = 'اكتب بريد المالك في خانة اسم المستخدم. وللرجوع بدون دخول حدّث الصفحة.'; adminEmail.focus(); }
+    function editAdminUser(uid) {
+      editingAdminUid = uid;
+      const form = document.getElementById('adminUserForm'), on = Boolean(uid), g = id => document.getElementById(id);
+      form.reset(); g('newAdminName').value = on ? (adminUsers[uid] || {}).name || '' : '';
+      g('adminUserFormTitle').textContent = on ? `تعديل: ${g('newAdminName').value}` : 'إضافة مستخدم'; g('newAdminBtn').textContent = on ? 'حفظ التعديل' : 'إضافة مستخدم';
+      g('adminUserEditHint').hidden = g('curAdminPassRow').hidden = g('cancelAdminEdit').hidden = !on;
+      g('newAdminPass').required = g('newAdminPass2').required = !on;
+      if (on) { form.scrollIntoView({ block: 'center' }); g('newAdminName').focus(); }
+    }
+    // كلمة مرور حساب ثانٍ ما تتغير إلا بمعرفة الحالية. الاسم الجديد حساب جديد يأخذ الصلاحية من القديم دفعة واحدة
+    async function saveAdminUserEdit(uid, name, pass) {
+      const old = (adminUsers[uid] || {}).name || '', cur = document.getElementById('curAdminPass').value, entry = { name, ts: Date.now() };
+      if (driverNameKey(name) === driverNameKey(old)) {
+        if (pass) {
+          if (!cur) { alert('اكتب كلمة المرور الحالية، أو غيّر الاسم إذا نسيتها'); return false; }
+          let acc;
+          try { acc = await authCall('signInWithPassword', { email: await adminLoginEmail(old), password: cur }); }
+          catch (err) { if (['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD'].includes(err.code)) { alert('كلمة المرور الحالية غير صحيحة'); return false; } throw err; }
+          await authCall('update', { idToken: acc.idToken, password: pass });
+        }
+        await fb(`admins/${encodeURIComponent(uid)}`, 'PUT', entry);
+        return true;
+      }
+      if (!pass) { alert('اكتب كلمة مرور للاسم الجديد'); return false; }
+      return createAdminLogin(name, pass, id => fb('admins', 'PATCH', { [id]: entry, ...(id === uid ? {} : { [uid]: null }) }));
     }
     async function handleAddAdminUser(e) {
       e.preventDefault();
       const form = e.target, name = document.getElementById('newAdminName').value.trim(), pass = document.getElementById('newAdminPass').value, btn = document.getElementById('newAdminBtn');
       if (!driverNameKey(name) || name.includes('@')) { alert('اكتب اسم مستخدم بدون علامة @'); return; }
-      if (pass.length < 8) { alert('كلمة المرور لازم 8 خانات أو أكثر'); return; }
+      const uid = editingAdminUid;
+      if ((!uid || pass) && pass.length < 8) { alert('كلمة المرور لازم 8 خانات أو أكثر'); return; }
       if (pass !== document.getElementById('newAdminPass2').value) { alert('كلمتا المرور غير متطابقتين'); return; }
       btn.disabled = true;
       try {
-        const cred = { email: await adminLoginEmail(name), password: pass };
-        let acc, created = true;
-        try { acc = await authCall('signUp', cred); }
-        catch (err) {
-          if (err.code !== 'EMAIL_EXISTS') throw err;
-          created = false;
-          try { acc = await authCall('signInWithPassword', cred); }
-          catch (err2) { if (['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD'].includes(err2.code)) { alert('اسم المستخدم هذا مستخدم من قبل، اختر اسم ثاني'); return; } throw err2; }
-        }
-        try { await fb(`admins/${encodeURIComponent(acc.localId)}`, 'PUT', { name, ts: Date.now() }); }
-        catch (err) { if (created) authCall('delete', { idToken: acc.idToken }).catch(() => {}); throw err; }
-        form.reset(); toast(`تم إنشاء الدخول باسم: ${name}`); renderAdminUsers();
-      } catch (err) { alert('تعذر إنشاء اسم المستخدم: ' + loginErrorText(err)); }
+        const ok = uid ? await saveAdminUserEdit(uid, name, pass) : await createAdminLogin(name, pass, id => fb(`admins/${encodeURIComponent(id)}`, 'PUT', { name, ts: Date.now() }));
+        if (!ok) return;
+        editAdminUser(null); toast(uid ? `تم حفظ التعديل: ${name}` : `تم إنشاء الدخول باسم: ${name}`); renderAdminUsers();
+      } catch (err) { alert((uid ? 'تعذر حفظ التعديل: ' : 'تعذر إنشاء اسم المستخدم: ') + loginErrorText(err)); }
       finally { btn.disabled = false; }
     }
+    async function createAdminLogin(name, pass, grant) {
+      const cred = { email: await adminLoginEmail(name), password: pass };
+      let acc, created = true;
+      try { acc = await authCall('signUp', cred); }
+      catch (err) {
+        if (err.code !== 'EMAIL_EXISTS') throw err;
+        created = false;
+        try { acc = await authCall('signInWithPassword', cred); }
+        catch (err2) { if (['INVALID_LOGIN_CREDENTIALS', 'INVALID_PASSWORD'].includes(err2.code)) { alert('اسم المستخدم هذا مستخدم من قبل، اختر اسم ثاني'); return false; } throw err2; }
+      }
+      try { await grant(acc.localId); }
+      catch (err) { if (created) authCall('delete', { idToken: acc.idToken }).catch(() => {}); throw err; }
+      return true;
+    }
     async function removeAdminUser(uid) {
-      if (!confirm('إلغاء دخول هذا المستخدم للوحة التحكم؟')) return;
-      try { await fb(`admins/${encodeURIComponent(uid)}`, 'DELETE'); toast('تم إلغاء الدخول'); } catch (e) { toast('تعذر الإلغاء'); }
+      if (!confirm(`حذف المستخدم «${(adminUsers[uid] || {}).name || ''}»؟ ما راح يقدر يدخل لوحة التحكم.`)) return;
+      try { await fb(`admins/${encodeURIComponent(uid)}`, 'DELETE'); toast('تم حذف المستخدم'); if (editingAdminUid === uid) editAdminUser(null); } catch (e) { toast('تعذر الحذف'); }
       renderAdminUsers();
     }
     async function handleAdminLogin(e) {
@@ -587,7 +623,7 @@
         document.getElementById('authGate').style.display = 'none';
         adminPassword.value = '';
         accessDenied = false;
-        await syncNow(true);
+        await syncNow(true); renderAdminUsers();
         if (accessDenied && !remoteLoaded) {
           handleAdminLogout();
           errEl.textContent = 'هذا الحساب ليس لديه صلاحية الإدارة.';
