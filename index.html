@@ -425,7 +425,8 @@
     function isPaidOrder(o) { return Boolean(o && o.payment && o.payment.status === 'CAPTURED'); }
     function isOnlineOrder(o) { return Boolean(o && !o.isDemo && o.payment && o.payment.method === 'دفع إلكتروني' && Number(o.total) > 0); }
     function needsRefund(o) { return isPaidOrder(o) && normalizeOrderStatus(o.status) === 'REJECTED'; }
-    function payDeadline(o) { return Number(o.payUntil) ? Number(o.payUntil) - serverSkew : (Number(o.payAskedAt) || Date.now() + serverSkew) + PAY_WINDOW - serverSkew; }
+    function payGrace(o) { return o.payOpened ? 120000 : 60000; } // من فتح صفحة الدفع نعطيه دقيقة زيادة
+    function payDeadline(o) { return (Number(o.payAskedAt) || Date.now() + serverSkew) + PAY_WINDOW - serverSkew; }
 
     function readStoredSession() {
       try {
@@ -1104,7 +1105,7 @@
         status: normalizeOrderStatus(ord.status), type: ord.type || 'DELIVERY',
         assignedDriverId: ord.assignedDriverId || '', assignedDriverName: ord.assignedDriverName || '',
         driverUid: ord.driverUid || '', driverAccepted: ord.driverAccepted === true,
-        ...(ord.payAskedAt ? { payAskedAt: ord.payAskedAt } : {}), ...(ord.payUntil ? { payUntil: ord.payUntil } : {}), ...(ord.rejectReason ? { rejectReason: ord.rejectReason } : {})
+        ...(ord.payAskedAt ? { payAskedAt: ord.payAskedAt } : {}), ...(ord.rejectReason ? { rejectReason: ord.rejectReason } : {})
       });
     }
 
@@ -1193,8 +1194,8 @@
           const mine = (state.settings || {}).panelGuard ? isCashierDevice() : payWatchList().includes(String(ord.id)), late = Date.now() - payDeadline(ord);
           if (isPaidOrder(ord)) { if (mine) await startPaidOrder(ord.id); }
           else if (ord.switchCash === true) { if (mine) await convertToCash(ord.id, true); }
-          else if (late > (mine ? 60000 : 600000)) {
-            if (await changeOrder(ord, { status: 'REJECTED', rejectReason: 'PAYMENT_TIMEOUT' }, live => !isPaidOrder(live) && live.switchCash !== true && Date.now() - payDeadline(live) > 60000)) toast(`تلغى الطلب #${ord.displayId || ord.id}، العميل ما دفع`);
+          else if (late > payGrace(ord) + (mine ? 0 : 60000)) {
+            if (await changeOrder(ord, { status: 'REJECTED', rejectReason: 'PAYMENT_TIMEOUT' }, live => !isPaidOrder(live) && live.switchCash !== true && Date.now() - payDeadline(live) > payGrace(live))) toast(`تلغى الطلب #${ord.displayId || ord.id}، العميل ما دفع`);
           }
         }
       } finally { payWatching = false; }
@@ -1212,6 +1213,13 @@
       if (!await changeOrder(ord, patch, live => !isPaidOrder(live))) { if (isPaidOrder(ord)) toast(`العميل دفع الطلب #${ord.displayId || ord.id} إلكترونياً`); return; }
       if (byCustomer) chimePaid();
       toast(`الطلب #${ord.displayId || ord.id} صار كاش عند الاستلام`);
+      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+    }
+    async function prepareLatePaid(orderId) {
+      const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (!confirm('كلمت العميل ووافق إنك تجهز طلبه؟ بينطبع للمطبخ على طول.')) return;
+      if (!await changeOrder(ord, { status: 'PREPARING', rejectReason: null }, isPaidOrder)) return;
+      toast(`رجع الطلب #${ord.displayId || ord.id}، ابدأ التحضير`);
       if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
     }
     async function markRefunded(orderId) {
@@ -1558,7 +1566,7 @@
         else if (st === 'AWAITING') actionButtonsHtml = isPaidOrder(ord)
           ? `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="startpaid" data-ord-id="${oid}">ابدأ التحضير واطبع</button></div>`
           : `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="tocash" data-ord-id="${oid}">حوّله كاش</button><button class="btn-danger btn-sm" data-ord-action="reject" data-ord-id="${oid}">إلغاء الطلب</button></div>`;
-        else if (needsRefund(ord)) actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="refunded" data-ord-id="${oid}">رجّعت المبلغ للعميل</button></div>`;
+        else if (needsRefund(ord)) actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="refunded" data-ord-id="${oid}">رجّعت المبلغ للعميل</button><button class="btn-secondary btn-sm" data-ord-action="lateprep" data-ord-id="${oid}">جهّز الطلب</button></div>`;
         else if (st === 'PREPARING') actionButtonsHtml = `<div class="o-act">${isDelivery ? `<button class="btn-info btn-sm" data-ord-action="out" data-ord-id="${oid}">تسليم للمندوب</button>` : `<button class="btn-success btn-sm" data-ord-action="ready" data-ord-id="${oid}">جاهز للاستلام</button>`}<button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
         else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="done" data-ord-id="${oid}">تم التسليم للعميل</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
         else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button><button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
@@ -1570,7 +1578,7 @@
           <div class="o-items">${escapeHtml(formatKitchenItems(ord.itemsSummary, ord))}</div>
           ${audit.length ? `<div class="o-warn" role="alert"><strong>انتبه، راجع السعر قبل القبول</strong>${audit.map(p => `<span>${escapeHtml(p)}</span>`).join('')}<small>إذا غيّرت المنيو قبل شوي، ممكن يكون الطلب سليم.</small></div>` : ''}
           ${Number(ord.discount) > 0 ? `<div class="o-off"><span>خصم${ord.coupon ? ` بكود <b dir="auto">${escapeHtml(ord.coupon.code)}</b>` : ''}</span><strong>&lrm;-${Number(ord.discount)} ر.س</strong></div>` : ''}
-          ${needsRefund(ord) ? '<div class="o-warn" role="alert"><strong>العميل دفع بعد ما تلغى الطلب</strong><span>لا تجهزه. رجّع المبلغ من حساب بوابة الدفع، ثم اضغط الزر تحت.</span></div>' : ''}
+          ${needsRefund(ord) ? '<div class="o-warn" role="alert"><strong>العميل دفع بعد ما تلغى الطلب</strong><span>كلّم العميل: إذا باقي يبيه اضغط «جهّز الطلب»، وإلا رجّع المبلغ من حساب بوابة الدفع ثم سجّله تحت.</span></div>' : ''}
           ${st === 'AWAITING' && !isPaidOrder(ord) ? `<div class="o-wait"><span>لا تبدأ التحضير قبل الدفع</span><strong data-pay-until="${payDeadline(ord)}"></strong></div>` : ''}
           <div class="o-pay"><span class="badge ${pay.cls}">${escapeHtml(pay.text)}</span><strong>${Number(ord.total) || 0} ر.س</strong></div>
           ${drvLine}${assignHtml}${actionButtonsHtml}</article>`;
@@ -1603,6 +1611,7 @@
       else if (act === 'startpaid') startPaidOrder(id);
       else if (act === 'tocash') convertToCash(id);
       else if (act === 'refunded') markRefunded(id);
+      else if (act === 'lateprep') prepareLatePaid(id);
       else if (act === 'assign') assignDriverToOrder(id);
       else if (act === 'out') advanceOrderStatus(id, 'OUT');
       else if (act === 'ready') advanceOrderStatus(id, 'READY');
