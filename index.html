@@ -89,7 +89,7 @@
     .item-pic { width:104px; height:104px; border-radius:14px; object-fit:cover; background:var(--m); flex:none; } .item > div { flex:1; display:flex; flex-direction:column; } .item h3 { font-size:15px; } .item .price { font:700 16px/1.5 var(--head); color:var(--m); } .item .hint { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .item-foot { display:flex; align-items:center; gap:6px; margin-top:auto; padding-top:8px; } .item-foot .check { flex:1; font-size:13px; }
     .mini-tag { color:var(--bad); font-size:13px; font-weight:500; } .item-thumb { width:84px; height:84px; border-radius:12px; object-fit:cover; background:var(--m); }
     .subitems-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; } .subitem-card { display:flex; align-items:center; gap:8px; background:var(--soft); border-radius:14px; padding:8px 14px; } .subitem-card.off { background:var(--badb); } .subitem-card strong { flex:1; } .subitem-card .btn-sm { background:none; padding:0 6px; }
-    .cat-list { display:grid; gap:8px; margin-top:18px; } .cat-pill { display:flex; align-items:center; gap:10px; background:var(--soft); border-radius:14px; padding:8px 14px; } .cat-pill strong { flex:1; } .cat-pill button { background:#fff; }
+    .cat-list { display:grid; gap:8px; margin-top:18px; } .cat-pill { display:flex; align-items:center; gap:10px; background:var(--soft); border-radius:14px; padding:8px 14px; } .cat-pill strong { flex:1; } .cat-pill button { background:#fff; } .cat-pill button.btn-primary { background:var(--m); } .pay-state { display:block; font-size:13px; font-weight:normal; color:#9c2b2b; } .pay-state.on { color:#1a7a43; }
     .drawer { position:fixed; inset:0; z-index:200; background:rgba(30,6,8,.55); display:none; } .drawer.open { display:block; } .drawer > form { position:absolute; inset:0 auto 0 0; width:min(680px,100%); background:#fff; overflow-y:auto; overscroll-behavior:contain; padding:0 22px; } .drawer-head,.drawer-foot { position:sticky; z-index:3; background:#fff; margin:0 -22px; padding:14px 22px; display:flex; align-items:center; gap:10px; } .drawer-head { top:0; justify-content:space-between; } .drawer-foot { bottom:0; margin-top:18px; box-shadow:0 -1px 0 var(--line); padding-bottom:calc(14px + env(safe-area-inset-bottom)); } .drawer-foot .btn-primary { flex:1; min-height:50px; } body:has(.drawer.open) { overflow:hidden; }
     .comp-selector,.choices-tags { display:flex; flex-wrap:wrap; gap:8px; } .comp-check { display:inline-flex; align-items:center; gap:8px; background:var(--soft); min-height:44px; padding:0 12px; border-radius:12px; margin:0; cursor:pointer; }
     .option-group-box { background:var(--soft); border-radius:16px; padding:14px; margin-top:12px; } .option-group-header { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:12px; } .option-group-box .comp-check,.option-group-box .btn-secondary { background:#fff; }
@@ -372,8 +372,8 @@
           <div style="margin-top:16px; max-width:320px;"><label for="contactPhone">رقم التواصل للعملاء</label><input id="contactPhone" type="tel" value="0563040470" /></div>
           <div class="actions-row"><button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button></div>
         </div>
-        <div class="card"><h2>الدفع الإلكتروني (طويق باي)</h2><p class="hint" style="margin:-8px 0 14px;">العميل يدفع بعد ما تقبل طلبه. إذا تعطلت البوابة أوقفه من هنا، والكاش والشبكة عند الاستلام يبقون شغالين.</p>
-          <div class="cat-pill" style="flex-wrap:wrap;"><strong id="onlinePayText" role="status"></strong><button id="onlinePayBtn" type="button" class="btn-primary btn-sm" onclick="toggleOnlinePay()"></button></div>
+        <div class="card"><h2>طرق الدفع عند العملاء</h2><p class="hint" style="margin:-8px 0 14px;">الطريقة اللي توقفها تختفي من السلة عند العميل. الدفع الإلكتروني (طويق باي) يدفعه العميل بعد ما تقبل طلبه، وإذا تعطلت البوابة أوقفه من هنا.</p>
+          <div class="cat-list" id="payWays" style="margin-top:0;"></div>
         </div>
         <div class="card"><h2>قفل المحل إذا انقطع النت</h2><p class="hint" style="margin:-8px 0 14px;">إذا انقطع جهاز الكاشير أو تقفلت اللوحة فيه أكثر من دقيقتين، يطلع المحل مقفل عند العميل وما يقدر يطلب. وأول ما يرجع، يفتح لحاله.</p>
           <div class="cat-pill" style="flex-wrap:wrap;"><strong id="guardText" role="status"></strong><button id="guardBtn" type="button" class="btn-primary btn-sm" onclick="toggleGuard()"></button><button id="guardOffBtn" type="button" class="btn-secondary btn-sm" onclick="setGuard(false)" hidden>إيقاف الخاصية</button></div>
@@ -866,19 +866,25 @@
       if (guardWake || document.hidden || !navigator.wakeLock) return;
       try { guardWake = await navigator.wakeLock.request('screen'); guardWake.addEventListener('release', () => { guardWake = null; }); } catch (e) { guardWake = null; }
     }
-    async function toggleOnlinePay() {
-      const on = !((state.settings || {}).onlinePay === true);
-      if (!confirm(on ? 'بيطلع خيار الدفع الإلكتروني لكل العملاء. لا تشغله إلا بعد ما تجرب عملية حقيقية وتتأكد أنها وصلت. متابعة؟' : 'بيختفي خيار الدفع الإلكتروني من الطلبات الجديدة. متابعة؟')) return;
-      if (await cloudWrite(async () => { await fb('settings/onlinePay', 'PUT', on); state.settings = { ...state.settings, onlinePay: on }; })) toast(on ? 'اشتغل الدفع الإلكتروني عند العملاء' : 'توقف الدفع الإلكتروني');
-      renderOnlinePay();
+    // طرق الدفع عند العميل: الكاش والشبكة شغالة ما لم توقف، والإلكتروني متوقف ما لم يُشغل
+    const PAY_WAYS = {
+      cash: { key: 'cashPay', name: 'الكاش عند الاستلام' },
+      card: { key: 'cardPay', name: 'الشبكة عند الاستلام' },
+      online: { key: 'onlinePay', name: 'الدفع الإلكتروني' }
+    };
+    function payWayOn(w) { const v = (state.settings || {})[PAY_WAYS[w].key]; return w === 'online' ? v === true : v !== false; }
+    async function togglePay(w) {
+      const { key, name } = PAY_WAYS[w], on = !payWayOn(w);
+      if (!on && !Object.keys(PAY_WAYS).some(k => k !== w && payWayOn(k))) { toast('لازم تبقى طريقة دفع وحدة على الأقل. شغّل طريقة ثانية أول'); return; }
+      if (!confirm(on ? `بيطلع خيار «${name}» لكل العملاء. متابعة؟` : `بيختفي خيار «${name}» من الطلبات الجديدة، والطلبات الحالية ما تتأثر. متابعة؟`)) return;
+      if (await cloudWrite(async () => { await fb('settings/' + key, 'PUT', on); state.settings = { ...state.settings, [key]: on }; })) toast(on ? `اشتغل «${name}» عند العملاء` : `توقف «${name}»`);
+      renderPayWays();
     }
-    function renderOnlinePay() {
-      const on = (state.settings || {}).onlinePay === true, btn = document.getElementById('onlinePayBtn');
-      document.getElementById('onlinePayText').textContent = on ? 'شغال، والعملاء يقدرون يدفعون إلكترونياً' : 'متوقف، ويطلع للعميل "قريباً"';
-      btn.textContent = on ? 'أوقفه' : 'شغّله للعملاء'; btn.className = on ? 'btn-secondary btn-sm' : 'btn-primary btn-sm';
+    function renderPayWays() {
+      document.getElementById('payWays').innerHTML = Object.keys(PAY_WAYS).map(w => { const on = payWayOn(w); return `<div class="cat-pill"><strong>${PAY_WAYS[w].name}<span class="pay-state ${on ? 'on' : ''}">${on ? 'شغال' : 'متوقف'}</span></strong><button type="button" class="${on ? 'btn-secondary' : 'btn-primary'} btn-sm" aria-label="${on ? 'أوقف' : 'شغّل'} ${PAY_WAYS[w].name}" onclick="togglePay('${w}')">${on ? 'أوقفه' : 'شغّله'}</button></div>`; }).join('');
     }
     function renderGuard() {
-      renderOnlinePay();
+      renderPayWays();
       const on = Boolean((state.settings || {}).panelGuard), mine = isCashierDevice(), down = on && authSession && guardOkAt > 0 && Date.now() - guardOkAt > 120000;
       document.getElementById('guardText').textContent = !on ? 'الخاصية متوقفة' : mine ? 'شغالة، وهذا الجهاز هو جهاز الكاشير' : 'شغالة، وجهاز الكاشير جهاز ثاني';
       const btn = document.getElementById('guardBtn'); btn.textContent = on ? 'خل هذا الجهاز هو الكاشير' : 'شغّلها على هذا الجهاز'; btn.hidden = mine;
@@ -1717,7 +1723,7 @@
       updateEditModeUI(); return ok;
     }
     // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
-    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay') p['settings/' + k] = v; }); return p; }
+    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
       return cloudWrite(async () => {
         const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
