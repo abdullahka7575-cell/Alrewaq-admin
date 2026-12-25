@@ -1280,6 +1280,25 @@
     }
     // يعيد حساب الطلب من المنيو والمسافة. السعر القادم من جوال العميل لا يُعتمد عليه.
     // قراءة الأصناف والخيارات هنا يجب أن تطابق priceFor و selectionsFromText و buildKitchenText في موقع العميل
+    // مسافة الشوارع من الفرع، من نفس ملف موقع العميل (roads.json في المستودعين يجب أن يتطابقا)
+    let roads = null, roadsAt = 0;
+    function loadRoads() {
+      if (roads || Date.now() - roadsAt < 60000) return; roadsAt = Date.now();
+      fetch('roads.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(g => {
+        g.data = g.rows.map(row => { let v = 0; return Uint16Array.from(row, ch => { let z = ch.charCodeAt(0); z = (z > 92 ? z - 1 : z) - 35; return v += z & 1 ? -(z + 1) / 2 : z / 2; }); });
+        g.rows = null; roads = g;
+      }).catch(() => {});
+    }
+    loadRoads();
+    // أقل مسافة يقبلها موقع العميل: الشوارع، أو التقدير الذي يستخدمه إذا ما قدر يحمّل الملف
+    function roadKmMin(oLat, oLng, lat, lng, straight) {
+      let d = 0; loadRoads();
+      if (roads && Math.abs(oLat - roads.lat) < 0.001 && Math.abs(oLng - roads.lng) < 0.001) {
+        const row = roads.data[Math.round((lat - roads.lat) * roads.ky / roads.cell) + roads.half];
+        d = row && row[Math.round((lng - roads.lng) * roads.kx / roads.cell) + roads.half] * roads.unit || 0;
+      }
+      return Math.round(Math.min(d || Infinity, straight * 1.43) * 10) / 10;
+    }
     function auditOrder(ord) {
       if (!ord || ord.isDemo || normalizeOrderStatus(ord.status) !== 'NEW') return [];
       const problems = [], kitchen = [], label = c => String((c && typeof c === 'object' ? c.label : c) || '').trim();
@@ -1318,7 +1337,7 @@
         if (!at) problems.push('موقع التوصيل ما فيه إحداثيات، تأكد من رسوم التوصيل');
         else {
           const la = Number(c.lat), ln = Number(c.lng), x = Math.sin((at[1] - la) * rad / 2) ** 2 + Math.cos(la * rad) * Math.cos(at[1] * rad) * Math.sin((at[2] - ln) * rad / 2) ** 2;
-          const km = 12742 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)), fee = Math.max(Number(c.minFee) || 0, Math.ceil(km - 0.002) * (Number(c.perKm) || 0));
+          const straight = 12742 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)), km = roadKmMin(la, ln, Number(at[1]), Number(at[2]), straight), fee = Math.max(Number(c.minFee) || 0, Math.ceil(km - 1e-9) * (Number(c.perKm) || 0));
           if (Number.isFinite(fee) && (Number(ord.deliveryFee) || 0) < fee - 0.01) problems.push(`رسوم التوصيل المفروض ${fee} ر.س (${km.toFixed(1)} كم)، والطلب واصل بـ ${Number(ord.deliveryFee) || 0} ر.س`);
         }
       }
@@ -2156,7 +2175,7 @@
     var dc = document.getElementById('districtsTableBody');
     if (dc && dc.closest('.card')) dc.closest('.card').style.display = 'none';
     var card = document.createElement('div'); card.className = 'card';
-    card.innerHTML = '<h2>أسعار التوصيل</h2><p class="hint" style="margin:-8px 0 14px;">السعر = المسافة مقرّبة للأعلى × سعر الكيلو، وأقل شي «أقل رسوم توصيل».</p><div class="grid"><div><label for="dlvPerKm">سعر الكيلو (ر.س)</label><input id="dlvPerKm" type="number" min="0" step="0.5" /></div><div><label for="dlvMinFee">أقل رسوم توصيل (ر.س)</label><input id="dlvMinFee" type="number" min="0" step="0.5" /></div><div><label for="dlvMaxKm">حد التغطية (كم حول الفرع)</label><input id="dlvMaxKm" type="number" min="1" step="1" /></div><div><label for="dlvMinOrder">الحد الأدنى للطلب (ر.س)</label><input id="dlvMinOrder" type="number" min="0" step="0.5" /></div><div><label for="dlvLat">خط عرض الفرع</label><input id="dlvLat" type="number" step="0.000001" /></div><div><label for="dlvLng">خط طول الفرع</label><input id="dlvLng" type="number" step="0.000001" /></div></div><div class="actions-row"><button class="btn-primary" type="button" onclick="saveDeliverySettings()">حفظ إعدادات التوصيل</button></div>';
+    card.innerHTML = '<h2>أسعار التوصيل</h2><p class="hint" style="margin:-8px 0 14px;">السعر = مسافة الطريق بالشوارع (مو خط مستقيم) مقرّبة للأعلى × سعر الكيلو، وأقل شي «أقل رسوم توصيل».</p><div class="grid"><div><label for="dlvPerKm">سعر الكيلو (ر.س)</label><input id="dlvPerKm" type="number" min="0" step="0.5" /></div><div><label for="dlvMinFee">أقل رسوم توصيل (ر.س)</label><input id="dlvMinFee" type="number" min="0" step="0.5" /></div><div><label for="dlvMaxKm">حد التغطية (كم حول الفرع)</label><input id="dlvMaxKm" type="number" min="1" step="1" /></div><div><label for="dlvMinOrder">الحد الأدنى للطلب (ر.س)</label><input id="dlvMinOrder" type="number" min="0" step="0.5" /></div><div><label for="dlvLat">خط عرض الفرع</label><input id="dlvLat" type="number" step="0.000001" /></div><div><label for="dlvLng">خط طول الفرع</label><input id="dlvLng" type="number" step="0.000001" /></div></div><div class="actions-row"><button class="btn-primary" type="button" onclick="saveDeliverySettings()">حفظ إعدادات التوصيل</button></div>';
     document.getElementById('tab-branches').appendChild(card);
     var dirty = false; card.addEventListener('input', function () { dirty = true; });
     function fill() { if (dirty) return; var c = cfg(); dlvPerKm.value = c.perKm; dlvMinFee.value = c.minFee; dlvMaxKm.value = c.maxKm; dlvMinOrder.value = c.minOrder; dlvLat.value = c.lat; dlvLng.value = c.lng; }
