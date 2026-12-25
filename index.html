@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>الرواق العنابي — الكاشير والإدارة</title>
-  <meta name="theme-color" content="#780f16" /><link rel="icon" href="logo.png" /><link rel="apple-touch-icon" href="logo.png" />
+  <meta name="theme-color" content="#780f16" /><link rel="icon" href="logo.png" /><link rel="apple-touch-icon" href="logo.png" /><link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" />
   <style>
@@ -188,6 +188,7 @@
         <div class="orders-tools">
           <label class="check"><input id="autoPrintToggle" class="sw" type="checkbox" checked onchange="toggleAutoPrint(this.checked)" /><span>طباعة تلقائية عند القبول</span></label>
           <label class="check"><input id="soundToggleBtn" class="sw" type="checkbox" checked onchange="toggleSoundEnabled()" /><span>صوت الطلب الجديد</span></label>
+          <button id="pushBtn" type="button" class="btn-secondary btn-sm" hidden></button>
           <details class="menu"><summary>أدوات</summary><div>
             <button type="button" onclick="archiveCompletedNow()">أرشفة المكتملة والمرفوضة</button>
             <button type="button" onclick="addDemoOrder('DELIVERY')">طلب توصيل تجريبي</button>
@@ -625,6 +626,7 @@
         adminPassword.value = '';
         accessDenied = false;
         await syncNow(true); renderAdminUsers();
+        if (!accessDenied && window.pushRefresh) window.pushRefresh();
         if (accessDenied && !remoteLoaded) {
           handleAdminLogout();
           errEl.textContent = 'هذا الحساب ليس لديه صلاحية الإدارة.';
@@ -635,6 +637,7 @@
     }
 
     function handleAdminLogout() {
+      if (window.pushOff) window.pushOff();
       authSession = null;
       writeStoredSession(null);
       // إيقاف أي مزامنة جارية ومسح بيانات العملاء من هذا الجهاز
@@ -1786,7 +1789,7 @@
       updateEditModeUI(); return ok;
     }
     // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
-    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay' && k !== 'mapsKey') p['settings/' + k] = v; }); return p; }
+    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay' && k !== 'mapsKey' && k !== 'pushKey') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
       const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
       return cloudWrite(p, undefined, keys.includes('items') ? '' : 'lite');
@@ -2279,6 +2282,30 @@
     setInterval(function () { maintain(false); }, 20000); setTimeout(function () { maintain(false); }, 6000);
     setInterval(function () { if (authSession && sec.classList.contains('active') && period === 'day' && accDate.value === todayKey()) renderAccounts(); }, 30000);
   });
+  </script>
+  <!-- إشعار الطلب الجديد حتى لو اللوحة مقفولة -->
+  <script src="push.js"></script>
+  <script>
+  (function () {
+    if (typeof initPush !== 'function') return;
+    const btn = document.getElementById('pushBtn'); let state = 'none';
+    const TXT = { ask: 'فعّل إشعارات هذا الجهاز', install: 'فعّل إشعارات هذا الجهاز', blocked: 'الإشعارات مقفلة من الجهاز', on: 'الإشعارات شغالة، جربها' };
+    const p = initPush({
+      role: 'shop', db: FIREBASE_DB_URL,
+      user: () => authSession ? authSession.email || 'admin' : '', token: () => refreshIdTokenIfNeeded(),
+      paint: s => { state = s; btn.hidden = !TXT[s]; btn.textContent = TXT[s] || ''; },
+      opened: () => { if (authSession) { switchTab('tab-orders'); syncNow(false); } }
+    });
+    btn.onclick = async () => {
+      if (state === 'install') return alert('على الآيفون والآيباد: افتح اللوحة في Safari، اضغط زر المشاركة، واختر «إضافة إلى الشاشة الرئيسية». بعدها افتحها من الأيقونة وسجل دخولك وفعّل الإشعارات.');
+      if (state === 'blocked') return alert('افتح إعدادات الجهاز، ثم الإشعارات، واسمح للوحة الرواق.');
+      btn.disabled = true;
+      const ok = state === 'on' ? await p.test().catch(() => false) : await p.enable();
+      btn.disabled = false; toast(ok ? 'أرسلنا لك إشعار تجربة' : 'ما تفعّلت الإشعارات، جرب مرة ثانية');
+    };
+    window.pushRefresh = p.refresh; window.pushOff = p.off;
+    p.refresh();
+  })();
   </script>
 </body>
 </html>

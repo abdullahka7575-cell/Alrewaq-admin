@@ -1,0 +1,20 @@
+{
+ "name": "لوحة الرواق العنابي",
+ "short_name": "لوحة الرواق",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "lang": "ar",
+ "dir": "rtl",
+ "background_color": "#780f16",
+ "theme_color": "#780f16",
+ "icons": [
+  {
+   "src": "logo.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}
