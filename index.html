@@ -1297,7 +1297,8 @@
         const row = roads.data[Math.round((lat - roads.lat) * roads.ky / roads.cell) + roads.half];
         d = row && row[Math.round((lng - roads.lng) * roads.kx / roads.cell) + roads.half] * roads.unit || 0;
       }
-      return Math.round(Math.min(d || Infinity, straight * 1.43) * 10) / 10;
+      // قوقل قد يختار طريقاً أقصر من حسابنا، فنترك هامشاً حتى لا يظهر تنبيه خاطئ
+      return Math.floor(Math.max(straight, Math.min((d || Infinity) * 0.75, straight * 1.43)) * 10) / 10;
     }
     function auditOrder(ord) {
       if (!ord || ord.isDemo || normalizeOrderStatus(ord.status) !== 'NEW') return [];
@@ -1338,7 +1339,7 @@
         else {
           const la = Number(c.lat), ln = Number(c.lng), x = Math.sin((at[1] - la) * rad / 2) ** 2 + Math.cos(la * rad) * Math.cos(at[1] * rad) * Math.sin((at[2] - ln) * rad / 2) ** 2;
           const straight = 12742 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)), km = roadKmMin(la, ln, Number(at[1]), Number(at[2]), straight), fee = Math.max(Number(c.minFee) || 0, Math.ceil(km - 1e-9) * (Number(c.perKm) || 0));
-          if (Number.isFinite(fee) && (Number(ord.deliveryFee) || 0) < fee - 0.01) problems.push(`رسوم التوصيل المفروض ${fee} ر.س (${km.toFixed(1)} كم)، والطلب واصل بـ ${Number(ord.deliveryFee) || 0} ر.س`);
+          if (Number.isFinite(fee) && (Number(ord.deliveryFee) || 0) < fee - 0.01) problems.push(`رسوم التوصيل المفروض ما تقل عن ${fee} ر.س (${km.toFixed(1)} كم على الأقل)، والطلب واصل بـ ${Number(ord.deliveryFee) || 0} ر.س`);
         }
       }
       const badCoupon = unknown ? '' : auditCoupon(ord, lines); if (badCoupon) problems.push(badCoupon);
@@ -1785,7 +1786,7 @@
       updateEditModeUI(); return ok;
     }
     // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
-    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay') p['settings/' + k] = v; }); return p; }
+    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay' && k !== 'mapsKey') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
       const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
       return cloudWrite(p, undefined, keys.includes('items') ? '' : 'lite');
