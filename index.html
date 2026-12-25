@@ -161,6 +161,7 @@
     <header class="topbar">
       <div><h1 id="pageTitle">الطلبات</h1><span id="cloudSyncStatus" style="color:#1f7a3e;">بانتظار تسجيل الدخول...</span></div>
       <button id="stopAlarmBtn" type="button" style="display:none;" onclick="stopOrderAlarm()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4zM17 10l4 4M21 10l-4 4"/></svg>كتم الرنين</button>
+      <button id="audioNotice" type="button" class="btn-danger btn-sm" hidden onclick="playBeepChime()">الصوت واقف، اضغط لتشغيله</button>
       <div class="switches">
         <button id="storeStatusBtn" class="svc on" type="button" onclick="toggleManualFlag('storeOpen')">المطعم مفتوح</button>
         <button id="deliveryQuickBtn" class="svc on" type="button" onclick="toggleManualFlag('deliveryOpen')">التوصيل متاح</button>
@@ -837,19 +838,25 @@
 
     function getAudioCtx() {
       const C = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx && C) audioCtx = new C();
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      // بدون هذا السطر يكتم الآيباد الرنين إذا كان على الصامت
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      if ((!audioCtx || audioCtx.state === 'closed') && C) { audioCtx = new C(); audioCtx.onstatechange = renderAudioNotice; }
+      // بعد قفل الشاشة أو مكالمة تصير الحالة interrupted في أجهزة أبل، وليس suspended فقط
+      if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().then(renderAudioNotice, () => {});
       return audioCtx;
     }
+    function renderAudioNotice() { document.getElementById('audioNotice').hidden = !authSession || state.soundAlertEnabled === false || Boolean(audioCtx && audioCtx.state === 'running'); }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && audioCtx) getAudioCtx(); renderAudioNotice(); });
+    setInterval(renderAudioNotice, 3000);
     ['click', 'touchstart', 'keydown'].forEach(ev => document.addEventListener(ev, () => { try { getAudioCtx(); } catch (e) {} }, { passive: true }));
     function playBeepChime() {
       if (state.soundAlertEnabled === false) return;
       try {
         const ctx = getAudioCtx(); if (!ctx) return;
-        if (ctx.state === 'suspended') { toast('يوجد تنبيه. اضغط أي مكان في الصفحة لتشغيل الصوت'); return; }
-        [880, 1174.66].forEach((freq, idx) => {
+        if (ctx.state !== 'running') { renderAudioNotice(); toast('يوجد تنبيه. اضغط أي مكان في الصفحة لتشغيل الصوت'); return; }
+        [880, 1174.66, 1567.98, 880, 1174.66, 1567.98].forEach((freq, idx) => {
           const osc = ctx.createOscillator(), gain = ctx.createGain();
-          osc.type = 'triangle'; osc.frequency.value = freq; gain.gain.value = 0.25;
+          osc.type = 'triangle'; osc.frequency.value = freq; gain.gain.value = 0.85;
           osc.connect(gain); gain.connect(ctx.destination);
           osc.start(ctx.currentTime + idx * 0.18); osc.stop(ctx.currentTime + idx * 0.18 + 0.14);
         });
@@ -863,6 +870,7 @@
     // الرنين يتبع الواقع: يعمل ما دام هناك طلب بانتظار القبول غير مكتوم، ويقف حتى لو قُبل من جهاز آخر
     function chimePaid() { if (state.soundAlertEnabled === false || orderAlarmInterval) return; try { playBeepChime(); } catch (e) {} }
     function refreshAlarm() {
+      renderAudioNotice();
       const ids = newOrderIds();
       [...mutedOrderIds].forEach(id => { if (!ids.includes(id)) mutedOrderIds.delete(id); });
       document.getElementById('ordersNavCount').textContent = ids.length || '';
@@ -1811,7 +1819,7 @@
       const ok = await saveKeys(['storeOpen', 'deliveryOpen', 'pickupOpen', 'settings']);
       if (ok) toast('تم تحديث حالة التشغيل وحفظها' + (conflict ? ` — جدولة ${label} التلقائية متوقفة` : ''));
     }
-    function toggleSoundEnabled() { state.soundAlertEnabled = !(state.soundAlertEnabled !== false); refreshAlarm(); saveKeys(['soundAlertEnabled']); renderSoundButton(); }
+    function toggleSoundEnabled() { state.soundAlertEnabled = !(state.soundAlertEnabled !== false); refreshAlarm(); saveKeys(['soundAlertEnabled']); renderSoundButton(); renderAudioNotice(); }
     function toggleAutoPrint(enabled) { state.autoPrintOnAccept = Boolean(enabled); saveKeys(['autoPrintOnAccept']); }
 
     async function toggleSubItem(id) { const sub = state.subItems.find(s => s.id === id); if (!sub) return; sub.available = !(sub.available !== false); await saveKeys(['subItems']); renderSubItems(); renderItems(); }
