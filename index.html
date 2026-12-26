@@ -196,6 +196,7 @@
             <button type="button" onclick="addDemoOrder('PICKUP')">طلب استلام تجريبي</button>
           </div></details>
         </div>
+        <p class="hint" id="etaNow" style="margin:0 0 12px;"></p>
         <div class="filter-pills">
           <button type="button" class="btn-primary btn-sm" data-f="ACTIVE" onclick="filterOrders('ACTIVE', this)">الجارية<b></b></button>
           <button type="button" class="btn-secondary btn-sm" data-f="NEW" onclick="filterOrders('NEW', this)">بانتظار القبول<b></b></button>
@@ -366,7 +367,10 @@
             <div class="ops-box"><h3>التوصيل</h3><button id="opsDeliveryBtn" type="button" class="svc wide on" onclick="toggleManualFlag('deliveryOpen')">التوصيل متاح</button>
               <label class="check"><input id="deliveryAutoSchedule" class="sw" type="checkbox" /><span>جدول تلقائي</span></label>
               <div class="grid" style="margin-top:8px;"><div><label for="deliveryOpenTime">يبدأ</label><input id="deliveryOpenTime" type="time" value="13:00" /></div><div><label for="deliveryCloseTime">يوقف</label><input id="deliveryCloseTime" type="time" value="00:00" /></div></div>
-              <div style="margin-top:12px;"><label for="deliveryDuration">مدة التوصيل المتوقعة</label><input id="deliveryDuration" type="text" value="35 - 45 دقيقة" /></div></div>
+              <div style="margin-top:12px;"><h4 style="margin:0 0 8px;">وقت التوصيل</h4>
+              <div class="grid"><div><label for="etaMin">من</label><select id="etaMin"><option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="45">45 دقيقة</option><option value="60">ساعة</option><option value="75">ساعة وربع</option><option value="90">ساعة ونص</option><option value="105">ساعة و45 دقيقة</option><option value="120">ساعتين</option><option value="135">ساعتين وربع</option><option value="150">ساعتين ونص</option><option value="165">ساعتين و45 دقيقة</option><option value="180">3 ساعات</option><option value="195">3 ساعات وربع</option><option value="210">3 ساعات ونص</option><option value="225">3 ساعات و45 دقيقة</option><option value="240">4 ساعات</option></select></div><div><label for="etaMax">إلى</label><select id="etaMax"><option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="45">45 دقيقة</option><option value="60">ساعة</option><option value="75">ساعة وربع</option><option value="90">ساعة ونص</option><option value="105">ساعة و45 دقيقة</option><option value="120">ساعتين</option><option value="135">ساعتين وربع</option><option value="150">ساعتين ونص</option><option value="165">ساعتين و45 دقيقة</option><option value="180">3 ساعات</option><option value="195">3 ساعات وربع</option><option value="210">3 ساعات ونص</option><option value="225">3 ساعات و45 دقيقة</option><option value="240">4 ساعات</option></select></div>
+              <div><label for="etaFree">يكفي لكم طلب بنفس الوقت</label><select id="etaFree"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></div><div><label for="etaStep">الزيادة على كل طلب بعدها</label><select id="etaStep"><option value="0">بدون زيادة</option><option value="15">ربع ساعة</option><option value="30">نص ساعة</option><option value="45">45 دقيقة</option><option value="60">ساعة</option></select></div></div>
+              <p class="hint" style="margin:8px 0 0;">كل ما تسلّم طلب ينقص الوقت لحاله لين يرجع للأساسي.</p></div></div>
             <div class="ops-box"><h3>الاستلام من الفرع</h3><button id="opsPickupBtn" type="button" class="svc wide on" onclick="toggleManualFlag('pickupOpen')">الاستلام متاح</button>
               <label class="check"><input id="pickupAutoSchedule" class="sw" type="checkbox" /><span>جدول تلقائي</span></label>
               <div class="grid" style="margin-top:8px;"><div><label for="pickupOpenTime">يبدأ</label><input id="pickupOpenTime" type="time" value="13:00" /></div><div><label for="pickupCloseTime">يوقف</label><input id="pickupCloseTime" type="time" value="00:30" /></div></div>
@@ -770,7 +774,7 @@
         branch: { name: 'فرع الصفا', address: 'جدة - حي الصفا - شارع الطائفين', mapUrl: 'https://maps.google.com/?q=21.5833,39.2083' },
         districts: buildAllowedDistricts(),
         delivery: { perKm: 2, minFee: 10, maxKm: 30, minOrder: 30, lat: 21.5833, lng: 39.2083 },
-        settings: { deliveryDuration: '35 - 45 دقيقة', pickupDuration: '15 - 20 دقيقة', phone: '0563040470', storeAutoSchedule: false, storeOpenTime: '13:00', storeCloseTime: '00:00', deliveryAutoSchedule: false, deliveryOpenTime: '13:00', deliveryCloseTime: '00:00', pickupAutoSchedule: false, pickupOpenTime: '13:00', pickupCloseTime: '00:30' }
+        settings: { pickupDuration: '15 - 20 دقيقة', phone: '0563040470', storeAutoSchedule: false, storeOpenTime: '13:00', storeCloseTime: '00:00', deliveryAutoSchedule: false, deliveryOpenTime: '13:00', deliveryCloseTime: '00:00', pickupAutoSchedule: false, pickupOpenTime: '13:00', pickupCloseTime: '00:30' }
       };
     }
 
@@ -1601,7 +1605,7 @@
 
     function renderOrders() {
       document.getElementById('autoPrintToggle').checked = state.autoPrintOnAccept !== false;
-      renderSoundButton();
+      renderSoundButton(); renderEtaNow();
       const container = document.getElementById('ordersContainer');
       let list = [...state.orders].sort((a, b) => orderSortVal(b) - orderSortVal(a));
       const map = {
@@ -1797,7 +1801,7 @@
       updateEditModeUI(); return ok;
     }
     // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
-    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay' && k !== 'mapsKey' && k !== 'pushKey') p['settings/' + k] = v; }); return p; }
+    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay' && k !== 'mapsKey' && k !== 'pushKey' && k !== 'deliveryLoad') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
       const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
       return cloudWrite(p, undefined, keys.includes('items') ? '' : 'lite');
@@ -2029,14 +2033,32 @@
       districtsTableBody.innerHTML = list.map(d => `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td>${escapeHtml(d.code || '-')}</td><td><input type="number" min="0" value="${Number(d.fee)}" style="width:90px;padding:6px;" oninput="updateDistrictField('${escapeJs(d.id)}','fee',this.value,false)" /></td><td><input type="number" min="0" value="${Number(d.minOrder)}" style="width:90px;padding:6px;" oninput="updateDistrictField('${escapeJs(d.id)}','minOrder',this.value,false)" /></td><td><input type="checkbox" ${d.enabled !== false ? 'checked' : ''} style="width:auto;" onchange="updateDistrictField('${escapeJs(d.id)}','enabled',this.checked,true)" /></td><td><button class="btn-danger btn-sm" type="button" onclick="deleteDistrict('${escapeJs(d.id)}')">حذف</button></td></tr>`).join('');
     }
 
+    // وقت التوصيل: أول 3 طلبات جارية بنفس المدة، وكل طلب توصيل زيادة يضيف نصف ساعة، ويرجع ينقص مع كل تسليم
+    const ETA_DEFAULT = { min: 60, max: 90, free: 3, step: 30 };
+    function minutesText(m) {
+      const h = Math.floor(m / 60), r = m % 60;
+      if (!h) return `${r} دقيقة`;
+      return (h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : h <= 10 ? `${h} ساعات` : `${h} ساعة`) + (r === 30 ? ' ونص' : r === 15 ? ' وربع' : r ? ` و${r} دقيقة` : '');
+    }
+    function deliveryEtaText(running) {
+      const c = { ...ETA_DEFAULT, ...((state.settings || {}).deliveryEta || {}) }, extra = Math.max(0, (Number(running) || 0) + 1 - c.free) * c.step;
+      return `من ${minutesText(c.min + extra)} إلى ${minutesText(c.max + extra)}`;
+    }
+    // نفس عدّ الخادم: طلبات التوصيل اللي ما تسلمت ولا انرفضت، من آخر 12 ساعة
+    function renderEtaNow() {
+      const n = (state.orders || []).filter(o => o.type === 'DELIVERY' && !o.isDemo && !['DONE', 'REJECTED'].includes(normalizeOrderStatus(o.status)) && Date.now() - Number(o.ts) < 43200000).length;
+      document.getElementById('etaNow').innerHTML = `طلبات توصيل جارية: <strong>${n}</strong>، ووقت التوصيل للطلب الجاي: <strong>${deliveryEtaText(n)}</strong>`;
+    }
     async function saveOperationalSettings() {
-      state.settings = { ...state.settings, deliveryDuration: deliveryDuration.value.trim(), pickupDuration: pickupDuration.value.trim(), phone: contactPhone.value.trim(), storeAutoSchedule: storeAutoSchedule.checked, storeOpenTime: storeOpenTime.value, storeCloseTime: storeCloseTime.value, deliveryAutoSchedule: deliveryAutoSchedule.checked, deliveryOpenTime: deliveryOpenTime.value, deliveryCloseTime: deliveryCloseTime.value, pickupAutoSchedule: pickupAutoSchedule.checked, pickupOpenTime: pickupOpenTime.value, pickupCloseTime: pickupCloseTime.value };
+      if (Number(etaMax.value) <= Number(etaMin.value)) { toast('وقت التوصيل: خل «إلى» أكبر من «من»'); return; }
+      state.settings = { ...state.settings, deliveryEta: { min: Number(etaMin.value), max: Number(etaMax.value), free: Number(etaFree.value), step: Number(etaStep.value) }, pickupDuration: pickupDuration.value.trim(), phone: contactPhone.value.trim(), storeAutoSchedule: storeAutoSchedule.checked, storeOpenTime: storeOpenTime.value, storeCloseTime: storeCloseTime.value, deliveryAutoSchedule: deliveryAutoSchedule.checked, deliveryOpenTime: deliveryOpenTime.value, deliveryCloseTime: deliveryCloseTime.value, pickupAutoSchedule: pickupAutoSchedule.checked, pickupOpenTime: pickupOpenTime.value, pickupCloseTime: pickupCloseTime.value };
       applyAutoSchedules(); renderOperationalButtons(); if (!await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen'])) return; settingsDirty = false; renderSettings(); toast('تم حفظ إعدادات التشغيل');
     }
     function renderSettings() {
       if (settingsDirty) return; // لا نمسح ما كتبه المستخدم ولم يحفظه
       const s = state.settings || {};
-      deliveryDuration.value = s.deliveryDuration || '35 - 45 دقيقة'; pickupDuration.value = s.pickupDuration || '15 - 20 دقيقة'; contactPhone.value = s.phone || '0563040470';
+      const eta = { ...ETA_DEFAULT, ...(s.deliveryEta || {}) };
+      etaMin.value = eta.min; etaMax.value = eta.max; etaFree.value = eta.free; etaStep.value = eta.step; pickupDuration.value = s.pickupDuration || '15 - 20 دقيقة'; contactPhone.value = s.phone || '0563040470';
       storeAutoSchedule.checked = !!s.storeAutoSchedule; storeOpenTime.value = s.storeOpenTime || '13:00'; storeCloseTime.value = s.storeCloseTime || '00:00';
       deliveryAutoSchedule.checked = !!s.deliveryAutoSchedule; deliveryOpenTime.value = s.deliveryOpenTime || '13:00'; deliveryCloseTime.value = s.deliveryCloseTime || '00:00';
       pickupAutoSchedule.checked = !!s.pickupAutoSchedule; pickupOpenTime.value = s.pickupOpenTime || '13:00'; pickupCloseTime.value = s.pickupCloseTime || '00:30';
