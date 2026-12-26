@@ -161,7 +161,7 @@
     <header class="topbar">
       <div><h1 id="pageTitle">الطلبات</h1><span id="cloudSyncStatus" style="color:#1f7a3e;">بانتظار تسجيل الدخول...</span></div>
       <button id="stopAlarmBtn" type="button" style="display:none;" onclick="stopOrderAlarm()"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4zM17 10l4 4M21 10l-4 4"/></svg>كتم الرنين</button>
-      <button id="audioNotice" type="button" class="btn-danger btn-sm" hidden onclick="playBeepChime()">الصوت واقف، اضغط لتشغيله</button>
+      <button id="audioNotice" type="button" class="btn-danger btn-sm" hidden onclick="turnSoundOn()">الصوت واقف، اضغط لتشغيله</button>
       <div class="switches">
         <button id="storeStatusBtn" class="svc on" type="button" onclick="toggleManualFlag('storeOpen')">المطعم مفتوح</button>
         <button id="deliveryQuickBtn" class="svc on" type="button" onclick="toggleManualFlag('deliveryOpen')">التوصيل متاح</button>
@@ -848,6 +848,17 @@
       // بعد قفل الشاشة أو مكالمة تصير الحالة interrupted في أجهزة أبل، وليس suspended فقط
       if (audioCtx && audioCtx.state !== 'running') audioCtx.resume().then(renderAudioNotice, () => {});
       return audioCtx;
+    }
+    // زر «الصوت واقف»: يشغل الصوت ويسمعك النغمة. إذا علّق الصوت القديم (بعد طباعة أو مكالمة) نبدأ صوت جديد بنفس الضغطة
+    async function turnSoundOn() {
+      const works = ctx => Promise.race([ctx.resume().then(() => ctx.state === 'running', () => false), new Promise(r => setTimeout(() => r(ctx.state === 'running'), 700))]);
+      let old = getAudioCtx(); if (!old) return;
+      if (old.state !== 'running') {
+        const C = window.AudioContext || window.webkitAudioContext, fresh = new C(), [a, b] = await Promise.all([works(old), works(fresh)]);
+        if (!a && b) { old.onstatechange = null; audioCtx = fresh; fresh.onstatechange = renderAudioNotice; old.close().catch(() => {}); } else fresh.close().catch(() => {});
+      }
+      renderAudioNotice();
+      if (audioCtx.state === 'running') { playBeepChime(); toast('الصوت شغال'); } else toast('الصوت ما اشتغل، حدّث الصفحة واضغط الزر مرة ثانية');
     }
     function renderAudioNotice() { document.getElementById('audioNotice').hidden = !authSession || state.soundAlertEnabled === false || Boolean(audioCtx && audioCtx.state === 'running'); }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && audioCtx) getAudioCtx(); renderAudioNotice(); });
@@ -2043,8 +2054,9 @@
     }
     // نفس عدّ الخادم: طلبات التوصيل اللي ما تسلمت ولا انرفضت، من آخر 12 ساعة
     function renderEtaNow() {
+      const demo = (state.orders || []).some(o => o.type === 'DELIVERY' && o.isDemo && !['DONE', 'REJECTED'].includes(normalizeOrderStatus(o.status)));
       const n = (state.orders || []).filter(o => o.type === 'DELIVERY' && !o.isDemo && !['DONE', 'REJECTED'].includes(normalizeOrderStatus(o.status)) && Date.now() - Number(o.ts) < 43200000).length;
-      document.getElementById('etaNow').innerHTML = `طلبات توصيل جارية: <strong>${n}</strong>، ووقت التوصيل للطلب الجاي: <strong>${deliveryEtaText(n)}</strong>`;
+      document.getElementById('etaNow').innerHTML = `طلبات توصيل جارية: <strong>${n}</strong>، ووقت التوصيل للطلب الجاي: <strong>${deliveryEtaText(n)}</strong>${demo ? ' (الطلبات التجريبية ما تنحسب)' : ''}`;
     }
     async function saveOperationalSettings() {
       if (Number(etaMax.value) <= Number(etaMin.value)) { toast('وقت التوصيل: خل «إلى» أكبر من «من»'); return; }
