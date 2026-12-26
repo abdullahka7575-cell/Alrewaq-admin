@@ -429,7 +429,23 @@
     }
     // الدفع الإلكتروني: يدفع العميل بعد قبول الطلب وخلال هذه المدة، ولا يُطبع الطلب قبل تأكيد البوابة
     const PAY_WINDOW = 600000;
-    let serverSkew = 0;
+    let serverSkew = 0, clockAt = 0, clockBusy = false;
+    // الخادم يعطينا الوقت بالثانية فقط، فنسأله كم مرة ونقاطع النتائج حتى يطلع فرق الساعة بدقة أجزاء من الثانية
+    async function measureClock(url) {
+      let lo = -Infinity, hi = Infinity;
+      for (let i = 0; i < 9 && hi - lo > 200; i++) {
+        if (i) await new Promise(r => setTimeout(r, 110));
+        const sent = Date.now(), r = await fetch(`${url}?t=${sent}`, { method: 'HEAD', cache: 'no-store' }), t = Date.parse(r.headers.get('date'));
+        if (!t) return null;
+        lo = Math.max(lo, t - Date.now()); hi = Math.min(hi, t + 1000 - sent);
+      }
+      return lo <= hi ? Math.round((lo + hi) / 2) : null;
+    }
+    async function syncClock() {
+      if (clockBusy || Date.now() - clockAt < 600000) return;
+      clockBusy = true;
+      try { const v = await measureClock('sw.js'); if (v !== null) { serverSkew = v; clockAt = Date.now(); paintPayClocks(); } } catch (e) {} finally { clockBusy = false; }
+    }
     function isPaidOrder(o) { return Boolean(o && o.payment && o.payment.status === 'CAPTURED'); }
     function isOnlineOrder(o) { return Boolean(o && !o.isDemo && o.payment && o.payment.method === 'دفع إلكتروني' && Number(o.total) > 0); }
     function needsRefund(o) { return isPaidOrder(o) && normalizeOrderStatus(o.status) === 'REJECTED'; }
@@ -920,7 +936,7 @@
       if (!guardOkAt) guardOkAt = Date.now();
       const mine = isCashierDevice(); if (mine) keepGuardAwake();
       try {
-        if (mine) { const at = Number(await fb('settings/panelSeen', 'PUT', { '.sv': 'timestamp' })); if (at) serverSkew = at - Date.now(); guardOkAt = Date.now(); }
+        if (mine) { await fb('settings/panelSeen', 'PUT', { '.sv': 'timestamp' }); guardOkAt = Date.now(); }
         else { const seen = await fb('settings/panelSeen', 'GET'); if (seen !== guardLastSeen) { guardLastSeen = seen; guardOkAt = Date.now(); } }
       } catch (e) {}
       renderGuard();
@@ -1156,6 +1172,8 @@
           }
           if (stillOk && !stillOk(live)) { Object.assign(ord, live, { id: ord.id, status: normalizeOrderStatus(live.status) }); return false; }
           await fb(`orders/${encodeURIComponent(id)}`, 'PATCH', patch);
+          // الوقت يكتبه الخادم: نقرأه منه، حتى يوصل للعميل نفس الرقم المسجل في الطلب
+          for (const k of Object.keys(patch)) if (patch[k] && patch[k]['.sv']) patch = { ...patch, [k]: await fb(`orders/${encodeURIComponent(id)}/${k}`, 'GET').catch(() => null) };
           Object.entries(patch).forEach(([k, v]) => { if (k.startsWith('payment/')) ord.payment = { ...ord.payment, [k.slice(8)]: v }; else ord[k] = v; });
           await syncOrderTracking(ord);
           return true;
@@ -1241,9 +1259,6 @@
       if (isOnlineOrder(ord) && !isPaidOrder(ord)) {
         if (!await changeOrder(ord, { status: 'AWAITING', payAskedAt: { '.sv': 'timestamp' } })) return;
         rememberPayWatch(ord.id);
-        const at = Number(await fb(`orders/${encodeURIComponent(ord.id)}/payAskedAt`, 'GET').catch(() => 0));
-        if (at) serverSkew = at - Date.now();
-        ord.payAskedAt = at || Date.now(); renderOrders();
         toast(`تم قبول الطلب #${ord.displayId || ord.id}، ننتظر دفع العميل`);
         return;
       }
@@ -1297,9 +1312,9 @@
       if (await changeOrder(ord, { 'payment/status': 'REFUNDED' })) toast('تم تسجيل إرجاع المبلغ');
     }
     function paintPayClocks() {
-      document.querySelectorAll('[data-pay-until]').forEach(el => { const s = Math.max(0, Math.ceil((Number(el.dataset.payUntil) - Date.now()) / 1000)); el.textContent = s ? `باقي ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'انتهى الوقت'; });
+      document.querySelectorAll('[data-pay-until]').forEach(el => { if (!el.dataset.payUntil) return; const s = Math.max(0, Math.ceil((Number(el.dataset.payUntil) - Date.now() - serverSkew) / 1000)); el.textContent = s ? `باقي ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'انتهى الوقت'; });
     }
-    setInterval(paintPayClocks, 1000); setInterval(watchPayments, 5000);
+    setInterval(paintPayClocks, 250); setInterval(watchPayments, 5000); syncClock(); setInterval(syncClock, 5000);
     function isUnverifiedOnlinePayment(ord) {
       const p = ord && ord.payment;
       return Boolean(p && typeof p === 'object' && p.provider === 'tuwaiqpay' && p.status === 'AUTHORIZED');
@@ -1668,7 +1683,7 @@
           ${audit.length ? `<div class="o-warn" role="alert"><strong>انتبه، راجع السعر قبل القبول</strong>${audit.map(p => `<span>${escapeHtml(p)}</span>`).join('')}<small>إذا غيّرت المنيو قبل شوي، ممكن يكون الطلب سليم.</small></div>` : ''}
           ${Number(ord.discount) > 0 ? `<div class="o-off"><span>خصم${ord.coupon ? ` بكود <b dir="auto">${escapeHtml(ord.coupon.code)}</b>` : ''}</span><strong>&lrm;-${Number(ord.discount)} ر.س</strong></div>` : ''}
           ${needsRefund(ord) ? '<div class="o-warn" role="alert"><strong>العميل دفع بعد ما تلغى الطلب</strong><span>كلّم العميل: إذا باقي يبيه اضغط «جهّز الطلب»، وإلا رجّع المبلغ من حساب بوابة الدفع ثم سجّله تحت.</span></div>' : ''}
-          ${st === 'AWAITING' && !isPaidOrder(ord) ? `<div class="o-wait"><span>لا تبدأ التحضير قبل الدفع</span><strong data-pay-until="${payDeadline(ord)}"></strong></div>` : ''}
+          ${st === 'AWAITING' && !isPaidOrder(ord) ? `<div class="o-wait"><span>لا تبدأ التحضير قبل الدفع</span><strong data-pay-until="${Number(ord.payAskedAt) ? Number(ord.payAskedAt) + PAY_WINDOW : ''}"></strong></div>` : ''}
           <div class="o-pay"><span class="badge ${pay.cls}">${escapeHtml(pay.text)}</span><strong>${Number(ord.total) || 0} ر.س</strong></div>
           ${drvLine}${assignHtml}${actionButtonsHtml}</article>`;
       };
