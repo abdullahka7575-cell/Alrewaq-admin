@@ -296,7 +296,7 @@
         <div class="card"><h2>إضافة مندوب</h2>
           <form onsubmit="handleAddDriver(event)"><div class="grid">
             <div><label for="driverName">اسم المندوب</label><input id="driverName" type="text" placeholder="مثال: أحمد" required /></div>
-            <div><label for="driverCode">رمز الدخول</label><input id="driverCode" type="text" inputmode="numeric" placeholder="مثال: 1234" required /></div>
+            <div><label for="driverCode">رمز الدخول</label><input id="driverCode" type="text" dir="ltr" style="text-align:right" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="أرقام أو حروف" required /></div>
             <div><label for="driverPhone">رقم الجوال (اختياري)</label><input id="driverPhone" type="tel" placeholder="05xxxxxxxx" /></div>
           </div><div class="actions-row"><button class="btn-primary" type="submit">إضافة مندوب</button></div></form>
         </div>
