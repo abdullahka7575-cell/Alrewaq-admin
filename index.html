@@ -84,6 +84,8 @@
 
     .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:14px; }
     .drv-card { background:var(--soft); border-radius:16px; padding:16px; } .drv-top { display:flex; align-items:center; gap:12px; } .drv-top > div { flex:1; } .avatar { width:46px; height:46px; border-radius:50%; background:var(--m); color:#fff; display:grid; place-items:center; font:700 18px/1 var(--head); flex:none; } .drv-card dl { display:grid; grid-template-columns:auto 1fr; gap:2px 14px; margin:12px 0; font-size:14px; } .drv-card dt { color:var(--mut); } .drv-card dd { margin:0; font-weight:500; }
+    .of-prev { max-width:440px; aspect-ratio:2; margin:14px 0 10px; border-radius:18px; overflow:hidden; display:flex; background:linear-gradient(90deg,#780f16 42%,#560810); color:#fff; } .of-prev > img { width:100%; height:100%; object-fit:cover; }
+    .of-prev > div { flex:1; min-width:0; padding:16px; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:4px; } .of-prev strong { font:700 21px/1.35 var(--head); } .of-prev span { font-size:14px; color:#f6dfda; } .of-prev b { background:#e3b04b; color:#3d0408; border-radius:99px; font-size:13px; padding:3px 13px; margin-top:6px; } .of-prev i { flex:0 0 42%; background:center/cover no-repeat; }
     .drv-card .o-act { flex-wrap:wrap; } .drv-card .btn-secondary,.drv-card .btn-danger { background:#fff; }
     .items { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:14px; } .item { display:flex; gap:14px; background:#fff; border-radius:18px; padding:12px; } .item.off .item-pic { filter:grayscale(1); opacity:.6; }
     .item-pic { width:104px; height:104px; border-radius:14px; object-fit:cover; background:var(--m); flex:none; } .item > div { flex:1; display:flex; flex-direction:column; } .item h3 { font-size:15px; } .item .price { font:700 16px/1.5 var(--head); color:var(--m); } .item .hint { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .item-foot { display:flex; align-items:center; gap:6px; margin-top:auto; padding-top:8px; } .item-foot .check { flex:1; font-size:13px; }
@@ -153,7 +155,7 @@
       <button class="tab-btn" type="button" data-tab="tab-drivers" onclick="switchTab('tab-drivers', this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7.500" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/></svg>المناديب<span class="n" id="driversNavCount">0</span></button>
       <button class="tab-btn" type="button" data-tab="tab-branches" onclick="switchTab('tab-branches', this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>التوصيل</button>
       <button class="tab-btn" type="button" data-tab="tab-settings" onclick="switchTab('tab-settings', this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></svg>الدوام</button>
-      <button class="tab-btn" type="button" data-tab="tab-coupons" onclick="switchTab('tab-coupons', this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3.500a1.500 1.500 0 0 0 0 3V17H4v-3.500a1.500 1.500 0 0 0 0-3zM9.500 14.500l5-5M9.500 9.700h.01M14.500 14.300h.01"/></svg>الخصم</button>
+      <button class="tab-btn" type="button" data-tab="tab-coupons" onclick="switchTab('tab-coupons', this)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3.500a1.500 1.500 0 0 0 0 3V17H4v-3.500a1.500 1.500 0 0 0 0-3zM9.500 14.500l5-5M9.500 9.700h.01M14.500 14.300h.01"/></svg>العروض</button>
     </nav>
   </aside>
 
@@ -265,6 +267,7 @@
             <div><label for="itemName">اسم الصنف</label><input id="itemName" type="text" placeholder="مثال: منتو" required /></div>
             <div><label for="itemCategory">التصنيف</label><select id="itemCategory" required></select></div>
             <div><label for="itemPrice">السعر، يبدأ من (ر.س)</label><input id="itemPrice" type="number" step="0.5" min="0" placeholder="12" required /></div>
+            <div><label for="itemPriceLabel">كلمة قبل السعر (اختياري)</label><input id="itemPriceLabel" type="text" maxlength="20" placeholder="مثال: الحبة بـ" /></div>
             <div><label for="itemCalories">السعرات الحرارية</label><input id="itemCalories" type="number" min="0" placeholder="450" /></div>
           </div>
           <div style="margin-top:14px;"><label for="itemDescription">الوصف</label><input id="itemDescription" type="text" placeholder="مثال: 10 قطع منتو طازج" /></div>
@@ -274,6 +277,7 @@
           </div>
           <div id="itemImagePreviewBox" style="display:none; margin-top:12px; align-items:center; gap:12px;"><img id="itemImagePreview" class="item-thumb" alt="معاينة الصورة" /><small id="imageSizeBadge"></small><button type="button" class="btn-danger btn-sm" onclick="clearItemImage()">إزالة الصورة</button></div>
           <label class="check" style="margin-top:12px;"><input id="itemAvailable" class="sw" type="checkbox" checked /><span>الصنف متوفر للطلب</span></label>
+          <label class="check" style="margin-top:10px;"><input id="itemTop" class="sw" type="checkbox" /><span>علامة «الأكثر طلباً» على صورته</span></label>
           <div style="margin-top:14px;"><label>المكونات الداخلة فيه</label><p class="hint" style="margin:0 0 8px;">إذا قفلت مكوّن منها يتقفل الصنف تلقائياً.</p><div class="comp-selector" id="itemComponentsSelector"></div></div>
           <div style="margin-top:20px;"><h3>خيارات العميل</h3><p class="hint" style="margin-bottom:8px;">الأحجام والنكهات. اختر مجموعة جاهزة أو سوّ مجموعتك.</p>
             <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -342,6 +346,21 @@
       </section>
 
       <section id="tab-coupons" class="tab-section">
+        <div class="card"><h2 id="offerFormTitle">إضافة عرض</h2><p class="hint" style="margin:-8px 0 14px;">يطلع للعميل فوق المنيو، ويختفي لحاله إذا انتهى وقته.</p>
+          <form id="offerForm" onsubmit="saveOffer(event)" autocomplete="off"><div class="grid">
+            <div><label for="ofTitle">عنوان العرض</label><input id="ofTitle" type="text" maxlength="45" placeholder="مثال: بوكس العائلة بسعر خاص" required /></div>
+            <div><label for="ofText">سطر توضيحي (اختياري)</label><input id="ofText" type="text" maxlength="80" placeholder="مثال: لنهاية الأسبوع" /></div>
+            <div><label for="ofItem">إذا ضغط العميل يفتح له</label><select id="ofItem"></select></div>
+            <div><label for="ofCode">ويتفعل له كود خصم</label><select id="ofCode"></select></div>
+            <div><label for="ofStart">يبدأ يوم</label><input id="ofStart" type="date" required /></div>
+            <div><label for="ofEnd">ينتهي يوم</label><input id="ofEnd" type="date" required /></div>
+            <div><label for="ofFile">صورة العرض (اختياري)</label><input id="ofFile" type="file" accept="image/*" onchange="pickOfferImage(event)" /></div>
+          </div><p class="hint">أفضل مقاس للصورة عرضها ضعف طولها، مثل 1200×600. وبدون صورة يطلع تصميم جاهز بالعنوان وصورة الصنف.</p>
+          <div id="ofPreview" class="of-prev"></div><button id="ofNoImg" class="btn-danger btn-sm" type="button" onclick="clearOfferImage()" hidden>إزالة الصورة</button>
+          <p class="hint" id="ofHint" role="status"></p>
+          <div class="actions-row"><button id="ofSaveBtn" class="btn-primary" type="submit">إضافة العرض</button><button id="ofCancelBtn" class="btn-secondary" type="button" onclick="resetOfferForm()" hidden>إلغاء التعديل</button></div></form>
+        </div>
+        <div class="card"><h2>العروض</h2><div class="tiles" id="offersList"></div></div>
         <div class="card"><h2 id="couponFormTitle">إضافة كود خصم</h2>
           <form id="couponForm" onsubmit="handleSaveCoupon(event)" autocomplete="off"><div class="grid">
             <div><label for="cpCode">الكود</label><input id="cpCode" type="text" dir="auto" maxlength="20" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="RWAQ10" required /></div>
@@ -694,7 +713,7 @@
       if (opts.method === 'GET') opts.cache = 'no-store';
       else { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(body); }
       const url = `${path ? `${FIREBASE_DB_URL}/${path}.json` : `${FIREBASE_DB_URL}/.json`}?auth=${encodeURIComponent(token)}`;
-      const res = await fetch(url, opts);
+      const res = await fetch(url + (path === 'settings' && opts.method === 'GET' ? '&orderBy=%22$key%22&endAt=%22zz%22' : ''), opts); // بدون صور العروض (settings/~img)
       if (res.status === 401 || res.status === 403) {
         // Firebase يرجع 401 لحالتين مختلفتين: توكن منتهي، أو رفض من قواعد الصلاحيات
         const why = await res.text().catch(() => '');
@@ -838,11 +857,11 @@
       document.getElementById(tabId).classList.add('active');
       btn = btn || document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
       if (btn) btn.classList.add('active');
-      document.getElementById('pageTitle').textContent = { 'tab-orders': 'الطلبات', 'tab-coupons': 'أكواد الخصم', 'tab-accounts': 'الحسابات والتقارير', 'tab-menu': 'المنيو', 'tab-drivers': 'المناديب', 'tab-branches': 'الفرع والتوصيل', 'tab-settings': 'الدوام والإعدادات' }[tabId] || '';
+      document.getElementById('pageTitle').textContent = { 'tab-orders': 'الطلبات', 'tab-coupons': 'العروض وأكواد الخصم', 'tab-accounts': 'الحسابات والتقارير', 'tab-menu': 'المنيو', 'tab-drivers': 'المناديب', 'tab-branches': 'الفرع والتوصيل', 'tab-settings': 'الدوام والإعدادات' }[tabId] || '';
       window.scrollTo(0, 0);
       if (tabId === 'tab-settings' || tabId === 'tab-branches') renderSettings();
       if (tabId === 'tab-settings') renderAdminUsers();
-      if (tabId === 'tab-coupons') renderCoupons();
+      if (tabId === 'tab-coupons') { renderCoupons(); renderOffers(); }
       if (tabId === 'tab-drivers') renderDrivers();
       if (tabId === 'tab-accounts' && typeof renderAccounts === 'function') renderAccounts();
     }
@@ -1408,6 +1427,94 @@
       const max = couponAmount(c, lines, fee);
       return got > max + 0.01 ? `خصم كود ${code} المفروض ${max} ر.س، والطلب واصل بخصم ${got} ر.س` : '';
     }
+    // ---------- عروض الواجهة: البيانات في settings/offers والصور لحالها في settings/~img حتى تبقى الإعدادات خفيفة ----------
+    let editingOffer = null, offerImg = '', offerImgNew = false, offerSeq = 0;
+    const offersMap = () => (state.settings || {}).offers || {}, el$ = id => document.getElementById(id);
+    function fillOfferSelects(itemId, code) {
+      const items = state.items.filter(i => i && i.id), codes = Object.keys(state.coupons || {}), now = Date.now();
+      el$('ofItem').innerHTML = '<option value="">بدون صنف</option>' + items.map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)}</option>`).join('');
+      el$('ofCode').innerHTML = '<option value="">بدون كود</option>' + codes.filter(c => c === code || !(Number(state.coupons[c].expiresAt) < now)).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}، ${escapeHtml(couponText(state.coupons[c]))}</option>`).join('');
+      el$('ofItem').value = items.some(i => i.id === itemId) ? itemId : ''; el$('ofCode').value = codes.includes(code) ? code : '';
+    }
+    function offerCard(o, img) {
+      const item = state.items.find(i => i && i.id === o.itemId), label = o.code ? `فعّل كود ${o.code}` : item ? 'اطلب الآن' : '';
+      return img ? `<img src="${escapeHtml(img)}" alt="" />` : `<div><strong>${escapeHtml(o.title || 'عنوان العرض')}</strong>${o.text ? `<span>${escapeHtml(o.text)}</span>` : ''}${label ? `<b>${escapeHtml(label)}</b>` : ''}</div>${item && item.image ? `<i style="background-image:url('${escapeHtml(item.image)}')"></i>` : ''}`;
+    }
+    function readOfferForm() {
+      const start = el$('ofStart').value, end = el$('ofEnd').value, o = { title: el$('ofTitle').value.trim(), startsAt: start ? new Date(start + 'T00:00:00').getTime() : 0, endsAt: end ? new Date(end + 'T23:59:59').getTime() : 0 };
+      if (el$('ofText').value.trim()) o.text = el$('ofText').value.trim(); if (el$('ofItem').value) o.itemId = el$('ofItem').value; if (el$('ofCode').value) o.code = el$('ofCode').value;
+      return o;
+    }
+    function offerWarn(o) { // الكود لازم يغطي مدة العرض وإلا يضغط العميل وما يشتغل
+      const c = o.code && (state.coupons || {})[o.code]; if (!o.code) return '';
+      if (!c) return `الكود ${o.code} محذوف`; if (c.active === false) return `الكود ${o.code} متوقف، شغّله عشان يستفيد العميل`;
+      if (Number(c.startsAt) > o.startsAt) return `الكود ${o.code} يبدأ بعد العرض`; if (Number(c.expiresAt) && Number(c.expiresAt) < o.endsAt) return `الكود ${o.code} ينتهي قبل العرض`;
+      return '';
+    }
+    function previewOffer() { const o = readOfferForm(); el$('ofPreview').innerHTML = offerCard(o, offerImg); el$('ofNoImg').hidden = !offerImg; el$('ofHint').textContent = offerWarn(o) ? `انتبه: ${offerWarn(o)}` : ''; }
+    function clearOfferImage() { offerImg = ''; offerImgNew = true; el$('ofFile').value = ''; previewOffer(); }
+    function resetOfferForm() {
+      offerSeq++; editingOffer = null; offerImg = ''; offerImgNew = false; el$('offerForm').reset(); fillOfferSelects(); el$('ofStart').value = isoDay(Date.now());
+      el$('offerFormTitle').textContent = 'إضافة عرض'; el$('ofSaveBtn').textContent = 'إضافة العرض'; el$('ofSaveBtn').disabled = false; el$('ofCancelBtn').hidden = true; previewOffer();
+    }
+    // المقاس 1200×600. الصورة القريبة من المقاس تُقص، والبعيدة عنه تظهر كاملة وحولها نفس الصورة مموهة
+    async function pickOfferImage(e) {
+      const f = e.target.files && e.target.files[0], n = ++offerSeq; if (!f) return;
+      const url = URL.createObjectURL(f), img = new Image();
+      try {
+        await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+        const W = 1200, H = 600, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = img.width / img.height;
+        const draw = k => g.drawImage(img, (W - img.width * k) / 2, (H - img.height * k) / 2, img.width * k, img.height * k), cover = Math.max(W / img.width, H / img.height), fit = Math.min(W / img.width, H / img.height);
+        g.fillStyle = '#780f16'; g.fillRect(0, 0, W, H);
+        if (r > 1.7 && r < 2.4) draw(cover); else {
+          const s = document.createElement('canvas'); s.width = 24; s.height = 12; s.getContext('2d').drawImage(img, (24 - img.width * cover / 50) / 2, (12 - img.height * cover / 50) / 2, img.width * cover / 50, img.height * cover / 50);
+          g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, W, H); g.fillStyle = 'rgba(60,4,8,.35)'; g.fillRect(0, 0, W, H); draw(fit);
+        }
+        let q = .82, out = c.toDataURL('image/jpeg', q); while (out.length > 260000 && q > .45) { q -= .1; out = c.toDataURL('image/jpeg', q); }
+        if (n !== offerSeq) return;
+        offerImg = out; offerImgNew = true; previewOffer();
+      } catch (err) { e.target.value = ''; toast('تعذر قراءة الصورة، جرّب صورة JPG أو PNG'); } finally { URL.revokeObjectURL(url); }
+    }
+    async function editOffer(id) {
+      const o = offersMap()[id]; if (!o) return; resetOfferForm(); const n = offerSeq;
+      editingOffer = id; el$('ofTitle').value = o.title || ''; el$('ofText').value = o.text || ''; fillOfferSelects(o.itemId, o.code);
+      el$('ofStart').value = isoDay(Number(o.startsAt)); el$('ofEnd').value = isoDay(Number(o.endsAt));
+      el$('offerFormTitle').textContent = 'تعديل العرض'; el$('ofSaveBtn').textContent = 'حفظ التعديل'; el$('ofCancelBtn').hidden = false; previewOffer(); window.scrollTo(0, 0);
+      if (o.img) { const v = await fb('settings/~img/' + id, 'GET').catch(() => ''); if (n === offerSeq && !offerImgNew) { offerImg = v || ''; previewOffer(); } }
+    }
+    async function putOffer(id, o, img) {
+      const p = { ['settings/offers/' + id]: o }; if (img !== undefined) p['settings/~img/' + id] = img;
+      const ok = await cloudWrite(p, 'تعذر حفظ العرض، أعد المحاولة', 'lite');
+      if (ok) { const next = { ...offersMap() }; if (o) next[id] = o; else delete next[id]; state.settings = { ...state.settings, offers: next }; cacheState(); }
+      return ok;
+    }
+    async function saveOffer(e) {
+      e.preventDefault(); const o = readOfferForm(), old = editingOffer && offersMap()[editingOffer], id = editingOffer || 'of' + Date.now(), btn = el$('ofSaveBtn');
+      if (!o.title) { alert('اكتب عنوان العرض'); return; }
+      if (!o.startsAt || !o.endsAt) { alert('حدد يوم بداية العرض ويوم نهايته'); return; }
+      if (o.endsAt < o.startsAt) { alert('يوم النهاية لازم يكون بعد يوم البداية أو نفسه'); return; }
+      if (o.endsAt < Date.now()) { alert('يوم النهاية قد فات، اختر يوم جاي'); return; }
+      if (offerWarn(o) && !confirm(`${offerWarn(o)}. تبي تحفظ العرض كذا؟`)) return;
+      o.active = old ? old.active !== false : true; o.ts = old && old.ts || Date.now();
+      if (offerImgNew ? offerImg : old && old.img) o.img = offerImgNew ? Date.now() : old.img;
+      btn.disabled = true; const ok = await putOffer(id, o, offerImgNew ? offerImg || null : undefined); btn.disabled = false;
+      if (ok) { toast(old ? 'تم حفظ العرض' : 'تم إضافة العرض'); resetOfferForm(); }
+      renderOffers();
+    }
+    async function toggleOffer(id) { const o = offersMap()[id]; if (!o) return; if (await putOffer(id, { ...o, active: o.active === false })) toast(o.active === false ? 'العرض شغال' : 'تم إيقاف العرض'); renderOffers(); }
+    async function deleteOffer(id) { const o = offersMap()[id]; if (!o || !confirm(`حذف العرض «${o.title}»؟`)) return; if (await putOffer(id, null, null)) { toast('تم حذف العرض'); if (editingOffer === id) resetOfferForm(); } renderOffers(); }
+    function renderOffers() {
+      const list = Object.entries(offersMap()).filter(([, o]) => o && o.title).sort((a, b) => (Number(b[1].ts) || 0) - (Number(a[1].ts) || 0)), now = Date.now();
+      if (!editingOffer) { fillOfferSelects(el$('ofItem').value, el$('ofCode').value); previewOffer(); }
+      el$('offersList').innerHTML = list.length ? list.map(([id, o]) => {
+        const over = now > Number(o.endsAt), soon = now < Number(o.startsAt), on = o.active !== false, item = state.items.find(i => i && i.id === o.itemId), key = escapeJs(id), warn = over ? '' : offerWarn(o) || (o.itemId && !item ? 'الصنف انحذف من المنيو' : '');
+        return `<div class="drv-card"><div class="drv-top"><div><strong style="font:700 17px/1.4 var(--head);">${escapeHtml(o.title)}</strong></div><span class="badge ${!on || over ? 'b-bad' : soon ? 'badge-pickup' : 'b-ok'}">${over ? 'منتهي' : !on ? 'متوقف' : soon ? 'ما بدأ' : 'شغال'}</span></div>
+          <div class="hint" style="margin-top:8px;">${o.text ? escapeHtml(o.text) + '<br>' : ''}من ${escapeHtml(couponDay(o.startsAt))} إلى ${escapeHtml(couponDay(o.endsAt))}<br>${escapeHtml([item && `يفتح ${item.name}`, o.code && `كود ${o.code}`, o.img ? 'بصورة' : 'تصميم جاهز'].filter(Boolean).join('، '))}</div>${warn ? `<span class="mini-tag">${escapeHtml(warn)}</span>` : ''}
+          <div class="o-act"><button class="${on ? 'btn-secondary' : 'btn-success'} btn-sm" type="button" onclick="toggleOffer('${key}')">${on ? 'إيقاف' : 'تشغيل'}</button><button class="btn-secondary btn-sm" type="button" onclick="editOffer('${key}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteOffer('${key}')">حذف</button></div></div>`;
+      }).join('') : '<div class="hint">ما فيه عروض للحين. أضف أول عرض من فوق.</div>';
+    }
+    ['ofTitle', 'ofText', 'ofItem', 'ofCode', 'ofStart', 'ofEnd'].forEach(i => el$(i).addEventListener('input', previewOffer));
+
     let editingCoupon = null, cpPicked = new Set();
     const isoDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     function renderCouponItems() {
@@ -1491,7 +1598,7 @@
       const b = e.target.closest('[data-cp-all]'); if (!b) return;
       const ids = b.dataset.cpAll.split('|'), all = ids.every(i => cpPicked.has(i)); ids.forEach(i => all ? cpPicked.delete(i) : cpPicked.add(i)); onCouponTarget();
     });
-    resetCouponForm();
+    resetCouponForm(); resetOfferForm();
     async function rejectOrder(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (!confirm(`رفض الطلب #${ord.displayId || ord.id}؟ سيظهر للعميل أنه مرفوض.`)) return;
@@ -1760,7 +1867,7 @@
         autoPrintOnAccept: flag('autoPrintOnAccept'),
         soundAlertEnabled: flag('soundAlertEnabled'),
         nextOrderSeq: Math.max(Number(parsed.nextOrderSeq) || 0, Number(state.nextOrderSeq) || 0, base.nextOrderSeq),
-        branch: { ...base.branch, ...(parsed.branch || {}) }, delivery: { ...base.delivery, ...(parsed.delivery || {}) }, settings: { ...base.settings, ...(parsed.settings || {}) },
+        branch: { ...base.branch, ...(parsed.branch || {}) }, delivery: { ...base.delivery, ...(parsed.delivery || {}) }, settings: { ...base.settings, ...(parsed.settings || {}), ...(parsed.settings ? { offers: parsed.settings.offers || {} } : {}) },
         categories: toArr(parsed.categories).length ? toArr(parsed.categories) : base.categories,
         subItems: toArr(parsed.subItems).length ? toArr(parsed.subItems) : base.subItems,
         items: mergedItems,
@@ -1827,7 +1934,7 @@
       updateEditModeUI(); return ok;
     }
     // نحفظ الإعدادات حقلاً حقلاً حتى لا يمسح جهاز آخر إشارة جهاز الكاشير بقيمة قديمة
-    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay' && k !== 'mapsKey' && k !== 'pushKey' && k !== 'deliveryLoad') p['settings/' + k] = v; }); return p; }
+    function settingsPatch(p) { Object.entries(state.settings).forEach(([k, v]) => { if (k !== 'panelGuard' && k !== 'panelSeen' && k !== 'onlinePay' && k !== 'cashPay' && k !== 'cardPay' && k !== 'mapsKey' && k !== 'pushKey' && k !== 'deliveryLoad' && k !== 'offers' && k !== '~img') p['settings/' + k] = v; }); return p; }
     async function saveKeys(keys) {
       const p = {}; keys.forEach(k => { if (k === 'settings') settingsPatch(p); else p[k] = state[k]; });
       return cloudWrite(p, undefined, keys.includes('items') ? '' : 'lite');
@@ -1940,18 +2047,10 @@
     const pickGroup = (id, title, labels) => ({ id, title, minSelect: 1, maxSelect: 1, priced: false, choices: labels.map(label => ({ label, price: 0 })) });
     // image: ملف في مجلد menu بجانب اللوحة، يُحفظ داخل الصنف عند التطبيق
     const MENU_UPDATE = {
-      id: 'dec23-frozen',
-      newCats: [{ id: 'cat-frozen', name: 'المفرزنات' }],
-      newItems: [
-        { id: 'item-frozen-samosa', categoryId: 'cat-frozen', name: 'سمبوسة مفرزنة', description: 'سمبوسة جاهزة للقلي في البيت', price: 10, image: 'menu/frozen-samosa.jpg', note: 'صنف جديد: من 15 حبة بـ 10 ريال لين 150 حبة بـ 100 ريال',
-          optionGroups: [qtyGroup('grp-fsam-qty', steps(10, 15, 10)), pickGroup('grp-fsam-fill', 'اختر الحشوة', ['سمبوسة لحم', 'سمبوسة دجاج', 'سمبوسة جبنة بيضاء', 'سمبوسة جبنة شدر', 'سمبوسة جبنة سائل', 'سمبوسة خضار', 'مشكل أجبان', 'مشكلة'])] },
-        { id: 'item-frozen-kibbeh', categoryId: 'cat-frozen', name: 'كبة مفرزنة', description: 'كبة جاهزة للقلي في البيت، لحم أو دجاج', price: 1, image: 'menu/frozen-kibbeh.jpg', note: 'صنف جديد: الحبة بـ 1 ريال، لين 100 حبة بـ 100 ريال',
-          optionGroups: [qtyGroup('grp-fkib-qty', steps(100, 1, 1)), pickGroup('grp-fkib-type', 'اختر النوع', ['كبة لحم', 'كبة دجاج', 'ميكس (لحم ودجاج)'])] }
-      ],
-      images: {
-        'item-mantoo-unified': { image: 'menu/mantoo.jpg', note: 'الصورة الجديدة' },
-        'item-kibbeh-unified': { image: 'menu/kibbeh.jpg', note: 'نفس الكبة على صحن أبيض وخلفية عنابية' },
-        'item-box-family': { image: 'menu/box-family.jpg', note: 'نفس الصورة بخلفية عنابية بدل البيضاء' }
+      id: 'dec28-names', newCats: [], newItems: [], images: {},
+      edits: {
+        'item-waraq-malfoof-unified': { set: { name: 'بوكس ورق عنب وملفوف', description: 'من 10 إلى 80 قطعة، ورق عنب أو ملفوف أو ميكس' }, note: 'الاسم أقصر، والعدد انتقل للوصف' },
+        'item-frozen-kibbeh': { set: { priceLabel: 'الحبة بـ' }, note: 'السعر يطلع «الحبة بـ 1 ر.س» بدل «من 1 ر.س»' }
       }
     };
     const menuUpdatePending = () => remoteLoaded && itemsFormatOk && (state.settings || {}).menuUpdate !== MENU_UPDATE.id;
@@ -1959,15 +2058,15 @@
       const el = document.getElementById('menuUpdateCard'); el.hidden = !menuUpdatePending();
       if (el.hidden) { el.innerHTML = ''; return; }
       const row = (img, name, note) => `<div class="cat-pill"><img src="${escapeHtml(img)}" alt="" style="width:64px; height:64px; border-radius:12px; object-fit:cover; flex:none;" /><div><strong>${escapeHtml(name)}</strong><div class="hint">${escapeHtml(note)}</div></div></div>`;
-      const rows = [...MENU_UPDATE.newItems.map(i => row(i.image, i.name, i.note)), ...Object.entries(MENU_UPDATE.images).map(([id, u]) => { const it = state.items.find(i => i.id === id); return it ? row(u.image, it.name, u.note) : ''; })];
-      el.innerHTML = `<h2>تعديلات جاهزة على المنيو</h2><p class="hint" style="margin:-8px 0 12px;">راجعها، وإذا تمام اضغط الزر وبتظهر عند العملاء على طول. الأصناف الجديدة في قسم «${escapeHtml(MENU_UPDATE.newCats[0].name)}» آخر المنيو.</p><div class="cat-list" style="margin:0 0 14px;">${rows.join('')}</div><button id="menuUpdateBtn" class="btn-primary" type="button" onclick="applyMenuUpdate()">طبّق تعديلات المنيو</button>`;
+      const rows = [...MENU_UPDATE.newItems.map(i => row(i.image, i.name, i.note)), ...Object.entries(MENU_UPDATE.images).map(([id, u]) => { const it = state.items.find(i => i.id === id); return it ? row(u.image, it.name, u.note) : ''; }), ...Object.entries(MENU_UPDATE.edits).map(([id, u]) => { const it = state.items.find(i => i.id === id); return it ? row(it.image || 'logo.png', u.set.name || it.name, u.note) : ''; })];
+      el.innerHTML = `<h2>تعديلات جاهزة على المنيو</h2><p class="hint" style="margin:-8px 0 12px;">راجعها، وإذا تمام اضغط الزر وبتظهر عند العملاء على طول.${MENU_UPDATE.newCats.length ? ` الأصناف الجديدة في قسم «${escapeHtml(MENU_UPDATE.newCats[0].name)}» آخر المنيو.` : ''}</p><div class="cat-list" style="margin:0 0 14px;">${rows.join('')}</div><button id="menuUpdateBtn" class="btn-primary" type="button" onclick="applyMenuUpdate()">طبّق تعديلات المنيو</button>`;
     }
     async function fileAsDataUrl(path) {
       const res = await fetch(path, { cache: 'no-cache' }), blob = res.ok ? await res.blob() : null;
       if (!blob || !blob.type.startsWith('image/')) throw new Error('IMAGE');
       return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
     }
-    async function applyMenuUpdate() {
+    async function applyMenuUpdate() { // الأصناف الجديدة والصور وتعديل الحقول
       if (!menuUpdatePending()) return;
       const btn = document.getElementById('menuUpdateBtn'), now = Date.now(), U = MENU_UPDATE, patch = { 'settings/menuUpdate': U.id }, backup = { ts: now, categories: state.categories, images: {} };
       if (btn.disabled) return; btn.disabled = true; btn.textContent = 'جاري التطبيق...';
@@ -1977,6 +2076,12 @@
       const last = Math.max(0, ...state.categories.map(c => Number(c.sortOrder) || 0));
       const categories = [...state.categories, ...U.newCats.filter(c => !state.categories.some(x => x.id === c.id)).map((c, i) => ({ ...c, sortOrder: last + i + 1 }))];
       const items = state.items.map(it => {
+        const e = U.edits[it.id];
+        if (e) {
+          backup.fields = { ...backup.fields, [it.id]: Object.fromEntries(Object.keys(e.set).map(k => [k, it[k] ?? ''])) };
+          Object.entries(e.set).forEach(([k, v]) => { patch[`items/${it.id}/${k}`] = v; }); patch[`items/${it.id}/updatedAt`] = now;
+          return { ...it, ...e.set, updatedAt: now };
+        }
         const u = U.images[it.id]; if (!u) return it;
         backup.images[it.id] = it.image || '';
         patch[`items/${it.id}/image`] = pics[u.image]; patch[`items/${it.id}/imgLite`] = true; patch[`items/${it.id}/updatedAt`] = now;
@@ -2008,7 +2113,7 @@
     function renderComponentCheckboxes(selectedIds = []) { document.getElementById('itemComponentsSelector').innerHTML = state.subItems.map(sub => `<label class="comp-check"><input type="checkbox" value="${escapeHtml(sub.id)}" ${selectedIds.includes(sub.id) ? 'checked' : ''} /><span>${escapeHtml(sub.name)}</span></label>`).join(''); }
     async function handleItemSubmit(e) {
       e.preventDefault();
-      const data = { name: document.getElementById('itemName').value.trim(), categoryId: document.getElementById('itemCategory').value, price: Number(document.getElementById('itemPrice').value), calories: Number(document.getElementById('itemCalories').value) || 0, description: document.getElementById('itemDescription').value.trim(), available: document.getElementById('itemAvailable').checked, components: getSelectedComponentIds(), optionGroups: JSON.parse(JSON.stringify(draftOptionGroups)), image: draftItemImage || document.getElementById('itemImageUrl').value.trim() };
+      const data = { name: document.getElementById('itemName').value.trim(), categoryId: document.getElementById('itemCategory').value, price: Number(document.getElementById('itemPrice').value), calories: Number(document.getElementById('itemCalories').value) || 0, description: document.getElementById('itemDescription').value.trim(), available: document.getElementById('itemAvailable').checked, top: document.getElementById('itemTop').checked, priceLabel: document.getElementById('itemPriceLabel').value.trim(), components: getSelectedComponentIds(), optionGroups: JSON.parse(JSON.stringify(draftOptionGroups)), image: draftItemImage || document.getElementById('itemImageUrl').value.trim() };
       if (!data.name || !data.categoryId || !Number.isFinite(data.price) || data.price < 0) { toast('أكمل اسم الصنف والتصنيف والسعر'); return; }
       const groupError = validateOptionGroups(data.optionGroups);
       if (groupError) { alert(groupError); return; }
@@ -2031,7 +2136,7 @@
       return '';
     }
     async function toggleItemAvailability(id) { const it = state.items.find(x => x.id === id); if (!it) return; const available = !(it.available !== false); if (!itemsFormatOk) { it.available = available; await saveState(false, id); } else if (await cloudWrite({ [`items/${id}/available`]: available, [`items/${id}/updatedAt`]: Date.now() }, undefined, itemHint(id))) { it.available = available; cacheState(); } renderItems(); }
-    function editItem(id) { const it = state.items.find(x => x.id === id); if (!it) return; editingItemId = id; updateEditModeUI(); document.getElementById('itemFormTitle').textContent = `تعديل صنف: ${it.name}`; document.getElementById('itemName').value = it.name; document.getElementById('itemCategory').value = it.categoryId; document.getElementById('itemPrice').value = it.price; document.getElementById('itemCalories').value = it.calories || ''; document.getElementById('itemDescription').value = it.description || ''; document.getElementById('itemAvailable').checked = it.available !== false; draftItemImage = it.image || ''; document.getElementById('itemImageUrl').value = (it.image || '').startsWith('http') ? it.image : ''; showImagePreview(draftItemImage); renderComponentCheckboxes(it.components || []); draftOptionGroups = (it.optionGroups || []).map(g => ({ ...g, choices: (g.choices || []).map(normalizeChoice) })); renderOptionGroupsBuilder(); document.getElementById('itemSubmitBtn').textContent = 'حفظ التعديلات'; document.getElementById('itemCancelBtn').style.display = 'inline-block'; openItemDrawer(); }
+    function editItem(id) { const it = state.items.find(x => x.id === id); if (!it) return; editingItemId = id; updateEditModeUI(); document.getElementById('itemFormTitle').textContent = `تعديل صنف: ${it.name}`; document.getElementById('itemName').value = it.name; document.getElementById('itemCategory').value = it.categoryId; document.getElementById('itemPrice').value = it.price; document.getElementById('itemCalories').value = it.calories || ''; document.getElementById('itemDescription').value = it.description || ''; document.getElementById('itemAvailable').checked = it.available !== false; document.getElementById('itemTop').checked = it.top === true; document.getElementById('itemPriceLabel').value = it.priceLabel || ''; draftItemImage = it.image || ''; document.getElementById('itemImageUrl').value = (it.image || '').startsWith('http') ? it.image : ''; showImagePreview(draftItemImage); renderComponentCheckboxes(it.components || []); draftOptionGroups = (it.optionGroups || []).map(g => ({ ...g, choices: (g.choices || []).map(normalizeChoice) })); renderOptionGroupsBuilder(); document.getElementById('itemSubmitBtn').textContent = 'حفظ التعديلات'; document.getElementById('itemCancelBtn').style.display = 'inline-block'; openItemDrawer(); }
     async function deleteItem(id) { if (!confirm('حذف الصنف؟')) return; const before = state.items; state.items = before.filter(x => x.id !== id); const ok = itemsFormatOk ? await cloudWrite(() => fb(`items/${encodeURIComponent(id)}`, 'DELETE'), undefined, itemHint(id)) : await saveState(true, null); if (!ok) state.items = before; else if (editingItemId === id) resetItemForm(); cacheState(); renderAll(); }
     function resetItemForm() { document.getElementById('itemDrawer').classList.remove('open'); editingItemId = null; draftOptionGroups = []; draftItemImage = ''; document.getElementById('itemFormTitle').textContent = 'إضافة صنف جديد'; document.getElementById('itemForm').reset(); document.getElementById('itemAvailable').checked = true; document.getElementById('itemSubmitBtn').textContent = 'إضافة الصنف'; document.getElementById('itemCancelBtn').style.display = 'none'; showImagePreview(''); populateCategoryDropdowns(); renderComponentCheckboxes([]); renderOptionGroupsBuilder(); updateEditModeUI(); }
     function populateCategoryDropdowns() { const cats = getSortedCategories(), s = document.getElementById('itemCategory'), f = document.getElementById('filterCategory'); const sv = s.value, fv = f.value; s.innerHTML = cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); f.innerHTML = '<option value="ALL">كل التصنيفات</option>' + cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); if (cats.some(c => c.id === sv)) s.value = sv; if (cats.some(c => c.id === fv)) f.value = fv; }
@@ -2042,7 +2147,7 @@
       document.getElementById('itemsTableBody').innerHTML = list.map(item => {
         const ok = item.available !== false;
         const id = escapeJs(item.id), missing = (item.components || []).map(cid => state.subItems.find(x => x.id === cid)).filter(x => x && x.available === false).map(x => x.name);
-        return `<article class="item ${ok && !missing.length ? '' : 'off'}">${item.image ? `<img src="${escapeHtml(item.image)}" class="item-pic" alt="" />` : '<span class="item-pic"></span>'}<div><h3>${escapeHtml(item.name)}</h3><span class="hint">${escapeHtml(item.description || getCategoryName(item.categoryId))}</span><span class="price">${Number(item.price)} ر.س</span>${missing.length ? `<span class="mini-tag">مقفل لنقص: ${escapeHtml(missing.join('، '))}</span>` : ''}<div class="item-foot"><label class="check"><input class="sw" type="checkbox" ${ok ? 'checked' : ''} onchange="toggleItemAvailability('${id}')" /><span>${ok ? 'متوفر' : 'مقفل'}</span></label><button class="btn-secondary btn-sm" type="button" onclick="editItem('${id}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteItem('${id}')">حذف</button></div></div></article>`;
+        return `<article class="item ${ok && !missing.length ? '' : 'off'}">${item.image ? `<img src="${escapeHtml(item.image)}" class="item-pic" alt="" />` : '<span class="item-pic"></span>'}<div><h3>${escapeHtml(item.name)}</h3><span class="hint">${escapeHtml(item.description || getCategoryName(item.categoryId))}</span><span class="price">${Number(item.price)} ر.س</span>${item.top ? '<span class="mini-tag" style="background:#fbe9c3; color:#5c3c00;">الأكثر طلباً</span>' : ''}${missing.length ? `<span class="mini-tag">مقفل لنقص: ${escapeHtml(missing.join('، '))}</span>` : ''}<div class="item-foot"><label class="check"><input class="sw" type="checkbox" ${ok ? 'checked' : ''} onchange="toggleItemAvailability('${id}')" /><span>${ok ? 'متوفر' : 'مقفل'}</span></label><button class="btn-secondary btn-sm" type="button" onclick="editItem('${id}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteItem('${id}')">حذف</button></div></div></article>`;
       }).join('');
     }
 
@@ -2087,7 +2192,7 @@
       deliveryAutoSchedule.checked = !!s.deliveryAutoSchedule; deliveryOpenTime.value = s.deliveryOpenTime || '13:00'; deliveryCloseTime.value = s.deliveryCloseTime || '00:00';
       pickupAutoSchedule.checked = !!s.pickupAutoSchedule; pickupOpenTime.value = s.pickupOpenTime || '13:00'; pickupCloseTime.value = s.pickupCloseTime || '00:30';
     }
-    function renderAll() { renderCoupons(); renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderMenuUpdate(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); }
+    function renderAll() { renderCoupons(); renderOffers(); renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderMenuUpdate(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); }
     async function resetToDefault() {
       const word = prompt('تحذير شديد: هذا يمسح المنيو والمناديب والأحياء ويعيد البيانات الافتراضية.\nاكتب كلمة: مسح');
       if (word !== 'مسح') return;
