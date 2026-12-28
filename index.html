@@ -2047,11 +2047,17 @@
     const pickGroup = (id, title, labels) => ({ id, title, minSelect: 1, maxSelect: 1, priced: false, choices: labels.map(label => ({ label, price: 0 })) });
     // image: ملف في مجلد menu بجانب اللوحة، يُحفظ داخل الصنف عند التطبيق
     const MENU_UPDATE = {
-      id: 'dec28-names', newCats: [], newItems: [], images: {},
-      edits: {
-        'item-waraq-malfoof-unified': { set: { name: 'بوكس ورق عنب وملفوف', description: 'من 10 إلى 80 قطعة، ورق عنب أو ملفوف أو ميكس' }, note: 'الاسم أقصر، والعدد انتقل للوصف' },
-        'item-frozen-kibbeh': { set: { priceLabel: 'الحبة بـ' }, note: 'السعر يطلع «الحبة بـ 1 ر.س» بدل «من 1 ر.س»' }
-      }
+      id: 'dec28-dyafah', newCats: [], images: {}, edits: {},
+      newItems: [ // first: يطلع أول الأصناف. الخيارات والمكونات مثل بوكس الجمعات
+        { id: 'item-box-dyafah', categoryId: 'cat-boxes', name: 'بوكس الضيافة', description: '36 ورق عنب - 10 ملفوف - 8 كبة - 20 سمبوسة', price: 73, calories: 2950, image: 'menu/box-dyafah.jpg', first: true, note: 'صنف جديد بـ 73 ريال، أول واحد في البوكسات',
+          components: ['sub-waraq-normal', 'sub-waraq-spicy', 'sub-malfoof-normal', 'sub-malfoof-spicy', 'sub-kibbeh-meat', 'sub-kibbeh-chicken', 'sub-samosa-meat', 'sub-samosa-chicken'],
+          optionGroups: [
+            pickGroup('grp-dyf-kind', 'اختيار الورق عنب / الملفوف', ['ورق عنب فقط', 'ملفوف فقط', 'ميكس (نصف ورق عنب ونصف ملفوف)']),
+            pickGroup('grp-dyf-spice', 'اختيار الحرارة (عادي / سبايسي / ميكس)', ['عادي بالكامل', 'سبايسي بالكامل', 'ميكس (نصف عادي ونصف سبايسي)']),
+            pickGroup('grp-dyf-kibbeh', 'اختيار نوع الكبة', ['كبة لحم', 'كبة دجاج', 'ميكس (نصف لحم ونصف دجاج)']),
+            { ...pickGroup('grp-dyf-samosa', 'اختيار حشوات السمبوسة', ['لحم', 'دجاج', 'أجبان مشكلة', 'جبنة شدر', 'جبنة بيضاء', 'جبنة سائل', 'خضار', 'مشكلة']), maxSelect: 3 }
+          ] }
+      ]
     };
     const menuUpdatePending = () => remoteLoaded && itemsFormatOk && (state.settings || {}).menuUpdate !== MENU_UPDATE.id;
     function renderMenuUpdate() {
@@ -2059,7 +2065,7 @@
       if (el.hidden) { el.innerHTML = ''; return; }
       const row = (img, name, note) => `<div class="cat-pill"><img src="${escapeHtml(img)}" alt="" style="width:64px; height:64px; border-radius:12px; object-fit:cover; flex:none;" /><div><strong>${escapeHtml(name)}</strong><div class="hint">${escapeHtml(note)}</div></div></div>`;
       const rows = [...MENU_UPDATE.newItems.map(i => row(i.image, i.name, i.note)), ...Object.entries(MENU_UPDATE.images).map(([id, u]) => { const it = state.items.find(i => i.id === id); return it ? row(u.image, it.name, u.note) : ''; }), ...Object.entries(MENU_UPDATE.edits).map(([id, u]) => { const it = state.items.find(i => i.id === id); return it ? row(it.image || 'logo.png', u.set.name || it.name, u.note) : ''; })];
-      el.innerHTML = `<h2>تعديلات جاهزة على المنيو</h2><p class="hint" style="margin:-8px 0 12px;">راجعها، وإذا تمام اضغط الزر وبتظهر عند العملاء على طول.${MENU_UPDATE.newCats.length ? ` الأصناف الجديدة في قسم «${escapeHtml(MENU_UPDATE.newCats[0].name)}» آخر المنيو.` : ''}</p><div class="cat-list" style="margin:0 0 14px;">${rows.join('')}</div><button id="menuUpdateBtn" class="btn-primary" type="button" onclick="applyMenuUpdate()">طبّق تعديلات المنيو</button>`;
+      el.innerHTML = `<h2>تعديلات جاهزة على المنيو</h2><p class="hint" style="margin:-8px 0 12px;">راجعها، وإذا تمام اضغط الزر وبتظهر عند العملاء على طول.${MENU_UPDATE.newCats.length && MENU_UPDATE.newItems.length ? ` الأصناف الجديدة في قسم «${escapeHtml(MENU_UPDATE.newCats[0].name)}» آخر المنيو.` : ''}</p><div class="cat-list" style="margin:0 0 14px;">${rows.join('')}</div><button id="menuUpdateBtn" class="btn-primary" type="button" onclick="applyMenuUpdate()">طبّق تعديلات المنيو</button>`;
     }
     async function fileAsDataUrl(path) {
       const res = await fetch(path, { cache: 'no-cache' }), blob = res.ok ? await res.blob() : null;
@@ -2087,9 +2093,9 @@
         patch[`items/${it.id}/image`] = pics[u.image]; patch[`items/${it.id}/imgLite`] = true; patch[`items/${it.id}/updatedAt`] = now;
         return { ...it, image: pics[u.image], imgLite: true, updatedAt: now };
       });
-      U.newItems.filter(n => !items.some(it => it.id === n.id)).forEach(({ note, ...n }) => {
-        const it = { ...n, image: pics[n.image], imgLite: true, calories: 0, available: true, components: [], _i: items.length, updatedAt: now };
-        items.push(it); patch['items/' + it.id] = it;
+      U.newItems.filter(n => !items.some(it => it.id === n.id)).forEach(({ note, first, ...n }) => {
+        const it = { calories: 0, components: [], ...n, image: pics[n.image], imgLite: true, available: true, _i: first ? Math.min(0, ...items.map(x => Number(x._i) || 0)) - 1 : items.length, updatedAt: now };
+        if (first) items.unshift(it); else items.push(it); patch['items/' + it.id] = it;
       });
       patch.categories = categories; patch['menuBackup/' + MENU_UPDATE.id] = backup; // نسخة قبل التعديل للرجوع لها
       if (await cloudWrite(patch, 'تعذر تطبيق تعديلات المنيو، أعد المحاولة')) {
