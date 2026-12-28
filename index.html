@@ -1803,6 +1803,18 @@
       box.style.width = `${paperWidth() - 4}mm`; box.hidden = false;
     }
     document.getElementById('invoiceForm').addEventListener('input', e => { if (e.target.id !== 'ivPaper') invoiceDirty = true; });
+    // رابط يعبي بيانات الفاتورة: يعبي الخانات فقط، والحفظ بزر صاحب اللوحة. البيانات بعد # فما تنرسل لأي خادم
+    function fillInvoiceFromLink() {
+      const m = location.hash.match(/^#inv=([\w-]+)$/); if (!m) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      try {
+        const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+        [['name', ivName], ['vat', ivVat], ['from', ivFrom], ['cr', ivCr], ['addr', ivAddr]].forEach(([k, el]) => { if (typeof d[k] === 'string') el.value = d[k].slice(0, 120); });
+      } catch (e) { alert('الرابط ناقص. انسخه كامل وافتحه مرة ثانية'); return; }
+      invoiceDirty = true; switchTab('tab-settings'); document.getElementById('invoiceCard').scrollIntoView();
+      toast('تعبت البيانات، راجعها واضغط حفظ بيانات الفاتورة');
+    }
+    window.addEventListener('hashchange', fillInvoiceFromLink); window.addEventListener('load', fillInvoiceFromLink);
 
     function filterOrders(filter, btn) {
       currentOrderFilter = filter;
