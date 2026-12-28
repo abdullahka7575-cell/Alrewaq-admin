@@ -106,10 +106,20 @@
     @media (max-width:640px) { .side { inset:auto 0 0 0; width:auto; padding:4px 4px calc(4px + env(safe-area-inset-bottom)); } .brand { display:none; } .nav-tabs { flex-direction:row; gap:0; } .tab-btn { flex:1; min-height:56px; font-size:11px; } .tab-btn .hot { left:6px; } .status-toast { bottom:calc(84px + env(safe-area-inset-bottom)); } .page { margin-right:0; padding-bottom:70px; } .container { padding:12px; } .topbar { padding:10px 12px; gap:8px; } .topbar > div:first-child { flex:1 1 0; } #stopAlarmBtn { padding:0 12px; } .switches { order:5; width:100%; } .svc { flex:1; justify-content:center; padding:0 6px; font-size:13px; gap:6px; } .svc.wide { flex:none; } .card { padding:16px; } .orders-grid,.items { grid-template-columns:1fr; } .drawer > form { padding:0 16px; } .drawer-head,.drawer-foot { margin-inline:-16px; padding-inline:16px; } }
 
     #thermalPrintArea { display: none; }
-    @page { size: 58mm auto; margin: 0; }
+    .inv { font:600 13px/1.5 Tahoma,Arial,sans-serif; color:#000; direction:rtl; text-align:right; } .inv p,.inv h4 { margin:0; text-align:center; }
+    .inv .lg { display:block; width:78%; max-width:46mm; margin:0 auto 4px; } .inv small { font-size:12px; font-weight:400; color:#000; }
+    .inv h4 { font:800 16px/1.5 Tahoma,Arial,sans-serif; border-block:2px solid #000; margin:6px 0; padding:2px 0; }
+    .inv .type { display:flex; border:3px solid #000; border-radius:8px; margin:6px 0; } .inv .type > div { flex:1; min-width:0; text-align:center; padding:3px 4px; } .inv .type > div + div { border-right:3px solid #000; } .inv .type small { display:block; line-height:1.3; } .inv .type b { display:block; font-size:20px; font-weight:900; line-height:1.4; }
+    .inv .rw { display:flex; justify-content:space-between; gap:8px; } .inv .rw > span { font-weight:400; } .inv .rw > b:has(i) { flex:none; } .inv .rw i { font-style:normal; white-space:nowrap; } .inv .rw > b { text-align:left; overflow-wrap:anywhere; min-width:0; }
+    .inv .bx { border:1px solid #000; border-radius:6px; padding:4px 6px; margin:6px 0; } .inv .bx > strong { display:block; font-weight:900; } .inv .bx .rw.col { display:block; } .inv .bx .rw.col > b { display:block; text-align:right; }
+    .inv table { width:100%; border-collapse:collapse; margin:6px 0 2px; } .inv th { border-block:2px solid #000; background:none; color:#000; font-size:12px; font-weight:700; padding:2px 1px; text-align:center; } .inv td { border:0; background:none; color:#000; padding:4px 1px 0; text-align:center; vertical-align:top; font-weight:800; white-space:nowrap; font-size:13px; }
+    .inv th:first-child,.inv td:first-child { text-align:right; white-space:normal; width:56%; } .inv th:last-child,.inv td:last-child { text-align:left; } .inv td.op,.inv td.op:last-child { text-align:right; padding:0 6px 4px 0; font-weight:600; white-space:normal; border-bottom:1px dashed #000; } .inv td.op span { display:block; } .inv td.op em { display:block; font-style:normal; font-weight:900; border:2px solid #000; border-radius:5px; padding:1px 5px; margin-top:2px; }
+    .inv .tot { border-block:2px solid #000; margin:4px 0; padding:2px 0; font-size:18px; align-items:baseline; } .inv .tot > span,.inv .tot > b { font-weight:900; } .inv .due { border:2px solid #000; border-radius:6px; text-align:center; padding:3px 6px; margin:6px 0; font-weight:900; font-size:15px; } .inv .due small { display:block; } .inv .due i { font-style:normal; white-space:nowrap; }
+    .inv .qr { display:block; width:32mm; height:32mm; margin:8px auto 4px; } .inv.w80 { font-size:14.5px; } .inv.w80 td { font-size:14.5px; } .inv.w80 .type b { font-size:26px; } .inv.w80 .tot { font-size:22px; } .inv.w80 h4 { font-size:19px; }
+    .inv-prev { background:#fff; border:1px solid var(--line,#ddd); border-radius:10px; padding:2mm; margin-top:14px; box-sizing:content-box; max-width:100%; }
     @media print {
       html, body {
-        width: 58mm !important; height: auto !important; min-height: 0 !important;
+        width: var(--pw) !important; height: auto !important; min-height: 0 !important;
         margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: #fff !important;
         -webkit-print-color-adjust: exact; print-color-adjust: exact;
       }
@@ -117,7 +127,7 @@
       body * { visibility: hidden !important; }
       #thermalPrintArea, #thermalPrintArea * { visibility: visible !important; color: #000 !important; }
       #thermalPrintArea {
-        display: block !important; position: relative !important; width: 54mm !important; max-width: 54mm !important;
+        display: block !important; position: relative !important; width: calc(var(--pw) - 4mm) !important; max-width: calc(var(--pw) - 4mm) !important;
         height: auto !important; margin: 0 auto !important; background: #fff !important; padding: 2mm 2mm 6mm 2mm !important;
         font-family: Tahoma, Arial, sans-serif !important; font-size: 16px !important; font-weight: 800 !important;
         line-height: 1.6 !important; page-break-before: avoid !important; page-break-after: avoid !important;
@@ -133,6 +143,7 @@
       #thermalPrintArea .r-total { font-size: 22px !important; font-weight: 900 !important; margin-top: 8px; }
     }
   </style>
+  <style id="paperStyle">@page { size: 58mm auto; margin: 0; } :root { --pw: 58mm; }</style>
 </head>
 <body>
   <div id="authGate">
@@ -397,6 +408,18 @@
           </div>
           <div style="margin-top:16px; max-width:320px;"><label for="contactPhone">رقم التواصل للعملاء</label><input id="contactPhone" type="tel" value="0563040470" /></div>
           <div class="actions-row"><button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button></div>
+        </div>
+        <div class="card" id="invoiceCard"><h2>الفاتورة والضريبة</h2><p class="hint" style="margin:-8px 0 14px;">عبّها من شهادة الضريبة مرة وحدة. من تاريخ نفاذ التسجيل تطلع فاتورة ضريبية مبسطة برقم متسلسل ورمز QR، وقبله تطلع فاتورة عادية بدون ضريبة.</p>
+          <div class="cat-pill" style="margin-bottom:14px;"><strong id="taxState" role="status"></strong></div>
+          <form id="invoiceForm" onsubmit="saveInvoiceInfo(event)" autocomplete="off"><div class="grid">
+            <div><label for="ivName">اسم المنشأة، مثل ما هو في الشهادة</label><input id="ivName" type="text" maxlength="100" /></div>
+            <div><label for="ivVat">الرقم الضريبي (15 رقم)</label><input id="ivVat" type="text" inputmode="numeric" maxlength="15" dir="ltr" /></div>
+            <div><label for="ivFrom">تاريخ نفاذ التسجيل</label><input id="ivFrom" type="date" /></div>
+            <div><label for="ivCr">السجل التجاري أو الرقم الموحد</label><input id="ivCr" type="text" inputmode="numeric" maxlength="10" dir="ltr" /></div>
+            <div><label for="ivAddr">العنوان في الفاتورة</label><input id="ivAddr" type="text" maxlength="120" /></div>
+            <div><label for="ivPaper">عرض ورق الطابعة (لهذا الجهاز)</label><select id="ivPaper" onchange="setPaper(this.value)"><option value="58">صغير 58 مم</option><option value="80">كبير 80 مم</option></select></div>
+          </div><div class="actions-row"><button id="ivSave" class="btn-primary" type="submit">حفظ بيانات الفاتورة</button><button class="btn-secondary" type="button" onclick="previewInvoice('DELIVERY')">شكل فاتورة التوصيل</button><button class="btn-secondary" type="button" onclick="previewInvoice('PICKUP')">شكل فاتورة الاستلام</button></div></form>
+          <div id="invPreview" class="inv-prev" hidden></div>
         </div>
         <div class="card"><h2>طرق الدفع عند العملاء</h2><p class="hint" style="margin:-8px 0 14px;">الطريقة اللي توقفها تختفي من السلة عند العميل. الدفع الإلكتروني (طويق باي) يدفعه العميل بعد ما تقبل طلبه، وإذا تعطلت البوابة أوقفه من هنا.</p>
           <div class="cat-list" id="payWays" style="margin-top:0;"></div>
@@ -860,7 +883,7 @@
       document.getElementById('pageTitle').textContent = { 'tab-orders': 'الطلبات', 'tab-coupons': 'العروض وأكواد الخصم', 'tab-accounts': 'الحسابات والتقارير', 'tab-menu': 'المنيو', 'tab-drivers': 'المناديب', 'tab-branches': 'الفرع والتوصيل', 'tab-settings': 'الدوام والإعدادات' }[tabId] || '';
       window.scrollTo(0, 0);
       if (tabId === 'tab-settings' || tabId === 'tab-branches') renderSettings();
-      if (tabId === 'tab-settings') renderAdminUsers();
+      if (tabId === 'tab-settings') { renderAdminUsers(); renderInvoiceInfo(); }
       if (tabId === 'tab-coupons') { renderCoupons(); renderOffers(); }
       if (tabId === 'tab-drivers') renderDrivers();
       if (tabId === 'tab-accounts' && typeof renderAccounts === 'function') renderAccounts();
@@ -1283,7 +1306,7 @@
       }
       if (!await changeOrder(ord, { status: 'PREPARING' })) return;
       toast(`تم قبول الطلب #${ord.displayId || ord.id}`);
-      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+      issueOrPrint(ord.id);
     }
     // جهاز واحد فقط يطبع ويلغي تلقائياً: جهاز الكاشير، أو الجهاز الذي قبل الطلب إن لم يُحدد جهاز
     function payWatchList() { try { return JSON.parse(localStorage.getItem('ALREWAQ_PAY_WATCH')) || []; } catch (e) { return []; } }
@@ -1307,7 +1330,7 @@
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (!await changeOrder(ord, { status: 'PREPARING' }, isPaidOrder)) return;
       chimePaid(); toast(`العميل دفع الطلب #${ord.displayId || ord.id}، ابدأ التحضير`);
-      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+      issueOrPrint(ord.id);
     }
     async function convertToCash(orderId, byCustomer) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
@@ -1316,14 +1339,14 @@
       if (!await changeOrder(ord, patch, live => !isPaidOrder(live))) { if (isPaidOrder(ord)) toast(`العميل دفع الطلب #${ord.displayId || ord.id} إلكترونياً`); return; }
       if (byCustomer) chimePaid();
       toast(`الطلب #${ord.displayId || ord.id} صار كاش عند الاستلام`);
-      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+      issueOrPrint(ord.id);
     }
     async function prepareLatePaid(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (!confirm('كلمت العميل ووافق إنك تجهز طلبه؟ بينطبع للمطبخ على طول.')) return;
       if (!await changeOrder(ord, { status: 'PREPARING', rejectReason: null }, isPaidOrder)) return;
       toast(`رجع الطلب #${ord.displayId || ord.id}، ابدأ التحضير`);
-      if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+      issueOrPrint(ord.id);
     }
     async function markRefunded(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
@@ -1613,6 +1636,7 @@
     }
     async function deleteOrderRecord(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (ord.inv) { alert('هذا الطلب طلعت له فاتورة ضريبية، والنظام يلزمك تحتفظ فيها 6 سنوات. استخدم «أرشفة المكتملة والمرفوضة» عشان يختفي من هنا ويبقى محفوظ.'); return; }
       const done = normalizeOrderStatus(ord.status) === 'DONE' && !ord.isDemo;
       if (!confirm(`حذف الطلب #${ord.displayId || ord.id} نهائياً؟${done ? '\nتنبيه: هذا طلب مكتمل، وحذفه يُنقص مبلغه من الحسابات. لإخفائه فقط استخدم «أرشفة المكتملة والمرفوضة».' : ''}`)) return;
       try {
@@ -1671,31 +1695,114 @@
         setTimeout(finishPrint, 350);
       };
       window.addEventListener('afterprint', onAfterPrint, { once: true });
-      fallbackTimer = setTimeout(finishPrint, 6000);
-      if (job.html) { document.getElementById('thermalPrintArea').innerHTML = job.html; setTimeout(() => { window.print(); }, 200); }
-      else printKitchenReceipt(job.orderId);
+      if (job.html) { fallbackTimer = setTimeout(finishPrint, 6000); document.getElementById('thermalPrintArea').innerHTML = job.html; setTimeout(() => { window.print(); }, 200); }
+      else printKitchenReceipt(job.orderId).catch(() => { toast('تعذرت الطباعة، اضغط طباعة مرة ثانية'); finishPrint(); }).then(() => { if (!finished) fallbackTimer = setTimeout(finishPrint, 6000); });
     }
-    function printKitchenReceipt(orderId) {
-      const ord = state.orders.find(o => String(o.id) === String(orderId));
-      if (!ord) {
-        window.dispatchEvent(new Event('afterprint'));
-        return;
+    // ---------- الفاتورة ----------
+    // بيانات المنشأة في invoiceInfo (تقرأها اللوحة فقط). الأسعار شاملة ضريبة 15%، فنستخرجها من الإجمالي
+    const vatOf = t => round2(Number(t) * 15 / 115), m2 = n => (Number(n) || 0).toFixed(2), VAT_NO = /^3\d{13}3$/;
+    const riyadhDay = ts => new Date(Number(ts) + 108e5).toISOString().slice(0, 10);
+    function taxReady(v = state.invoiceInfo || {}) { return VAT_NO.test(v.vat || '') && Boolean(v.name && v.from && v.addr); }
+    function taxApplies(ts) { const v = state.invoiceInfo || {}; return taxReady(v) && riyadhDay(ts || Date.now()) >= v.from; }
+    let qrLoading = null;
+    function loadQr() {
+      if (window.qrcode) return Promise.resolve();
+      return qrLoading = qrLoading || new Promise((ok, no) => { const x = document.createElement('script'); x.src = 'qr.js'; x.onload = () => window.qrcode ? ok() : no(new Error('QR')); x.onerror = no; document.head.appendChild(x); }).catch(e => { qrLoading = null; throw e; });
+    }
+    // رمز الفاتورة المبسطة: الاسم، الرقم الضريبي، الوقت، الإجمالي، الضريبة. بصيغة TLV ثم Base64
+    function invoiceQr(v) {
+      const B = []; [v.name, v.vat, new Date(v.at).toISOString().replace(/\.\d+/, ''), m2(v.total), m2(v.tax)].forEach((t, i) => { const u = new TextEncoder().encode(t); B.push(i + 1, u.length, ...u); });
+      const q = window.qrcode(0, 'M'); q.addData(btoa(String.fromCharCode(...B))); q.make();
+      const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+      return `<svg class="qr" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="رمز الفاتورة"><path d="${d}"/></svg>`;
+    }
+    // رقم الفاتورة يُعطى مرة واحدة من عداد الخادم ويُحفظ في الطلب مع بيانات المنشأة وقتها، وإعادة الطباعة تطلع نفس الفاتورة
+    async function ensureInvoice(ord) {
+      if (ord.inv) { await loadQr(); return ord.inv; }
+      if (ord.isDemo || !['PREPARING', 'READY', 'OUT', 'DONE'].includes(normalizeOrderStatus(ord.status)) || !taxApplies(ord.ts)) return null;
+      await loadQr();
+      const path = `orders/${encodeURIComponent(ord.id)}`, live = await fb(path, 'GET'); if (!live) throw new Error('GONE');
+      if (!live.inv) {
+        const v = state.invoiceInfo, no = Number(await fb('invoiceSeq', 'PUT', { '.sv': { increment: 1 } })); if (!(no > 0)) throw new Error('SEQ');
+        const total = Number(live.total) || 0, inv = { no, at: Date.now(), name: v.name, vat: v.vat, addr: v.addr, ...(v.cr ? { cr: v.cr } : {}), total, tax: vatOf(total) };
+        await withOrderWrite(() => fb(path, 'PATCH', { inv })); live.inv = inv;
       }
-      const del = ord.type === 'DELIVERY', cust = String(ord.customer || '');
-      const name = cust.split(' (')[0].split(' - ')[0].trim();
-      const pm = cust.match(/الدفع:\s*(.+)$/), pay = pm ? pm[1].trim() : '';
-      const ph = String(ord.phone || ((cust.match(/\((\d{9,})\)/) || [])[1]) || '').replace(/^\+?0?(?:966)+0?(5\d{8})$/, '0$1');
-      const labelId = ord.displayId || ord.id;
-      let rows = `<div class="r-row">رقم الطلب: #${escapeHtml(labelId)} — ${del ? 'توصيل' : 'استلام من الفرع'}</div><div class="r-row">الوقت: ${escapeHtml(ord.createdAt || '')}</div><div class="r-row">العميل: ${escapeHtml(name)}</div>`;
-      if (ph) rows += `<div class="r-row">الجوال: ${escapeHtml(ph)}</div>`;
-      if (del && Number(ord.distanceKm) > 0) rows += `<div class="r-row">المسافة: ${Number(ord.distanceKm).toFixed(1)} كم</div>`;
-      else if (del && ord.district) rows += `<div class="r-row">الموقع: ${escapeHtml(ord.district)}</div>`;
-      if (del && ord.houseDetails) rows += `<div class="r-row">التفاصيل: ${escapeHtml(ord.houseDetails)}</div>`;
-      if (ord.assignedDriverName) rows += `<div class="r-row">المندوب: ${escapeHtml(ord.assignedDriverName)}</div>`;
-      const itemsTxt = formatKitchenItems(ord.itemsSummary, ord);
-      document.getElementById('thermalPrintArea').innerHTML = `<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">${escapeHtml(state.branch.name || 'فرع الصفا')}</div><div class="r-line"></div>${rows}<div class="r-line"></div><div class="r-items">${escapeHtml(itemsTxt)}</div><div class="r-line"></div>${pay ? `<div class="r-row">الدفع: ${escapeHtml(pay)}${isPaidOrder(ord) ? ' (مدفوع)' : ''}</div>` : ''}${Number(ord.discount) > 0 ? `<div class="r-row">المبلغ قبل الخصم: ${round2(Number(ord.total) + Number(ord.discount))} ر.س</div><div class="r-row">الخصم${ord.coupon ? ` (${escapeHtml(ord.coupon.code)})` : ''}: &lrm;-${Number(ord.discount)} ر.س</div>` : ''}<div class="r-total">الإجمالي: ${Number(ord.total) || 0} ر.س</div><div class="r-line"></div>`;
+      ord.inv = live.inv; const cur = state.orders.find(o => String(o.id) === String(ord.id)); if (cur) cur.inv = live.inv; cacheState();
+      return ord.inv;
+    }
+    // كل بيع مقبول له فاتورة، حتى لو الطباعة التلقائية مقفلة
+    function issueOrPrint(id) { if (state.autoPrintOnAccept !== false) { enqueuePrint(id); return; } const o = state.orders.find(x => String(x.id) === String(id)); if (o) ensureInvoice(o).catch(() => {}); }
+    function receiptLines(ord) {
+      const out = [];
+      formatKitchenItems(ord.itemsSummary, ord).split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+        if (l.startsWith('▪')) { const t = l.slice(1).trim(), m = t.match(/^(\d+)\s*[x×]\s+(.+)$/i); out.push({ q: m ? Number(m[1]) : 1, n: m ? m[2] : t, o: [], note: '' }); return; }
+        const cur = out[out.length - 1]; if (!cur) { out.push({ q: 1, n: l, o: [], note: '' }); return; }
+        if (l.startsWith('★')) cur.note = l.replace(/^★\s*(?:ملاحظة:\s*)?/, ''); else cur.o.push(l.replace(/^-\s*(?:[^:]*:\s*)?/, ''));
+      });
+      const sub = Number(ord.subtotal ?? (Number(ord.total) || 0) + (Number(ord.discount) || 0) - (Number(ord.deliveryFee) || 0)) || 0, P = toArr(ord.linePrices).map(Number);
+      // الطلبات القديمة ما فيها سعر كل سطر
+      if (P.length === out.length && Math.abs(P.reduce((a, b) => a + b, 0) - sub) < 0.01) out.forEach((l, i) => { l.p = P[i]; }); else if (out.length === 1) out[0].p = sub;
+      return { lines: out, sub };
+    }
+    function receiptHtml(ord, inv, note = '') {
+      const del = ord.type === 'DELIVERY', st = normalizeOrderStatus(ord.status), who = orderCustomer(ord), wide = paperWidth() === 80, info = inv || state.invoiceInfo || {}, { lines, sub } = receiptLines(ord);
+      const row = (a, b, cls = '') => `<div class="rw ${cls}"><span>${a}</span><b>${b}</b></div>`, sar = n => `<i>${m2(n)} ر.س</i>`, amt = n => wide ? sar(n) : `<i>${m2(n)}</i>`, h = escapeHtml, total = Number(ord.total) || 0, fee = Number(ord.deliveryFee) || 0, off = Number(ord.discount) || 0;
+      const phone = String(who.phone || '').replace(/^\+?0?(?:966)+0?(5\d{8})$/, '0$1'), pm = String(ord.customer || '').match(/الدفع:\s*(.+)$/), pay = String((ord.payment && ord.payment.method) || (pm ? pm[1] : '')).trim();
+      const d = new Date((inv && inv.at) || Number(ord.ts) || Date.now()), when = d.toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true }).replace(',', '').replace(/am/i, 'ص').replace(/pm/i, 'م');
+      const where = [phone && row('الجوال', `<bdi dir="ltr">${h(phone)}</bdi>`), del && Number(ord.distanceKm) > 0 ? row('المسافة', `${Number(ord.distanceKm).toFixed(1)} كم`) : del && ord.district ? row('الحي', h(ord.district)) : '', del && ord.houseDetails ? row('تفاصيل العنوان', h(ord.houseDetails), 'col') : '', del && ord.assignedDriverName ? row('المندوب', h(ord.assignedDriverName)) : ''].filter(Boolean).join('');
+      return `<div class="inv ${wide ? 'w80' : ''}"><img class="lg" src="logo-print.png" alt="الرواق العنابي" />${info.name && info.name !== 'الرواق العنابي' ? `<p><b>${h(info.name)}</b></p>` : ''}<p><small>${h(info.addr || [state.branch.name, state.branch.address].filter(Boolean).join('، '))}</small></p>${(state.settings || {}).phone ? `<p><small>هاتف: <bdi dir="ltr">${h(state.settings.phone)}</bdi></small></p>` : ''}${info.cr ? `<p><small>${String(info.cr)[0] === '7' ? 'الرقم الموحد' : 'س.ت'}: ${h(info.cr)}</small></p>` : ''}${inv ? `<p><small>الرقم الضريبي: </small><b>${h(inv.vat)}</b></p>` : ''}
+        <h4>${note ? h(note) : inv ? 'فاتورة ضريبية مبسطة' : st === 'REJECTED' ? 'طلب ملغي' : 'فاتورة'}</h4>
+        <div class="type"><div><small>نوع الطلب</small><b>${del ? 'توصيل' : 'استلام'}</b></div><div><small>رقم الطلب</small><b>${h(ord.displayId || ord.id)}</b></div></div>
+        ${inv ? row('رقم الفاتورة', inv.no ? `W${String(inv.no).padStart(6, '0')}` : 'مثال') : ''}${row('التاريخ', h(when))}
+        <div class="bx"><strong>${del ? 'التوصيل إلى' : 'يستلمه من الفرع'}</strong>${row('العميل', h(who.name))}${where}</div>
+        <table><thead><tr><th>الصنف</th><th>العدد</th>${wide ? '<th>السعر</th>' : ''}<th>المجموع</th></tr></thead><tbody>${lines.map(l => `<tr><td>${h(l.n)}</td><td>${l.q}</td>${wide ? `<td>${l.p === undefined ? '' : m2(l.p / (l.q || 1))}</td>` : ''}<td>${l.p === undefined ? '' : m2(l.p)}</td></tr><tr><td class="op" colspan="${wide ? 4 : 3}">${l.o.map(o => `<span>- ${h(o)}</span>`).join('')}${l.note ? `<em>ملاحظة: ${h(l.note)}</em>` : ''}</td></tr>`).join('')}</tbody></table>
+        ${del || off ? row('مجموع الأصناف', amt(sub)) : ''}${del ? row('رسوم التوصيل', amt(fee)) : ''}${off ? row(`الخصم${ord.coupon ? ` (${h(ord.coupon.code)})` : ''}`, `<i><bdi dir="ltr">-${m2(off)}</bdi>${wide ? ' ر.س' : ''}</i>`) : ''}
+        ${inv ? row('الإجمالي قبل الضريبة', amt(inv.total - inv.tax)) + row('ضريبة القيمة المضافة 15%', amt(inv.tax)) : ''}
+        <div class="rw tot"><span>الإجمالي</span><b>${sar(inv ? inv.total : total)}</b></div>${inv ? '<p><small>الأسعار شاملة ضريبة القيمة المضافة</small></p>' : ''}
+        ${st === 'REJECTED' ? '' : `<div class="due">${isPaidOrder(ord) ? 'مدفوع إلكتروني' : total ? `غير مدفوع<br>المطلوب ${sar(total)}` : 'ما عليه مبلغ'}${!isPaidOrder(ord) && total && pay ? `<small>${h(pay)}</small>` : ''}</div>`}
+        ${inv ? invoiceQr(inv) : ''}${ord.isDemo || (inv && !inv.no) ? '<p><b>مثال للتجربة، ليست فاتورة</b></p>' : '<p>شكراً لطلبكم</p>'}</div>`;
+    }
+    const PAPER_KEY = 'ALREWAQ_PAPER';
+    function paperWidth() { try { return localStorage.getItem(PAPER_KEY) === '80' ? 80 : 58; } catch (e) { return 58; } }
+    function setPaper(w) { try { localStorage.setItem(PAPER_KEY, String(w)); } catch (e) {} applyPaper(); const p = document.getElementById('invPreview'); if (!p.hidden) previewInvoice(p.dataset.type); }
+    function applyPaper() { const w = paperWidth(); document.getElementById('paperStyle').textContent = `@page { size: ${w}mm auto; margin: 0; } :root { --pw: ${w}mm; }`; document.getElementById('ivPaper').value = String(w); }
+    applyPaper(); new Image().src = 'logo-print.png';
+    async function printKitchenReceipt(orderId) {
+      const find = () => state.orders.find(o => String(o.id) === String(orderId));
+      if (!find()) { window.dispatchEvent(new Event('afterprint')); return; }
+      let inv = null, note = '';
+      try { inv = await Promise.race([ensureInvoice(find()), new Promise((_, no) => setTimeout(() => no(new Error('SLOW')), 8000))]); }
+      catch (e) { note = 'ورقة تحضير'; toast('الفاتورة الضريبية ما طلعت بسبب النت. انطبعت ورقة للمطبخ، واضغط طباعة مرة ثانية للفاتورة'); }
+      const ord = find(); if (!ord) { window.dispatchEvent(new Event('afterprint')); return; }
+      const area = document.getElementById('thermalPrintArea'); area.innerHTML = receiptHtml(ord, inv, note);
+      await Promise.race([area.querySelector('img').decode().catch(() => { area.querySelector('img').remove(); }), new Promise(ok => setTimeout(ok, 1500))]);
       setTimeout(() => { window.print(); }, 200);
     }
+    // إعدادات الفاتورة
+    let invoiceDirty = false;
+    function renderInvoiceInfo() {
+      const v = state.invoiceInfo || {}, ready = taxReady(v); if (ready) loadQr().catch(() => {});
+      const el = document.getElementById('taxState'), day = String(v.from || '').split('-').reverse().join('/');
+      el.textContent = !ready ? 'الفاتورة الحين عادية بدون ضريبة، كمّل البيانات تحت' : taxApplies() ? 'الفاتورة الضريبية شغالة' : `البيانات كاملة، والضريبة تبدأ لحالها يوم ${day}`;
+      if (invoiceDirty) return;
+      ivName.value = v.name || ''; ivVat.value = v.vat || ''; ivFrom.value = v.from || ''; ivCr.value = v.cr || ''; ivAddr.value = v.addr || [state.branch.address].filter(Boolean).join('');
+    }
+    function readInvoiceForm() { const digits = t => t.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/\D/g, ''); return { name: ivName.value.trim(), vat: digits(ivVat.value), from: ivFrom.value, cr: digits(ivCr.value), addr: ivAddr.value.trim() }; }
+    async function saveInvoiceInfo(e) {
+      e.preventDefault(); const v = readInvoiceForm(), old = state.invoiceInfo || {};
+      const bad = !v.name ? 'اكتب اسم المنشأة مثل ما هو في شهادة الضريبة' : !VAT_NO.test(v.vat) ? 'الرقم الضريبي لازم يكون 15 رقم، يبدأ بـ3 وينتهي بـ3' : !v.from ? 'اختر تاريخ نفاذ التسجيل من شهادة الضريبة' : v.cr && v.cr.length !== 10 ? 'السجل التجاري أو الرقم الموحد لازم يكون 10 أرقام' : !v.addr ? 'اكتب العنوان، لازم يطلع في الفاتورة' : '';
+      if (bad) { alert(bad); return; }
+      ivSave.disabled = true; const ok = await cloudWrite({ invoiceInfo: v }, 'تعذر حفظ بيانات الفاتورة، أعد المحاولة', 'lite'); ivSave.disabled = false;
+      if (!ok) return; state.invoiceInfo = v; invoiceDirty = false; cacheState(); renderInvoiceInfo(); toast('تم حفظ بيانات الفاتورة');
+    }
+    async function previewInvoice(type) {
+      const box = document.getElementById('invPreview'), f = readInvoiceForm(), tax = taxReady(f), del = type === 'DELIVERY', total = del ? 90 : 78; box.dataset.type = type;
+      const ord = { id: 'x', displayId: '1234', type, status: 'PREPARING', ts: Date.now(), customer: 'اسم العميل (0500000000) | الدفع: كاش عند الاستلام', phone: '0500000000', distanceKm: 6.2, houseDetails: 'عمارة 12، الدور الثاني، شقة 5', assignedDriverName: del ? 'اسم المندوب' : '', kitchen: '▪ 1x بوكس الضيافة\n- الخيار: ورق عنب فقط\n- الحرارة: عادي بالكامل\n- الكبة: كبة لحم\n★ ملاحظة: بدون ليمون\n▪ 1x كبة\n- الكمية: 4 حبات\n- النوع: كبة دجاج', linePrices: [73, 5], subtotal: 78, deliveryFee: del ? 12 : 0, total };
+      try { if (tax) await loadQr(); } catch (e) { toast('تعذر تحميل رمز QR، تأكد من النت'); return; }
+      const keep = state.invoiceInfo; state.invoiceInfo = f; try { box.innerHTML = receiptHtml(ord, tax ? { ...f, no: 0, at: Date.now(), total, tax: vatOf(total) } : null); } finally { state.invoiceInfo = keep; }
+      box.style.width = `${paperWidth() - 4}mm`; box.hidden = false;
+    }
+    document.getElementById('invoiceForm').addEventListener('input', e => { if (e.target.id !== 'ivPaper') invoiceDirty = true; });
 
     function filterOrders(filter, btn) {
       currentOrderFilter = filter;
@@ -1874,7 +1981,8 @@
         districts: keepLocalDistricts ? (state.districts.length ? state.districts : (remoteDistricts.length ? remoteDistricts : base.districts)) : (remoteDistricts.length ? remoteDistricts : base.districts),
         orders: hasRemoteOrdersField ? remoteOrders : (Array.isArray(state.orders) ? state.orders : []),
         drivers: remoteDrivers,
-        coupons: parsed.coupons && typeof parsed.coupons === 'object' ? parsed.coupons : {}
+        coupons: parsed.coupons && typeof parsed.coupons === 'object' ? parsed.coupons : {},
+        invoiceInfo: (parsed.invoiceInfo === undefined ? state.invoiceInfo : parsed.invoiceInfo) || {}
       };
       delete state._lite; delete state.meta; cacheState();
     }
@@ -2198,13 +2306,13 @@
       deliveryAutoSchedule.checked = !!s.deliveryAutoSchedule; deliveryOpenTime.value = s.deliveryOpenTime || '13:00'; deliveryCloseTime.value = s.deliveryCloseTime || '00:00';
       pickupAutoSchedule.checked = !!s.pickupAutoSchedule; pickupOpenTime.value = s.pickupOpenTime || '13:00'; pickupCloseTime.value = s.pickupCloseTime || '00:30';
     }
-    function renderAll() { renderCoupons(); renderOffers(); renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderMenuUpdate(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); }
+    function renderAll() { renderCoupons(); renderOffers(); renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderMenuUpdate(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); renderInvoiceInfo(); }
     async function resetToDefault() {
       const word = prompt('تحذير شديد: هذا يمسح المنيو والمناديب والأحياء ويعيد البيانات الافتراضية.\nاكتب كلمة: مسح');
       if (word !== 'مسح') return;
       if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return; }
       const before = state;
-      state = { ...cloneDefaultData(), orders: before.orders, nextOrderSeq: before.nextOrderSeq };
+      state = { ...cloneDefaultData(), orders: before.orders, nextOrderSeq: before.nextOrderSeq, invoiceInfo: before.invoiceInfo };
       const ok = await pushStateToFirebase(null, true);
       if (!ok) state = before; else { settingsDirty = branchDirty = false; }
       cacheState(); renderAll(); if (ok) toast('تمت استعادة البيانات الافتراضية');
@@ -2223,7 +2331,7 @@
     }
     // withItems=false: المنيو بصوره كبير، فلا نعيد تنزيله ما دام رقم الإصدار لم يتغير
     async function fetchSegmentedSections(withItems = true) {
-      const paths = ['storeOpen', 'deliveryOpen', 'pickupOpen', 'autoPrintOnAccept', 'soundAlertEnabled', 'nextOrderSeq', 'branch', 'delivery', 'settings', 'categories', 'subItems', 'items', 'districts', 'orders', 'coupons', 'drivers'];
+      const paths = ['storeOpen', 'deliveryOpen', 'pickupOpen', 'autoPrintOnAccept', 'soundAlertEnabled', 'nextOrderSeq', 'branch', 'delivery', 'settings', 'categories', 'subItems', 'items', 'districts', 'orders', 'coupons', 'drivers', 'invoiceInfo'];
       const results = await Promise.all(paths.map(async (p) => [p, p === 'items' && !withItems ? state.items : await fb(p, 'GET')]));
       const out = {};
       results.forEach(([k, v]) => { out[k] = v; });
@@ -2433,6 +2541,7 @@
           if (!o.ts) { o.ts = Date.now(); await fb('orders/' + encodeURIComponent(o.id), 'PATCH', { ts: o.ts }); changed = true; continue; }
           var day = dayKey(o.ts);
           if ((day < t || forceAllDone) && (st === 'DONE' || st === 'REJECTED') && !needsRefund(o)) {
+            try { await ensureInvoice(o); } catch (e) { continue; } // ما يتأرشف بيع بدون فاتورته، نعيد المحاولة بعد شوي
             await fb('archive/' + day + '/' + encodeURIComponent(o.id), 'PUT', Object.assign({}, o, { status: st }));
             await fb('orderTracking/' + encodeURIComponent(o.id), 'PATCH', { status: st, archivedDay: day, ts: Date.now() });
             await fb('orders/' + encodeURIComponent(o.id), 'DELETE');
