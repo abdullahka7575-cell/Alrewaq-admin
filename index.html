@@ -116,6 +116,9 @@
     .inv th:first-child,.inv td:first-child { text-align:right; white-space:normal; width:56%; } .inv th:last-child,.inv td:last-child { text-align:left; } .inv td.op,.inv td.op:last-child { text-align:right; padding:0 6px 4px 0; font-weight:600; white-space:normal; border-bottom:1px dashed #000; } .inv td.op span { display:block; } .inv td.op em { display:block; font-style:normal; font-weight:900; border:2px solid #000; border-radius:5px; padding:1px 5px; margin-top:2px; }
     .inv .tot { border-block:2px solid #000; margin:4px 0; padding:2px 0; font-size:18px; align-items:baseline; } .inv .tot > span,.inv .tot > b { font-weight:900; } .inv .due { border:2px solid #000; border-radius:6px; text-align:center; padding:3px 6px; margin:6px 0; font-weight:900; font-size:15px; } .inv .due small { display:block; } .inv .due i { font-style:normal; white-space:nowrap; }
     .inv .qr { display:block; width:32mm; height:32mm; margin:8px auto 4px; } .inv.w80 { font-size:14.5px; } .inv.w80 td { font-size:14.5px; } .inv.w80 .type b { font-size:26px; } .inv.w80 .tot { font-size:22px; } .inv.w80 h4 { font-size:19px; }
+    #retDlg { border:0; border-radius:16px; padding:20px; width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:inherit; } #retDlg::backdrop { background:rgba(30,8,10,.5); }
+    #retDlg h2 { margin:0 0 4px; } .ret-l { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #eadfdd; } .ret-l > span { flex:1; min-width:0; overflow-wrap:anywhere; } .ret-l small { display:block; } .ret-l button { width:44px; min-height:44px; padding:0; font-size:20px; } .ret-l b { min-width:44px; text-align:center; }
+    #retDlg .f { margin-top:12px; } #retErr { color:#b3261e; font-weight:700; margin-top:10px; }
     .inv-prev { background:#fff; border:1px solid var(--line,#ddd); border-radius:10px; padding:2mm; margin-top:14px; box-sizing:content-box; max-width:100%; }
     @media print {
       html, body {
@@ -237,8 +240,21 @@
           <div id="accSummary"></div>
         </div>
         <div class="card"><h2>التفصيل اليومي</h2><div class="scroll-x"><table><thead><tr><th>اليوم</th><th>الطلبات</th><th>توصيل</th><th>استلام</th><th>رسوم التوصيل</th><th>الإجمالي</th></tr></thead><tbody id="accDays"></tbody></table></div></div>
-        <div class="card"><h2>قائمة الطلبات</h2><div class="scroll-x"><table><thead><tr><th>رقم</th><th>اليوم والوقت</th><th>النوع</th><th>الحالة</th><th>رسوم التوصيل</th><th>الإجمالي</th></tr></thead><tbody id="accOrders"></tbody></table></div></div>
+        <div class="card"><h2>قائمة الطلبات</h2><div class="scroll-x"><table><thead><tr><th>رقم</th><th>اليوم والوقت</th><th>النوع</th><th>الحالة</th><th>رسوم التوصيل</th><th>الإجمالي</th><th>المرتجع</th></tr></thead><tbody id="accOrders"></tbody></table></div></div>
+        <div class="card" id="accRetCard" hidden><h2>المرتجعات</h2><div class="scroll-x"><table><thead><tr><th>الرقم</th><th>الطلب</th><th>الوقت</th><th>السبب</th><th>المبلغ</th><th></th></tr></thead><tbody id="accReturns"></tbody></table></div></div>
       </section>
+
+      <dialog id="retDlg" aria-labelledby="retTitle"><form id="retForm" onsubmit="submitReturn(event)" autocomplete="off">
+        <h2 id="retTitle"></h2><p class="hint" id="retLeft" style="margin:0 0 8px;"></p>
+        <button class="btn-secondary btn-sm" type="button" onclick="pickAllReturn()">رجّع الباقي كامل</button>
+        <div id="retLines"></div>
+        <div class="f"><label for="retAmount">المبلغ المرتجع (شامل الضريبة)</label><input id="retAmount" type="text" inputmode="decimal" dir="ltr" required /></div>
+        <div class="f"><label for="retReason">السبب</label><select id="retReason" onchange="retOther.hidden = this.value !== ''"><option>العميل رجّع الطلب</option><option>صنف ناقص أو غلط</option><option>مشكلة في الجودة</option><option>إلغاء الطلب بعد الفاتورة</option><option value="">سبب ثاني</option></select><input id="retOther" type="text" maxlength="80" aria-label="اكتب السبب" placeholder="اكتب السبب" style="margin-top:8px;" hidden /></div>
+        <div class="f"><label for="retWay">كيف رجّعت المبلغ؟</label><select id="retWay"><option>كاش</option><option>بوابة الدفع</option><option>تحويل بنكي</option><option>الشبكة</option></select></div>
+        <p class="hint" style="margin:10px 0 0;">هذا يسجل المرتجع ويطبع ورقته، وما يحوّل المبلغ بنفسه. وبعد التسجيل ما ينحذف.</p>
+        <div id="retErr" role="alert"></div>
+        <div class="actions-row"><button id="retSave" class="btn-primary" type="submit">سجّل المرتجع واطبعه</button><button class="btn-secondary" type="button" onclick="retDlg.close()">رجوع</button></div>
+      </form></dialog>
 
       <section id="tab-menu" class="tab-section">
         <div class="card" id="menuUpdateCard" style="margin-bottom:16px;" hidden></div>
@@ -1636,6 +1652,7 @@
     }
     async function deleteOrderRecord(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (ord.credits && !ord.inv) { alert('هذا الطلب مسجل عليه مرتجع، فما ينحذف. استخدم «أرشفة المكتملة والمرفوضة»'); return; }
       if (ord.inv) { alert('هذا الطلب طلعت له فاتورة ضريبية، والنظام يلزمك تحتفظ فيها 6 سنوات. استخدم «أرشفة المكتملة والمرفوضة» عشان يختفي من هنا ويبقى محفوظ.'); return; }
       const done = normalizeOrderStatus(ord.status) === 'DONE' && !ord.isDemo;
       if (!confirm(`حذف الطلب #${ord.displayId || ord.id} نهائياً؟${done ? '\nتنبيه: هذا طلب مكتمل، وحذفه يُنقص مبلغه من الحسابات. لإخفائه فقط استخدم «أرشفة المكتملة والمرفوضة».' : ''}`)) return;
@@ -1744,16 +1761,19 @@
       if (P.length === out.length && Math.abs(P.reduce((a, b) => a + b, 0) - sub) < 0.01) out.forEach((l, i) => { l.p = P[i]; }); else if (out.length === 1) out[0].p = sub;
       return { lines: out, sub };
     }
+    const invoiceNo = (n, p = 'W') => p + String(n).padStart(6, '0');
+    function invoiceWhen(ts) { return new Date(ts).toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true }).replace(',', '').replace(/am/i, 'ص').replace(/pm/i, 'م'); }
+    function invoiceHead(info, vat) { const h = escapeHtml, wide = paperWidth() === 80; return `<div class="inv ${wide ? 'w80' : ''}"><img class="lg" src="logo-print.png" alt="الرواق العنابي" />${info.name && info.name !== 'الرواق العنابي' ? `<p><b>${h(info.name)}</b></p>` : ''}<p><small>${h(info.addr || [state.branch.name, state.branch.address].filter(Boolean).join('، '))}</small></p>${(state.settings || {}).phone ? `<p><small>هاتف: <bdi dir="ltr">${h(state.settings.phone)}</bdi></small></p>` : ''}${info.cr ? `<p><small>${String(info.cr)[0] === '7' ? 'الرقم الموحد' : 'س.ت'}: ${h(info.cr)}</small></p>` : ''}${vat ? `<p><small>الرقم الضريبي: </small><b>${h(vat)}</b></p>` : ''}`; }
     function receiptHtml(ord, inv, note = '') {
       const del = ord.type === 'DELIVERY', st = normalizeOrderStatus(ord.status), who = orderCustomer(ord), wide = paperWidth() === 80, info = inv || state.invoiceInfo || {}, { lines, sub } = receiptLines(ord);
       const row = (a, b, cls = '') => `<div class="rw ${cls}"><span>${a}</span><b>${b}</b></div>`, sar = n => `<i>${m2(n)} ر.س</i>`, amt = n => wide ? sar(n) : `<i>${m2(n)}</i>`, h = escapeHtml, total = Number(ord.total) || 0, fee = Number(ord.deliveryFee) || 0, off = Number(ord.discount) || 0;
       const phone = String(who.phone || '').replace(/^\+?0?(?:966)+0?(5\d{8})$/, '0$1'), pm = String(ord.customer || '').match(/الدفع:\s*(.+)$/), pay = String((ord.payment && ord.payment.method) || (pm ? pm[1] : '')).trim();
-      const d = new Date((inv && inv.at) || Number(ord.ts) || Date.now()), when = d.toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: true }).replace(',', '').replace(/am/i, 'ص').replace(/pm/i, 'م');
+      const when = invoiceWhen((inv && inv.at) || Number(ord.ts) || Date.now());
       const where = [phone && row('الجوال', `<bdi dir="ltr">${h(phone)}</bdi>`), del && Number(ord.distanceKm) > 0 ? row('المسافة', `${Number(ord.distanceKm).toFixed(1)} كم`) : del && ord.district ? row('الحي', h(ord.district)) : '', del && ord.houseDetails ? row('تفاصيل العنوان', h(ord.houseDetails), 'col') : '', del && ord.assignedDriverName ? row('المندوب', h(ord.assignedDriverName)) : ''].filter(Boolean).join('');
-      return `<div class="inv ${wide ? 'w80' : ''}"><img class="lg" src="logo-print.png" alt="الرواق العنابي" />${info.name && info.name !== 'الرواق العنابي' ? `<p><b>${h(info.name)}</b></p>` : ''}<p><small>${h(info.addr || [state.branch.name, state.branch.address].filter(Boolean).join('، '))}</small></p>${(state.settings || {}).phone ? `<p><small>هاتف: <bdi dir="ltr">${h(state.settings.phone)}</bdi></small></p>` : ''}${info.cr ? `<p><small>${String(info.cr)[0] === '7' ? 'الرقم الموحد' : 'س.ت'}: ${h(info.cr)}</small></p>` : ''}${inv ? `<p><small>الرقم الضريبي: </small><b>${h(inv.vat)}</b></p>` : ''}
+      return `${invoiceHead(info, inv && inv.vat)}
         <h4>${note ? h(note) : inv ? 'فاتورة ضريبية مبسطة' : st === 'REJECTED' ? 'طلب ملغي' : 'فاتورة'}</h4>
         <div class="type"><div><small>نوع الطلب</small><b>${del ? 'توصيل' : 'استلام'}</b></div><div><small>رقم الطلب</small><b>${h(ord.displayId || ord.id)}</b></div></div>
-        ${inv ? row('رقم الفاتورة', inv.no ? `W${String(inv.no).padStart(6, '0')}` : 'مثال') : ''}${row('التاريخ', h(when))}
+        ${inv ? row('رقم الفاتورة', inv.no ? invoiceNo(inv.no) : 'مثال') : ''}${row('التاريخ', h(when))}
         <div class="bx"><strong>${del ? 'التوصيل إلى' : 'يستلمه من الفرع'}</strong>${row('العميل', h(who.name))}${where}</div>
         <table><thead><tr><th>الصنف</th><th>العدد</th>${wide ? '<th>السعر</th>' : ''}<th>المجموع</th></tr></thead><tbody>${lines.map(l => `<tr><td>${h(l.n)}</td><td>${l.q}</td>${wide ? `<td>${l.p === undefined ? '' : m2(l.p / (l.q || 1))}</td>` : ''}<td>${l.p === undefined ? '' : m2(l.p)}</td></tr><tr><td class="op" colspan="${wide ? 4 : 3}">${l.o.map(o => `<span>- ${h(o)}</span>`).join('')}${l.note ? `<em>ملاحظة: ${h(l.note)}</em>` : ''}</td></tr>`).join('')}</tbody></table>
         ${del || off ? row('مجموع الأصناف', amt(sub)) : ''}${del ? row('رسوم التوصيل', amt(fee)) : ''}${off ? row(`الخصم${ord.coupon ? ` (${h(ord.coupon.code)})` : ''}`, `<i><bdi dir="ltr">-${m2(off)}</bdi>${wide ? ' ر.س' : ''}</i>`) : ''}
@@ -1761,6 +1781,84 @@
         <div class="rw tot"><span>الإجمالي</span><b>${sar(inv ? inv.total : total)}</b></div>${inv ? '<p><small>الأسعار شاملة ضريبة القيمة المضافة</small></p>' : ''}
         ${st === 'REJECTED' ? '' : `<div class="due">${isPaidOrder(ord) ? 'مدفوع إلكتروني' : total ? `غير مدفوع<br>المطلوب ${sar(total)}` : 'ما عليه مبلغ'}${!isPaidOrder(ord) && total && pay ? `<small>${h(pay)}</small>` : ''}</div>`}
         ${inv ? invoiceQr(inv) : ''}${ord.isDemo || (inv && !inv.no) ? '<p><b>مثال للتجربة، ليست فاتورة</b></p>' : '<p>شكراً لطلبكم</p>'}</div>`;
+    }
+    // ---------- المرتجع ----------
+    // الطلب اللي له فاتورة ضريبية يطلع له إشعار دائن (C) مربوط بفاتورته، وغيره سند مرتجع عادي (R). السجل الكامل في creditNotes وتقرأه اللوحة فقط
+    const creditsOf = o => Object.values((o && o.credits) || {}).filter(Boolean), creditedOf = o => round2(creditsOf(o).reduce((a, c) => a + (Number(c.total) || 0), 0));
+    const leftOf = o => round2((Number(o.total) || 0) - creditedOf(o)), canReturn = o => !o.isDemo && normalizeOrderStatus(o.status) === 'DONE' && leftOf(o) > 0;
+    let ret = null;
+    function returnPlan(ord) {
+      const { lines, sub } = receiptLines(ord), off = Number(ord.discount) || 0, onFee = Boolean(ord.coupon && ord.coupon.target === 'DELIVERY'), k = sub > 0 && !onFee ? Math.max(0, sub - off) / sub : 1, done = {};
+      creditsOf(ord).forEach(c => toArr(c.lines).forEach(l => { done[l.i] = (done[l.i] || 0) + (Number(l.q) || 0); }));
+      const priced = lines.every(l => l.p !== undefined), fee = ord.type === 'DELIVERY' ? Math.max(0, round2((Number(ord.deliveryFee) || 0) - (onFee ? off : 0))) : 0;
+      return { fee: creditsOf(ord).some(c => c.fee) ? 0 : fee, feeOn: false, lines: priced ? lines.map((l, i) => ({ i, n: l.n, max: Math.max(0, l.q - (done[i] || 0)), unit: l.p * k / (l.q || 1), q: 0 })) : [] };
+    }
+    function openReturn(ord, day = '') {
+      ret = { ord, day, seen: creditsOf(ord).map(c => c.no), ...returnPlan(ord) }; retForm.reset(); retOther.hidden = true; retErr.textContent = '';
+      retTitle.textContent = `مرتجع الطلب #${ord.displayId || ord.id}`; retLeft.textContent = `إجمالي الطلب ${m2(ord.total)} ر.س${creditedOf(ord) ? `، رجع منه ${m2(creditedOf(ord))}، والباقي ${m2(leftOf(ord))}` : ''}`;
+      retWay.value = isPaidOrder(ord) ? 'بوابة الدفع' : 'كاش'; paintReturn(); if (!retDlg.open) retDlg.showModal();
+    }
+    function paintReturn() {
+      retErr.textContent = '';
+      const all = ret.lines.every(l => l.q === l.max) && (!ret.fee || ret.feeOn), sum = ret.lines.reduce((a, l) => a + l.q * l.unit, 0) + (ret.feeOn ? ret.fee : 0);
+      retLines.innerHTML = ret.lines.filter(l => l.max).map(l => `<div class="ret-l"><span>${escapeHtml(l.n)}<small class="hint">${m2(l.unit)} ر.س للحبة</small></span><button class="btn-secondary" type="button" aria-label="نقص" data-ret="${l.i}" data-d="-1" ${l.q ? '' : 'disabled'}>−</button><b>${l.q} من ${l.max}</b><button class="btn-secondary" type="button" aria-label="زد" data-ret="${l.i}" data-d="1" ${l.q < l.max ? '' : 'disabled'}>+</button></div>`).join('')
+        + (ret.fee ? `<label class="ret-l"><span>رسوم التوصيل<small class="hint">${m2(ret.fee)} ر.س</small></span><input id="retFee" type="checkbox" style="width:24px; height:24px;" ${ret.feeOn ? 'checked' : ''} /></label>` : '');
+      retAmount.value = sum > 0 ? m2(ret.lines.length && all ? leftOf(ret.ord) : Math.min(sum, leftOf(ret.ord))) : '';
+    }
+    function pickAllReturn() { ret.lines.forEach(l => { l.q = l.max; }); ret.feeOn = ret.fee > 0; paintReturn(); retAmount.value = m2(leftOf(ret.ord)); }
+    retLines.addEventListener('click', e => { const b = e.target.closest('[data-ret]'); if (!b) return; const l = ret.lines.find(x => x.i === Number(b.dataset.ret)); l.q = Math.min(l.max, Math.max(0, l.q + Number(b.dataset.d))); paintReturn(); });
+    retLines.addEventListener('change', e => { if (e.target.id === 'retFee') { ret.feeOn = e.target.checked; paintReturn(); } });
+    async function submitReturn(e) {
+      e.preventDefault(); if (retSave.disabled) return;
+      const amount = round2(retAmount.value.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[٫,]/g, '.')), reason = (retReason.value || retOther.value).trim(), cur = ret, left = leftOf(cur.ord);
+      retErr.textContent = !(amount > 0) ? 'اختر اللي رجع أو اكتب المبلغ' : amount > left ? `أكثر مبلغ تقدر ترجعه ${m2(left)} ر.س` : !reason ? 'اكتب السبب' : '';
+      if (retErr.textContent || !confirm(`تسجيل مرتجع ${m2(amount)} ر.س للطلب #${cur.ord.displayId || cur.ord.id}؟`)) return;
+      retSave.disabled = true; let note = null, why = '';
+      try {
+        const ok = await cloudWrite(async () => {
+          try { note = await writeReturn(cur, amount, reason, retWay.value); } catch (x) { why = x.userText || ''; throw x; }
+        }, 'ما تسجل المرتجع');
+        if (!ok) { retErr.textContent = why || 'ما تسجل المرتجع. تأكد من النت، وحدّث الصفحة وشوف الطلب قبل ما تعيد'; return; }
+        retDlg.close(); toast(`تسجل المرتجع ${m2(amount)} ر.س`); renderOrders(); if (window.renderAccounts && document.getElementById('tab-accounts').classList.contains('active')) window.renderAccounts();
+        printReturn(note);
+      } finally { retSave.disabled = false; }
+    }
+    async function writeReturn(cur, amount, reason, way) {
+      const stop = t => { const x = new Error('STOP'); x.userText = t; throw x; }, id = String(cur.ord.id);
+      let path = cur.day ? `archive/${cur.day}/${id}` : `orders/${id}`, live = await fb(path, 'GET');
+      if (!live) stop('الطلب انتقل للأرشيف. افتحه من «الحسابات» وسجل المرتجع من هناك');
+      if (!live.inv && !cur.day && taxApplies(live.ts)) { live.id = id; await ensureInvoice(live); live = await fb(path, 'GET'); }
+      if (normalizeOrderStatus(live.status) !== 'DONE') stop('المرتجع للطلب اللي تسلّم بس');
+      const left = leftOf(live), before = creditsOf(live), inv = live.inv || null;
+      cur.ord.credits = live.credits; if (live.inv) cur.ord.inv = live.inv;
+      if (JSON.stringify(before.map(c => c.no)) !== JSON.stringify(cur.seen || before.map(c => c.no)) || amount > left) stop(`تسجل مرتجع لهذا الطلب من جهاز ثاني. الباقي ${m2(left)} ر.س`);
+      if (inv) await loadQr();
+      const kind = inv ? 'C' : 'R', no = Number(await fb(inv ? 'creditSeq' : 'returnSeq', 'PUT', { '.sv': { increment: 1 } })); if (!(no > 0)) throw new Error('SEQ');
+      const at = Date.now() + serverSkew, key = invoiceNo(no, kind), v = inv || state.invoiceInfo || {}, tax = !inv ? 0 : amount === left ? round2(inv.tax - before.reduce((a, c) => a + (Number(c.tax) || 0), 0)) : vatOf(amount);
+      const picked = cur.lines.filter(l => l.q).map(l => ({ i: l.i, n: l.n, q: l.q, p: round2(l.q * l.unit) })), fee = cur.feeOn ? cur.fee : 0, gap = round2(amount - fee - picked.reduce((a, l) => a + l.p, 0));
+      if (picked.length && Math.abs(gap) <= 0.05) picked[picked.length - 1].p = round2(picked[picked.length - 1].p + gap); else if (Math.abs(gap) > 0.05) picked.forEach(l => { delete l.p; }); // مبلغ مكتوب باليد: ما نكتب سعر كل صنف
+      const note = { key, no, kind, at, total: amount, tax, reason, way, full: amount === left && !before.length, orderId: id, displayId: String(live.displayId || id), type: live.type || '', customer: orderCustomer(live).name, name: v.name || '', addr: v.addr || '', ...(v.cr ? { cr: v.cr } : {}), ...(inv ? { vat: inv.vat, invNo: inv.no, invAt: inv.at } : {}), ...(picked.length ? { lines: picked } : {}), ...(fee ? { fee } : {}) };
+      const mark = { key, no, at, total: amount, tax, ...(picked.length ? { lines: picked.map(l => ({ i: l.i, q: l.q })) } : {}), ...(fee ? { fee } : {}) };
+      await withOrderWrite(() => fb('', 'PATCH', { [`creditNotes/${riyadhDay(at)}/${key}`]: note, [`${path}/credits/${key}`]: mark }));
+      const o = state.orders.find(x => String(x.id) === id); [cur.ord, o].filter(Boolean).forEach(x => { x.credits = { ...(live.credits || {}), [key]: mark }; });
+      return note;
+    }
+    function returnHtml(n) {
+      const h = escapeHtml, wide = paperWidth() === 80, sar = x => `<i>${m2(x)} ر.س</i>`, row = (a, b, cls = '') => `<div class="rw ${cls}"><span>${a}</span><b>${b}</b></div>`, lines = toArr(n.lines), priced = lines.length && lines.every(l => l.p !== undefined);
+      return `${invoiceHead(n, n.vat)}
+        <h4>${n.vat ? 'إشعار دائن للفاتورة الضريبية المبسطة' : 'سند مرتجع'}</h4>
+        <div class="type"><div><small>المرتجع</small><b>${n.full ? 'كامل' : 'جزئي'}</b></div><div><small>رقم الطلب</small><b>${h(n.displayId)}</b></div></div>
+        ${row(n.vat ? 'رقم الإشعار' : 'رقم السند', h(n.key))}${row('التاريخ', h(invoiceWhen(n.at)))}
+        ${n.vat ? `<div class="bx"><strong>الفاتورة الأصلية</strong>${row('رقمها', invoiceNo(n.invNo))}${row('تاريخها', h(invoiceWhen(n.invAt)))}</div>` : ''}
+        ${row('العميل', h(n.customer))}${row('السبب', h(n.reason))}
+        ${lines.length ? `<table><thead><tr><th>الصنف المرتجع</th><th>العدد</th>${priced ? '<th>المجموع</th>' : ''}</tr></thead><tbody>${lines.map(l => `<tr><td>${h(l.n)}</td><td>${l.q}</td>${priced ? `<td>${m2(l.p)}</td>` : ''}</tr>`).join('')}</tbody></table>` : ''}
+        ${n.fee ? row('رسوم التوصيل', `<i>${m2(n.fee)}</i>`) : ''}
+        ${n.vat ? row('المبلغ قبل الضريبة', `<i>${m2(n.total - n.tax)}</i>`) + row('ضريبة القيمة المضافة 15%', `<i>${m2(n.tax)}</i>`) : ''}
+        <div class="rw tot"><span>المرتجع</span><b>${sar(n.total)}</b></div>
+        <div class="due">رجع للعميل: ${h(n.way)}</div>${n.vat ? invoiceQr(n) : ''}</div>`;
+    }
+    async function printReturn(n) {
+      try { if (n.vat) await loadQr(); enqueuePrintHtml(returnHtml(n)); } catch (e) { toast('المرتجع مسجل، بس ما انطبع. اطبعه من «الحسابات» › «المرتجعات»'); }
     }
     const PAPER_KEY = 'ALREWAQ_PAPER';
     function paperWidth() { try { return localStorage.getItem(PAPER_KEY) === '80' ? 80 : 58; } catch (e) { return 58; } }
@@ -1899,7 +1997,7 @@
         else if (needsRefund(ord)) actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="refunded" data-ord-id="${oid}">رجّعت المبلغ للعميل</button><button class="btn-secondary btn-sm" data-ord-action="lateprep" data-ord-id="${oid}">جهّز الطلب</button></div>`;
         else if (st === 'PREPARING') actionButtonsHtml = `<div class="o-act">${isDelivery ? `<button class="btn-info btn-sm" data-ord-action="out" data-ord-id="${oid}">تسليم للمندوب</button>` : `<button class="btn-success btn-sm" data-ord-action="ready" data-ord-id="${oid}">جاهز للاستلام</button>`}<button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
         else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="done" data-ord-id="${oid}">تم التسليم للعميل</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
-        else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button><button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
+        else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button>${canReturn(ord) ? `<button class="btn-secondary btn-sm" data-ord-action="return" data-ord-id="${oid}">مرتجع</button>` : ''}<button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
         const demoBadge = ord.isDemo ? ` <span class="badge badge-demo">تجريبي</span>` : '';
         const who = orderCustomer(ord), pay = orderPayment(ord), audit = auditOrder(ord), open = st !== 'DONE' && st !== 'REJECTED';
         return `<article class="order-card ${st === 'NEW' ? 'new-order' : ''} ${st === 'REJECTED' && !needsRefund(ord) ? 'rejected-order' : ''}">
@@ -1908,6 +2006,7 @@
           <div class="o-items">${escapeHtml(formatKitchenItems(ord.itemsSummary, ord))}</div>
           ${audit.length ? `<div class="o-warn" role="alert"><strong>انتبه، راجع السعر قبل القبول</strong>${audit.map(p => `<span>${escapeHtml(p)}</span>`).join('')}<small>إذا غيّرت المنيو قبل شوي، ممكن يكون الطلب سليم.</small></div>` : ''}
           ${Number(ord.discount) > 0 ? `<div class="o-off"><span>خصم${ord.coupon ? ` بكود <b dir="auto">${escapeHtml(ord.coupon.code)}</b>` : ''}</span><strong>&lrm;-${Number(ord.discount)} ر.س</strong></div>` : ''}
+          ${creditedOf(ord) ? `<div class="o-off"><span>${leftOf(ord) > 0 ? 'رجع جزء منه' : 'رجع كامل'}</span><strong>&lrm;-${m2(creditedOf(ord))} ر.س</strong></div>` : ''}
           ${needsRefund(ord) ? '<div class="o-warn" role="alert"><strong>العميل دفع بعد ما تلغى الطلب</strong><span>كلّم العميل: إذا باقي يبيه اضغط «جهّز الطلب»، وإلا رجّع المبلغ من حساب بوابة الدفع ثم سجّله تحت.</span></div>' : ''}
           ${st === 'AWAITING' && !isPaidOrder(ord) ? `<div class="o-wait"><span>لا تبدأ التحضير قبل الدفع</span><strong data-pay-until="${Number(ord.payAskedAt) ? Number(ord.payAskedAt) + PAY_WINDOW : ''}"></strong></div>` : ''}
           <div class="o-pay"><span class="badge ${pay.cls}">${escapeHtml(pay.text)}</span><strong>${Number(ord.total) || 0} ر.س</strong></div>
@@ -1947,6 +2046,7 @@
       else if (act === 'ready') advanceOrderStatus(id, 'READY');
       else if (act === 'done') advanceOrderStatus(id, 'DONE');
       else if (act === 'print') enqueuePrint(id);
+      else if (act === 'return') { const o = state.orders.find(x => String(x.id) === id); if (o) openReturn(o); }
       else if (act === 'delete') deleteOrderRecord(id);
     });
 
@@ -2480,7 +2580,7 @@
 
   <script>
   window.addEventListener('load', function () {
-    var CUTOFF_HOUR = 0, WEEK_START = 6, period = 'day', reqNo = 0, lastReport = null, busy = false, warned = false;
+    var CUTOFF_HOUR = 0, WEEK_START = 6, period = 'day', reqNo = 0, lastReport = null, accList = {}, retList = [], busy = false, warned = false;
     function p2(n) { return String(n).padStart(2, '0'); }
     function keyOfDate(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
     function dayKey(ts) { return keyOfDate(new Date(Number(ts) - CUTOFF_HOUR * 3600000)); }
@@ -2498,6 +2598,12 @@
     // رسوم التوصيل المحصّلة فعلاً، بعد خصم أكواد التوصيل
     function feeOf(o) { if (o.type !== 'DELIVERY') return 0; if (o.deliveryFee != null) return Math.max(0, (Number(o.deliveryFee) || 0) - (o.coupon && o.coupon.target === 'DELIVERY' ? offOf(o) : 0)); var m = String(o.district || '').match(/(\d+(?:\.\d+)?)\s*كم/); if (m) { var c = Object.assign({ perKm: 2, minFee: 10 }, state.delivery || {}); return Math.max(Number(c.minFee), Math.ceil(Number(m[1])) * Number(c.perKm)); } var d = (state.districts || []).find(function (x) { return x.name === o.district; }); return d ? (Number(d.fee) || 0) : 0; }
 
+    async function loadReturns(r) {
+      try {
+        var tok = await refreshIdTokenIfNeeded(false), res = await fetch(FIREBASE_DB_URL + '/creditNotes.json?orderBy=' + encodeURIComponent('"$key"') + '&startAt=' + encodeURIComponent('"' + r.s + '"') + '&endAt=' + encodeURIComponent('"' + r.e + '"') + '&auth=' + encodeURIComponent(tok), { cache: 'no-store' });
+        if (!res.ok) return null; var out = []; Object.values((await res.json()) || {}).forEach(function (d) { out = out.concat(Object.values(d || {}).filter(Boolean)); }); return out.sort(function (a, b) { return b.at - a.at; });
+      } catch (e) { return null; }
+    }
     async function loadOrders(r) {
       var map = {}, failed = false;
       try {
@@ -2505,7 +2611,7 @@
         if (tok) {
           var url = FIREBASE_DB_URL + '/archive.json?orderBy=' + encodeURIComponent('"$key"') + '&startAt=' + encodeURIComponent('"' + r.s + '"') + '&endAt=' + encodeURIComponent('"' + r.e + '"') + '&auth=' + encodeURIComponent(tok);
           var res = await fetch(url, { cache: 'no-store' });
-          if (!res.ok) failed = true; else { var data = (await res.json()) || {}; Object.keys(data).forEach(function (day) { Object.values(data[day] || {}).forEach(function (o) { if (o && o.id && !o.isDemo) map[o.id] = Object.assign({}, o, { status: normalizeOrderStatus(o.status) }); }); }); }
+          if (!res.ok) failed = true; else { var data = (await res.json()) || {}; Object.keys(data).forEach(function (day) { Object.values(data[day] || {}).forEach(function (o) { if (o && o.id && !o.isDemo) map[o.id] = Object.assign({}, o, { _day: day, status: normalizeOrderStatus(o.status) }); }); }); }
         } else failed = true;
       } catch (e) { failed = true; }
       (state.orders || []).forEach(function (o) { if (o && o.ts && !o.isDemo) { var k = dayKey(o.ts); if (k >= r.s && k <= r.e) map[o.id] = Object.assign({}, o, { status: normalizeOrderStatus(o.status) }); } });
@@ -2517,24 +2623,31 @@
     window.renderAccounts = async function () {
       if (!authSession) return;
       var my = ++reqNo, r = range(); if (!lastReport || lastReport.key !== period + r.s) accSummary.innerHTML = '<div class="empty-box">جاري تحميل التقرير...</div>';
-      var got = await loadOrders(r), all = got.list; if (my !== reqNo || !authSession) return;
+      // فاتورة طلب قبل نص الليل ممكن تطلع بعده، فنجيب يوم زيادة عشان الضريبة تنحسب في يوم الفاتورة
+      var wide = { s: keyOfDate(addDays(parseKey(r.s), -1)), e: r.e }, two = await Promise.all([loadOrders(wide), loadReturns(r)]), got = two[0], rets = two[1] || [], all = got.list.filter(function (o) { return dayKey(o.ts) >= r.s; }); if (!two[1]) got.failed = true; if (my !== reqNo || !authSession) return;
       var mode = accMode.value, counted = all.filter(function (o) { var st = normalizeOrderStatus(o.status); return mode === 'ALL' ? st !== 'REJECTED' && st !== 'AWAITING' : st === 'DONE'; });
       var rej = all.filter(function (o) { return normalizeOrderStatus(o.status) === 'REJECTED'; }).length, pend = all.filter(function (o) { var st = normalizeOrderStatus(o.status); return st !== 'DONE' && st !== 'REJECTED'; }).length;
       var s = { n: counted.length, dn: 0, pn: 0, dAmt: 0, pAmt: 0, fees: 0, total: 0, off: 0, offN: 0 }, days = {};
       counted.forEach(function (o) { var f = feeOf(o), t = Number(o.total) || 0, k = dayKey(o.ts); var d = days[k] || (days[k] = { n: 0, dn: 0, pn: 0, fees: 0, total: 0 }); d.n++; d.total += t; d.fees += f; s.total += t; s.fees += f; if (offOf(o) > 0) { s.off += offOf(o); s.offN++; } if (o.type === 'DELIVERY') { s.dn++; s.dAmt += t; d.dn++; } else { s.pn++; s.pAmt += t; d.pn++; } });
+      s.tax = 0; s.inv = 0; got.list.forEach(function (o) { if (o.inv && riyadhDay(o.inv.at) >= r.s && riyadhDay(o.inv.at) <= r.e) { s.tax += Number(o.inv.tax) || 0; s.inv++; } });
+      s.ret = 0; s.retTax = 0; s.retN = rets.length; rets.forEach(function (n) { s.ret += Number(n.total) || 0; s.retTax += Number(n.tax) || 0; });
       var label = period === 'day' ? r.s : (period === 'week' ? 'من ' + r.s + ' إلى ' + r.e : 'شهر ' + r.s.slice(0, 7));
       lastReport = { key: period + r.s, failed: got.failed, label: label, s: s, days: days, rej: rej };
       accTitle.textContent = 'الفترة: ' + label + ' — ' + (mode === 'ALL' ? 'كل الطلبات عدا المرفوضة (بدون التجريبية)' : 'الطلبات المكتملة فقط (بدون التجريبية)');
-      accSummary.innerHTML = (got.failed ? '<div style="background:#fdeaea; border:1px solid #b3261e; color:#780f16; padding:10px 14px; border-radius:10px; margin-bottom:12px; font-weight:bold;">التقرير ناقص: تعذر تحميل الأرشيف. الأرقام أدناه لا تشمل الطلبات المؤرشفة — اضغط «تحديث».</div>' : '') + '<div class="ops-grid">' + box('إجمالي المبيعات', money(s.total) + ' ر.س', s.n + ' طلب') + box('رسوم التوصيل', money(s.fees) + ' ر.س', 'من ' + s.dn + ' طلب توصيل') + box('مبيعات الأصناف (بدون التوصيل)', money(s.total - s.fees) + ' ر.س', '') + box('طلبات التوصيل', s.dn, 'مبلغها ' + money(s.dAmt) + ' ر.س') + box('طلبات الاستلام', s.pn, 'مبلغها ' + money(s.pAmt) + ' ر.س') + box('متوسط الطلب', money(s.n ? s.total / s.n : 0) + ' ر.س', 'مرفوض: ' + rej + ' — غير مكتمل: ' + pend) + (s.offN ? box('الخصومات', money(s.off) + ' ر.س', 'في ' + s.offN + ' طلب، ومخصومة من الأرقام') : '') + '</div>';
+      accSummary.innerHTML = (got.failed ? '<div style="background:#fdeaea; border:1px solid #b3261e; color:#780f16; padding:10px 14px; border-radius:10px; margin-bottom:12px; font-weight:bold;">التقرير ناقص: تعذر تحميل الأرشيف. الأرقام أدناه لا تشمل الطلبات المؤرشفة — اضغط «تحديث».</div>' : '') + '<div class="ops-grid">' + box('إجمالي المبيعات', money(s.total) + ' ر.س', s.n + ' طلب') + box('رسوم التوصيل', money(s.fees) + ' ر.س', 'من ' + s.dn + ' طلب توصيل') + box('مبيعات الأصناف (بدون التوصيل)', money(s.total - s.fees) + ' ر.س', '') + box('طلبات التوصيل', s.dn, 'مبلغها ' + money(s.dAmt) + ' ر.س') + box('طلبات الاستلام', s.pn, 'مبلغها ' + money(s.pAmt) + ' ر.س') + box('متوسط الطلب', money(s.n ? s.total / s.n : 0) + ' ر.س', 'مرفوض: ' + rej + ' — غير مكتمل: ' + pend) + (s.offN ? box('الخصومات', money(s.off) + ' ر.س', 'في ' + s.offN + ' طلب، ومخصومة من الأرقام') : '') + (s.retN ? box('المرتجعات', money(s.ret) + ' ر.س', s.retN + ' مرتجع') + box('المبيعات بعد المرتجعات', money(s.total - s.ret) + ' ر.س', '') : '') + (s.inv || s.retTax ? box('ضريبة الفترة 15%', money(s.tax - s.retTax) + ' ر.س', s.inv + ' فاتورة' + (s.retTax ? '، ناقص ' + money(s.retTax) + ' ضريبة المرتجع' : '') + '. طلبات الموقع فقط') : '') + '</div>';
       var keys = Object.keys(days).sort();
       accDays.innerHTML = keys.length ? keys.map(function (k) { var d = days[k]; return '<tr><td>' + k + '</td><td>' + d.n + '</td><td>' + d.dn + '</td><td>' + d.pn + '</td><td>' + money(d.fees) + '</td><td><strong>' + money(d.total) + '</strong></td></tr>'; }).join('') : '<tr><td colspan="6" style="text-align:center; color:#6f5a58;">لا توجد طلبات في هذه الفترة.</td></tr>';
-      accOrders.innerHTML = all.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300).map(function (o) { var st = normalizeOrderStatus(o.status); return '<tr><td>#' + escapeHtml(o.displayId || o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' + (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (STATUS[st] || escapeHtml(st)) + '</td><td>' + money(feeOf(o)) + '</td><td>' + money(o.total) + '</td></tr>'; }).join('');
+      accList = {}; retList = rets; accRetCard.hidden = !rets.length;
+      accReturns.innerHTML = rets.map(function (n, i) { return '<tr><td>' + escapeHtml(n.key) + '</td><td>#' + escapeHtml(n.displayId) + '</td><td>' + escapeHtml(invoiceWhen(n.at)) + '</td><td>' + escapeHtml(n.reason) + '</td><td>' + money(n.total) + '</td><td><button class="btn-secondary btn-sm" type="button" data-print-ret="' + i + '">طباعة</button></td></tr>'; }).join('');
+      accOrders.innerHTML = all.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300).map(function (o) { accList[o.id] = o; var st = normalizeOrderStatus(o.status); return '<tr><td>#' + escapeHtml(o.displayId || o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' + (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (STATUS[st] || escapeHtml(st)) + '</td><td>' + money(feeOf(o)) + '</td><td>' + money(o.total) + '</td><td>' + (creditedOf(o) ? money(creditedOf(o)) + ' ر.س ' : '') + (canReturn(o) ? '<button class="btn-secondary btn-sm" type="button" data-acc-ret="' + escapeHtml(o.id) + '">مرتجع</button>' : '') + '</td></tr>'; }).join('');
     };
 
+    accOrders.addEventListener('click', function (e) { var b = e.target.closest('[data-acc-ret]'), o = b && accList[b.dataset.accRet]; if (o) openReturn(o, o._day || ''); });
+    accReturns.addEventListener('click', function (e) { var b = e.target.closest('[data-print-ret]'); if (b) printReturn(retList[Number(b.dataset.printRet)]); });
     window.printAccounts = function () {
       if (!lastReport) { toast('افتح التقرير أولاً'); return; }
       var s = lastReport.s, ks = Object.keys(lastReport.days).sort(), T = { day: 'يومي', week: 'أسبوعي', month: 'شهري' }[period];
-      var html = '<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">تقرير الحسابات — ' + T + '</div><div class="r-center r-sub">' + escapeHtml(lastReport.label) + '</div><div class="r-line"></div><div class="r-row">عدد الطلبات: ' + s.n + '</div><div class="r-row">توصيل: ' + s.dn + ' طلب — ' + money(s.dAmt) + ' ر.س</div><div class="r-row">استلام: ' + s.pn + ' طلب — ' + money(s.pAmt) + ' ر.س</div><div class="r-row">مرفوض: ' + lastReport.rej + '</div><div class="r-line"></div><div class="r-row">مبيعات الأصناف: ' + money(s.total - s.fees) + ' ر.س</div><div class="r-row">أرباح رسوم التوصيل: ' + money(s.fees) + ' ر.س</div>' + (s.offN ? '<div class="r-row">الخصومات (' + s.offN + ' طلب): ' + money(s.off) + ' ر.س</div>' : '') + '<div class="r-total">الإجمالي الكلي: ' + money(s.total) + ' ر.س</div><div class="r-line"></div>';
+      var html = '<div class="r-center r-title">الرواق العنابي</div><div class="r-center r-sub">تقرير الحسابات — ' + T + '</div><div class="r-center r-sub">' + escapeHtml(lastReport.label) + '</div><div class="r-line"></div><div class="r-row">عدد الطلبات: ' + s.n + '</div><div class="r-row">توصيل: ' + s.dn + ' طلب — ' + money(s.dAmt) + ' ر.س</div><div class="r-row">استلام: ' + s.pn + ' طلب — ' + money(s.pAmt) + ' ر.س</div><div class="r-row">مرفوض: ' + lastReport.rej + '</div><div class="r-line"></div><div class="r-row">مبيعات الأصناف: ' + money(s.total - s.fees) + ' ر.س</div><div class="r-row">أرباح رسوم التوصيل: ' + money(s.fees) + ' ر.س</div>' + (s.offN ? '<div class="r-row">الخصومات (' + s.offN + ' طلب): ' + money(s.off) + ' ر.س</div>' : '') + '<div class="r-total">الإجمالي الكلي: ' + money(s.total) + ' ر.س</div>' + (s.retN ? '<div class="r-row">المرتجعات (' + s.retN + '): ' + money(s.ret) + ' ر.س</div><div class="r-row">الباقي بعد المرتجعات: ' + money(s.total - s.ret) + ' ر.س</div>' : '') + (s.inv || s.retTax ? '<div class="r-row">ضريبة الفترة 15%: ' + money(s.tax - s.retTax) + ' ر.س</div>' : '') + '<div class="r-line"></div>';
       if (period !== 'day' && ks.length) html += '<div class="r-row">التفصيل اليومي:</div>' + ks.map(function (k) { var d = lastReport.days[k]; return '<div class="r-row">' + k.slice(5) + ': ' + d.n + ' طلب — ' + money(d.total) + ' ر.س</div>'; }).join('') + '<div class="r-line"></div>';
       if (lastReport.failed) html += '<div class="r-row">تنبيه: التقرير ناقص (تعذر تحميل الأرشيف)</div>';
       html += '<div class="r-row">طُبع: ' + new Date().toLocaleString('ar-SA') + '</div>';
@@ -2554,7 +2667,11 @@
           var day = dayKey(o.ts);
           if ((day < t || forceAllDone) && (st === 'DONE' || st === 'REJECTED') && !needsRefund(o)) {
             try { await ensureInvoice(o); } catch (e) { continue; } // ما يتأرشف بيع بدون فاتورته، نعيد المحاولة بعد شوي
-            await fb('archive/' + day + '/' + encodeURIComponent(o.id), 'PUT', Object.assign({}, o, { status: st }));
+            // ننقل النسخة الحية: ممكن جهاز ثاني سجل عليها مرتجع أو سبق وأرشفها
+            var live = await fb('orders/' + encodeURIComponent(o.id), 'GET');
+            if (!live) { state.orders = state.orders.filter(function (x) { return x.id !== o.id; }); changed = true; continue; }
+            if (normalizeOrderStatus(live.status) !== st) continue;
+            await fb('archive/' + day + '/' + encodeURIComponent(o.id), 'PUT', Object.assign({}, o, live, { status: st }));
             await fb('orderTracking/' + encodeURIComponent(o.id), 'PATCH', { status: st, archivedDay: day, ts: Date.now() });
             await fb('orders/' + encodeURIComponent(o.id), 'DELETE');
             state.orders = state.orders.filter(function (x) { return x.id !== o.id; }); changed = true; archivedCount++;
