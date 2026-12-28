@@ -116,9 +116,9 @@
     .inv th:first-child,.inv td:first-child { text-align:right; white-space:normal; width:56%; } .inv th:last-child,.inv td:last-child { text-align:left; } .inv td.op,.inv td.op:last-child { text-align:right; padding:0 6px 4px 0; font-weight:600; white-space:normal; border-bottom:1px dashed #000; } .inv td.op span { display:block; } .inv td.op em { display:block; font-style:normal; font-weight:900; border:2px solid #000; border-radius:5px; padding:1px 5px; margin-top:2px; }
     .inv .tot { border-block:2px solid #000; margin:4px 0; padding:2px 0; font-size:18px; align-items:baseline; } .inv .tot > span,.inv .tot > b { font-weight:900; } .inv .due { border:2px solid #000; border-radius:6px; text-align:center; padding:3px 6px; margin:6px 0; font-weight:900; font-size:15px; } .inv .due small { display:block; } .inv .due i { font-style:normal; white-space:nowrap; }
     .inv .qr { display:block; width:32mm; height:32mm; margin:8px auto 4px; } .inv.w80 { font-size:14.5px; } .inv.w80 td { font-size:14.5px; } .inv.w80 .type b { font-size:26px; } .inv.w80 .tot { font-size:22px; } .inv.w80 h4 { font-size:19px; }
-    #retDlg { border:0; border-radius:16px; padding:20px; width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:inherit; } #retDlg::backdrop { background:rgba(30,8,10,.5); }
-    #retDlg h2 { margin:0 0 4px; } .ret-l { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #eadfdd; } .ret-l > span { flex:1; min-width:0; overflow-wrap:anywhere; } .ret-l small { display:block; } .ret-l button { width:44px; min-height:44px; padding:0; font-size:20px; } .ret-l b { min-width:44px; text-align:center; }
-    #retDlg .f { margin-top:12px; } #retErr { color:#b3261e; font-weight:700; margin-top:10px; }
+    #retDlg,#canDlg { border:0; border-radius:16px; padding:20px; width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:inherit; } #retDlg::backdrop,#canDlg::backdrop { background:rgba(30,8,10,.5); }
+    #retDlg h2,#canDlg h2 { margin:0 0 4px; } .ret-l { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #eadfdd; } .ret-l > span { flex:1; min-width:0; overflow-wrap:anywhere; } .ret-l small { display:block; } .ret-l button { width:44px; min-height:44px; padding:0; font-size:20px; } .ret-l b { min-width:44px; text-align:center; }
+    #retDlg .f,#canDlg .f { margin-top:12px; } #retErr { color:#b3261e; font-weight:700; margin-top:10px; }
     .inv-prev { background:#fff; border:1px solid var(--line,#ddd); border-radius:10px; padding:2mm; margin-top:14px; box-sizing:content-box; max-width:100%; }
     @media print {
       html, body {
@@ -243,6 +243,12 @@
         <div class="card"><h2>قائمة الطلبات</h2><div class="scroll-x"><table><thead><tr><th>رقم</th><th>اليوم والوقت</th><th>النوع</th><th>الحالة</th><th>رسوم التوصيل</th><th>الإجمالي</th><th>المرتجع</th></tr></thead><tbody id="accOrders"></tbody></table></div></div>
         <div class="card" id="accRetCard" hidden><h2>المرتجعات</h2><div class="scroll-x"><table><thead><tr><th>الرقم</th><th>الطلب</th><th>الوقت</th><th>السبب</th><th>المبلغ</th><th></th></tr></thead><tbody id="accReturns"></tbody></table></div></div>
       </section>
+
+      <dialog id="canDlg" aria-labelledby="canTitle"><form onsubmit="submitCancel(event)" autocomplete="off">
+        <h2 id="canTitle"></h2><p class="hint" id="canInfo" style="margin:0;"></p>
+        <div class="f"><label for="canReason">سبب الإلغاء</label><select id="canReason" onchange="canOther.hidden = this.value !== ''"><option>العميل طلب الإلغاء</option><option>صنف خلص</option><option>العميل ما يرد</option><option>ما قدرنا نوصل الطلب</option><option value="">سبب ثاني</option></select><input id="canOther" type="text" maxlength="80" aria-label="اكتب السبب" placeholder="اكتب السبب" style="margin-top:8px;" hidden /></div>
+        <div class="actions-row"><button id="canSave" class="btn-danger" type="submit">إلغاء الطلب نهائياً</button><button class="btn-secondary" type="button" onclick="canDlg.close()">رجوع</button></div>
+      </form></dialog>
 
       <dialog id="retDlg" aria-labelledby="retTitle"><form id="retForm" onsubmit="submitReturn(event)" autocomplete="off">
         <h2 id="retTitle"></h2><p class="hint" id="retLeft" style="margin:0 0 8px;"></p>
@@ -1359,6 +1365,7 @@
     }
     async function prepareLatePaid(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (isCancelled(ord)) return;
       if (!confirm('كلمت العميل ووافق إنك تجهز طلبه؟ بينطبع للمطبخ على طول.')) return;
       if (!await changeOrder(ord, { status: 'PREPARING', rejectReason: null }, isPaidOrder)) return;
       toast(`رجع الطلب #${ord.displayId || ord.id}، ابدأ التحضير`);
@@ -1643,6 +1650,35 @@
       if (!confirm(`رفض الطلب #${ord.displayId || ord.id}؟ سيظهر للعميل أنه مرفوض.`)) return;
       if (await changeOrder(ord, { status: 'REJECTED' })) toast(`تم رفض الطلب #${ord.displayId || ord.id}`);
     }
+    // إلغاء بعد القبول: يوصل للعميل والمندوب، وإذا طلعت فاتورة ضريبية يطلع لها إشعار دائن لحاله
+    const isCancelled = o => normalizeOrderStatus(o.status) === 'REJECTED' && o.rejectReason === 'CANCELLED';
+    let cancelId = '';
+    function openCancel(orderId) {
+      const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      cancelId = String(ord.id); canDlg.querySelector('form').reset(); canOther.hidden = true; canTitle.textContent = `إلغاء الطلب #${ord.displayId || ord.id}`;
+      canInfo.textContent = [isPaidOrder(ord) ? `العميل دفع ${m2(ord.total)} ر.س إلكتروني، ولازم ترجعها له من بوابة الدفع.` : 'العميل بيشوف إن طلبه تلغى.', normalizeOrderStatus(ord.status) === 'OUT' ? 'الطلب مع المندوب، كلّمه يرجعه.' : ''].filter(Boolean).join(' ');
+      canDlg.showModal();
+    }
+    async function submitCancel(e) {
+      e.preventDefault(); const ord = state.orders.find(o => String(o.id) === cancelId), reason = (canReason.value || canOther.value).trim();
+      if (!ord) { canDlg.close(); return; } if (!reason) { canOther.focus(); toast('اكتب السبب'); return; } if (canSave.disabled) return;
+      canSave.disabled = true;
+      try {
+        if (!['PREPARING', 'READY', 'OUT'].includes(normalizeOrderStatus(ord.status))) { canDlg.close(); toast('الطلب ما عاد ينلغي، حالته تغيرت'); return; }
+        const ok = await changeOrder(ord, { status: 'REJECTED', rejectReason: 'CANCELLED', cancelNote: reason, cancelledAt: Date.now() }); canDlg.close(); if (!ok) return;
+        toast(`تلغى الطلب #${ord.displayId || ord.id}`);
+        let note = null; try { note = await creditCancelled(ord); } catch (x) { toast('تلغى الطلب. الإشعار الدائن ما طلع بسبب النت، وبيطلع لحاله بعد شوي'); return; }
+        if (note) printReturn(note); else if (state.autoPrintOnAccept !== false) enqueuePrint(ord.id);
+        renderOrders();
+      } finally { canSave.disabled = false; }
+    }
+    async function creditCancelled(ord) {
+      if (!isCancelled(ord) || ord.isDemo) return null;
+      const live = await fb(`orders/${encodeURIComponent(ord.id)}`, 'GET'); if (!live) return null; live.id = String(ord.id);
+      if (!live.inv || !isCancelled(live) || !(leftOf(live) > 0)) { ord.inv = live.inv || ord.inv; ord.credits = live.credits; return null; }
+      const plan = returnPlan(live); plan.lines.forEach(l => { l.q = l.max; });
+      return writeReturn({ ord, day: '', cancel: true, ...plan, feeOn: plan.fee > 0 }, leftOf(live), `إلغاء الطلب: ${live.cancelNote || ''}`, isPaidOrder(live) || (live.payment || {}).status === 'REFUNDED' ? 'بوابة الدفع' : '');
+    }
     async function advanceOrderStatus(orderId, nextStatus) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (ord.type === 'PICKUP' && nextStatus === 'OUT') nextStatus = 'READY';
@@ -1828,7 +1864,7 @@
       let path = cur.day ? `archive/${cur.day}/${id}` : `orders/${id}`, live = await fb(path, 'GET');
       if (!live) stop('الطلب انتقل للأرشيف. افتحه من «الحسابات» وسجل المرتجع من هناك');
       if (!live.inv && !cur.day && taxApplies(live.ts)) { live.id = id; await ensureInvoice(live); live = await fb(path, 'GET'); }
-      if (normalizeOrderStatus(live.status) !== 'DONE') stop('المرتجع للطلب اللي تسلّم بس');
+      if (cur.cancel ? !isCancelled(live) : normalizeOrderStatus(live.status) !== 'DONE') stop('المرتجع للطلب اللي تسلّم بس');
       const left = leftOf(live), before = creditsOf(live), inv = live.inv || null;
       cur.ord.credits = live.credits; if (live.inv) cur.ord.inv = live.inv;
       if (JSON.stringify(before.map(c => c.no)) !== JSON.stringify(cur.seen || before.map(c => c.no)) || amount > left) stop(`تسجل مرتجع لهذا الطلب من جهاز ثاني. الباقي ${m2(left)} ر.س`);
@@ -1837,10 +1873,11 @@
       const at = Date.now() + serverSkew, key = invoiceNo(no, kind), v = inv || state.invoiceInfo || {}, tax = !inv ? 0 : amount === left ? round2(inv.tax - before.reduce((a, c) => a + (Number(c.tax) || 0), 0)) : vatOf(amount);
       const picked = cur.lines.filter(l => l.q).map(l => ({ i: l.i, n: l.n, q: l.q, p: round2(l.q * l.unit) })), fee = cur.feeOn ? cur.fee : 0, gap = round2(amount - fee - picked.reduce((a, l) => a + l.p, 0));
       if (picked.length && Math.abs(gap) <= 0.05) picked[picked.length - 1].p = round2(picked[picked.length - 1].p + gap); else if (Math.abs(gap) > 0.05) picked.forEach(l => { delete l.p; }); // مبلغ مكتوب باليد: ما نكتب سعر كل صنف
-      const note = { key, no, kind, at, total: amount, tax, reason, way, full: amount === left && !before.length, orderId: id, displayId: String(live.displayId || id), type: live.type || '', customer: orderCustomer(live).name, name: v.name || '', addr: v.addr || '', ...(v.cr ? { cr: v.cr } : {}), ...(inv ? { vat: inv.vat, invNo: inv.no, invAt: inv.at } : {}), ...(picked.length ? { lines: picked } : {}), ...(fee ? { fee } : {}) };
+      const note = { key, no, kind, at, total: amount, tax, reason, way, full: amount === left && !before.length, ...(cur.cancel ? { cancel: true } : {}), orderId: id, displayId: String(live.displayId || id), type: live.type || '', customer: orderCustomer(live).name, name: v.name || '', addr: v.addr || '', ...(v.cr ? { cr: v.cr } : {}), ...(inv ? { vat: inv.vat, invNo: inv.no, invAt: inv.at } : {}), ...(picked.length ? { lines: picked } : {}), ...(fee ? { fee } : {}) };
+      const slot = cur.cancel ? 'X' + id : key; // جهازين مع بعض: الإلغاء له سجل واحد بس
       const mark = { key, no, at, total: amount, tax, ...(picked.length ? { lines: picked.map(l => ({ i: l.i, q: l.q })) } : {}), ...(fee ? { fee } : {}) };
-      await withOrderWrite(() => fb('', 'PATCH', { [`creditNotes/${riyadhDay(at)}/${key}`]: note, [`${path}/credits/${key}`]: mark }));
-      const o = state.orders.find(x => String(x.id) === id); [cur.ord, o].filter(Boolean).forEach(x => { x.credits = { ...(live.credits || {}), [key]: mark }; });
+      await withOrderWrite(() => fb('', 'PATCH', { [`creditNotes/${riyadhDay(at)}/${slot}`]: note, [`${path}/credits/${slot}`]: mark }));
+      const o = state.orders.find(x => String(x.id) === id); [cur.ord, o].filter(Boolean).forEach(x => { x.credits = { ...(live.credits || {}), [slot]: mark }; });
       return note;
     }
     function returnHtml(n) {
@@ -1855,7 +1892,7 @@
         ${n.fee ? row('رسوم التوصيل', `<i>${m2(n.fee)}</i>`) : ''}
         ${n.vat ? row('المبلغ قبل الضريبة', `<i>${m2(n.total - n.tax)}</i>`) + row('ضريبة القيمة المضافة 15%', `<i>${m2(n.tax)}</i>`) : ''}
         <div class="rw tot"><span>المرتجع</span><b>${sar(n.total)}</b></div>
-        <div class="due">رجع للعميل: ${h(n.way)}</div>${n.vat ? invoiceQr(n) : ''}</div>`;
+        <div class="due">${n.way ? `رجع للعميل: ${h(n.way)}` : 'الطلب ملغي، وما انقبض مبلغه'}</div>${n.vat ? invoiceQr(n) : ''}</div>`;
     }
     async function printReturn(n) {
       try { if (n.vat) await loadQr(); enqueuePrintHtml(returnHtml(n)); } catch (e) { toast('المرتجع مسجل، بس ما انطبع. اطبعه من «الحسابات» › «المرتجعات»'); }
@@ -1921,6 +1958,7 @@
       renderOrders();
     }
     function getOrderStatusLabel(ord) {
+      if (isCancelled(ord)) return 'ملغي';
       const st = normalizeOrderStatus(ord.status);
       return ({ NEW: 'بانتظار القبول', AWAITING: 'بانتظار الدفع', PREPARING: 'قيد التحضير', READY: 'جاهز للاستلام', OUT: 'مع المندوب', DONE: 'تم التسليم', REJECTED: 'مرفوض' })[st] || st;
     }
@@ -1994,9 +2032,9 @@
         else if (st === 'AWAITING') actionButtonsHtml = isPaidOrder(ord)
           ? `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="startpaid" data-ord-id="${oid}">ابدأ التحضير واطبع</button></div>`
           : `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="tocash" data-ord-id="${oid}">حوّله كاش</button><button class="btn-danger btn-sm" data-ord-action="reject" data-ord-id="${oid}">إلغاء الطلب</button></div>`;
-        else if (needsRefund(ord)) actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="refunded" data-ord-id="${oid}">رجّعت المبلغ للعميل</button><button class="btn-secondary btn-sm" data-ord-action="lateprep" data-ord-id="${oid}">جهّز الطلب</button></div>`;
-        else if (st === 'PREPARING') actionButtonsHtml = `<div class="o-act">${isDelivery ? `<button class="btn-info btn-sm" data-ord-action="out" data-ord-id="${oid}">تسليم للمندوب</button>` : `<button class="btn-success btn-sm" data-ord-action="ready" data-ord-id="${oid}">جاهز للاستلام</button>`}<button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
-        else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="done" data-ord-id="${oid}">تم التسليم للعميل</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button></div>`;
+        else if (needsRefund(ord)) actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="refunded" data-ord-id="${oid}">رجّعت المبلغ للعميل</button>${isCancelled(ord) ? '' : `<button class="btn-secondary btn-sm" data-ord-action="lateprep" data-ord-id="${oid}">جهّز الطلب</button>`}</div>`;
+        else if (st === 'PREPARING') actionButtonsHtml = `<div class="o-act">${isDelivery ? `<button class="btn-info btn-sm" data-ord-action="out" data-ord-id="${oid}">تسليم للمندوب</button>` : `<button class="btn-success btn-sm" data-ord-action="ready" data-ord-id="${oid}">جاهز للاستلام</button>`}<button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button><button class="btn-danger btn-sm" data-ord-action="cancel" data-ord-id="${oid}">إلغاء</button></div>`;
+        else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="done" data-ord-id="${oid}">تم التسليم للعميل</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button><button class="btn-danger btn-sm" data-ord-action="cancel" data-ord-id="${oid}">إلغاء</button></div>`;
         else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button>${canReturn(ord) ? `<button class="btn-secondary btn-sm" data-ord-action="return" data-ord-id="${oid}">مرتجع</button>` : ''}<button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
         const demoBadge = ord.isDemo ? ` <span class="badge badge-demo">تجريبي</span>` : '';
         const who = orderCustomer(ord), pay = orderPayment(ord), audit = auditOrder(ord), open = st !== 'DONE' && st !== 'REJECTED';
@@ -2007,7 +2045,8 @@
           ${audit.length ? `<div class="o-warn" role="alert"><strong>انتبه، راجع السعر قبل القبول</strong>${audit.map(p => `<span>${escapeHtml(p)}</span>`).join('')}<small>إذا غيّرت المنيو قبل شوي، ممكن يكون الطلب سليم.</small></div>` : ''}
           ${Number(ord.discount) > 0 ? `<div class="o-off"><span>خصم${ord.coupon ? ` بكود <b dir="auto">${escapeHtml(ord.coupon.code)}</b>` : ''}</span><strong>&lrm;-${Number(ord.discount)} ر.س</strong></div>` : ''}
           ${creditedOf(ord) ? `<div class="o-off"><span>${leftOf(ord) > 0 ? 'رجع جزء منه' : 'رجع كامل'}</span><strong>&lrm;-${m2(creditedOf(ord))} ر.س</strong></div>` : ''}
-          ${needsRefund(ord) ? '<div class="o-warn" role="alert"><strong>العميل دفع بعد ما تلغى الطلب</strong><span>كلّم العميل: إذا باقي يبيه اضغط «جهّز الطلب»، وإلا رجّع المبلغ من حساب بوابة الدفع ثم سجّله تحت.</span></div>' : ''}
+          ${isCancelled(ord) && ord.cancelNote ? `<div class="hint">سبب الإلغاء: ${escapeHtml(ord.cancelNote)}</div>` : ''}
+          ${needsRefund(ord) && isCancelled(ord) ? '<div class="o-warn" role="alert"><strong>رجّع المبلغ للعميل</strong><span>الطلب ملغي والعميل دافع. رجّع المبلغ من حساب بوابة الدفع ثم سجّله تحت.</span></div>' : needsRefund(ord) ? '<div class="o-warn" role="alert"><strong>العميل دفع بعد ما تلغى الطلب</strong><span>كلّم العميل: إذا باقي يبيه اضغط «جهّز الطلب»، وإلا رجّع المبلغ من حساب بوابة الدفع ثم سجّله تحت.</span></div>' : ''}
           ${st === 'AWAITING' && !isPaidOrder(ord) ? `<div class="o-wait"><span>لا تبدأ التحضير قبل الدفع</span><strong data-pay-until="${Number(ord.payAskedAt) ? Number(ord.payAskedAt) + PAY_WINDOW : ''}"></strong></div>` : ''}
           <div class="o-pay"><span class="badge ${pay.cls}">${escapeHtml(pay.text)}</span><strong>${Number(ord.total) || 0} ر.س</strong></div>
           ${drvLine}${assignHtml}${actionButtonsHtml}</article>`;
@@ -2046,6 +2085,7 @@
       else if (act === 'ready') advanceOrderStatus(id, 'READY');
       else if (act === 'done') advanceOrderStatus(id, 'DONE');
       else if (act === 'print') enqueuePrint(id);
+      else if (act === 'cancel') openCancel(id);
       else if (act === 'return') { const o = state.orders.find(x => String(x.id) === id); if (o) openReturn(o); }
       else if (act === 'delete') deleteOrderRecord(id);
     });
@@ -2630,7 +2670,7 @@
       var s = { n: counted.length, dn: 0, pn: 0, dAmt: 0, pAmt: 0, fees: 0, total: 0, off: 0, offN: 0 }, days = {};
       counted.forEach(function (o) { var f = feeOf(o), t = Number(o.total) || 0, k = dayKey(o.ts); var d = days[k] || (days[k] = { n: 0, dn: 0, pn: 0, fees: 0, total: 0 }); d.n++; d.total += t; d.fees += f; s.total += t; s.fees += f; if (offOf(o) > 0) { s.off += offOf(o); s.offN++; } if (o.type === 'DELIVERY') { s.dn++; s.dAmt += t; d.dn++; } else { s.pn++; s.pAmt += t; d.pn++; } });
       s.tax = 0; s.inv = 0; got.list.forEach(function (o) { if (o.inv && riyadhDay(o.inv.at) >= r.s && riyadhDay(o.inv.at) <= r.e) { s.tax += Number(o.inv.tax) || 0; s.inv++; } });
-      s.ret = 0; s.retTax = 0; s.retN = rets.length; rets.forEach(function (n) { s.ret += Number(n.total) || 0; s.retTax += Number(n.tax) || 0; });
+      s.ret = 0; s.retTax = 0; s.retN = 0; rets.forEach(function (n) { if (!n.cancel) { s.retN++; s.ret += Number(n.total) || 0; } s.retTax += Number(n.tax) || 0; });
       var label = period === 'day' ? r.s : (period === 'week' ? 'من ' + r.s + ' إلى ' + r.e : 'شهر ' + r.s.slice(0, 7));
       lastReport = { key: period + r.s, failed: got.failed, label: label, s: s, days: days, rej: rej };
       accTitle.textContent = 'الفترة: ' + label + ' — ' + (mode === 'ALL' ? 'كل الطلبات عدا المرفوضة (بدون التجريبية)' : 'الطلبات المكتملة فقط (بدون التجريبية)');
@@ -2639,7 +2679,7 @@
       accDays.innerHTML = keys.length ? keys.map(function (k) { var d = days[k]; return '<tr><td>' + k + '</td><td>' + d.n + '</td><td>' + d.dn + '</td><td>' + d.pn + '</td><td>' + money(d.fees) + '</td><td><strong>' + money(d.total) + '</strong></td></tr>'; }).join('') : '<tr><td colspan="6" style="text-align:center; color:#6f5a58;">لا توجد طلبات في هذه الفترة.</td></tr>';
       accList = {}; retList = rets; accRetCard.hidden = !rets.length;
       accReturns.innerHTML = rets.map(function (n, i) { return '<tr><td>' + escapeHtml(n.key) + '</td><td>#' + escapeHtml(n.displayId) + '</td><td>' + escapeHtml(invoiceWhen(n.at)) + '</td><td>' + escapeHtml(n.reason) + '</td><td>' + money(n.total) + '</td><td><button class="btn-secondary btn-sm" type="button" data-print-ret="' + i + '">طباعة</button></td></tr>'; }).join('');
-      accOrders.innerHTML = all.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300).map(function (o) { accList[o.id] = o; var st = normalizeOrderStatus(o.status); return '<tr><td>#' + escapeHtml(o.displayId || o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' + (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (STATUS[st] || escapeHtml(st)) + '</td><td>' + money(feeOf(o)) + '</td><td>' + money(o.total) + '</td><td>' + (creditedOf(o) ? money(creditedOf(o)) + ' ر.س ' : '') + (canReturn(o) ? '<button class="btn-secondary btn-sm" type="button" data-acc-ret="' + escapeHtml(o.id) + '">مرتجع</button>' : '') + '</td></tr>'; }).join('');
+      accOrders.innerHTML = all.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300).map(function (o) { accList[o.id] = o; var st = normalizeOrderStatus(o.status); return '<tr><td>#' + escapeHtml(o.displayId || o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' + (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (isCancelled(o) ? 'ملغي' : STATUS[st] || escapeHtml(st)) + '</td><td>' + money(feeOf(o)) + '</td><td>' + money(o.total) + '</td><td>' + (creditedOf(o) ? money(creditedOf(o)) + ' ر.س ' : '') + (canReturn(o) ? '<button class="btn-secondary btn-sm" type="button" data-acc-ret="' + escapeHtml(o.id) + '">مرتجع</button>' : '') + '</td></tr>'; }).join('');
     };
 
     accOrders.addEventListener('click', function (e) { var b = e.target.closest('[data-acc-ret]'), o = b && accList[b.dataset.accRet]; if (o) openReturn(o, o._day || ''); });
@@ -2665,6 +2705,8 @@
           var st = normalizeOrderStatus(o.status);
           if (!o.ts) { o.ts = Date.now(); await fb('orders/' + encodeURIComponent(o.id), 'PATCH', { ts: o.ts }); changed = true; continue; }
           var day = dayKey(o.ts);
+          // إلغاء ما طلع إشعاره بسبب النت: نعيد المحاولة بعد دقيقة
+          if (isCancelled(o) && o.inv && leftOf(o) > 0) { if (Date.now() - Number(o.cancelledAt) < 60000) continue; try { await creditCancelled(o); changed = true; } catch (e) { continue; } }
           if ((day < t || forceAllDone) && (st === 'DONE' || st === 'REJECTED') && !needsRefund(o)) {
             try { await ensureInvoice(o); } catch (e) { continue; } // ما يتأرشف بيع بدون فاتورته، نعيد المحاولة بعد شوي
             // ننقل النسخة الحية: ممكن جهاز ثاني سجل عليها مرتجع أو سبق وأرشفها
