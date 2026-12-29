@@ -1817,7 +1817,7 @@
         ${inv ? row('الإجمالي قبل الضريبة', amt(inv.total - inv.tax)) + row('ضريبة القيمة المضافة 15%', amt(inv.tax)) : ''}
         <div class="rw tot"><span>الإجمالي</span><b>${sar(inv ? inv.total : total)}</b></div>${inv ? '<p><small>الأسعار شاملة ضريبة القيمة المضافة</small></p>' : ''}
         ${st === 'REJECTED' ? '' : `<div class="due">${isPaidOrder(ord) ? 'مدفوع إلكتروني' : total ? `غير مدفوع<br>المطلوب ${sar(total)}` : 'ما عليه مبلغ'}${!isPaidOrder(ord) && total && pay ? `<small>${h(pay)}</small>` : ''}</div>`}
-        ${inv ? invoiceQr(inv) : ''}${ord.isDemo || (inv && !inv.no) ? '<p><b>مثال للتجربة، ليست فاتورة</b></p>' : '<p>شكراً لطلبكم</p>'}</div>`;
+        ${inv ? invoiceQr(inv) : ''}<p>شكراً لطلبكم</p></div>`;
     }
     // ---------- المرتجع ----------
     // الطلب اللي له فاتورة ضريبية يطلع له إشعار دائن (C) مربوط بفاتورته، وغيره سند مرتجع عادي (R). السجل الكامل في creditNotes وتقرأه اللوحة فقط
