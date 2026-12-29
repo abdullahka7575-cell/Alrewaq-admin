@@ -460,6 +460,7 @@
             <div><label for="newAdminPass2">أعد كلمة المرور</label><input id="newAdminPass2" type="password" dir="ltr" autocomplete="new-password" required /></div>
           </div><div class="actions-row"><button id="newAdminBtn" class="btn-primary" type="submit">إضافة مستخدم</button><button id="cancelAdminEdit" class="btn-secondary" type="button" onclick="editAdminUser(null)" hidden>إلغاء التعديل</button></div></form>
         </div>
+        <div class="card" id="cleanCard" hidden><h2>تنظيف الطلبات التجريبية</h2><p class="hint" style="margin:-8px 0 14px;">يشيل كل الطلبات الموجودة وأرشيفها وتقييماتها ومرتجعاتها، وتبدأ الحسابات من صفر. المنيو والمناديب والإعدادات ما تتغير، وأرقام الطلبات تكمل من آخر رقم. يختفي هذا الزر من 1 يناير.</p><button class="btn-danger" id="cleanBtn" type="button" onclick="cleanTestOrders()">تنظيف السجل</button></div>
         <div class="card"><h2>استعادة البيانات الافتراضية</h2><p class="hint" style="margin:-8px 0 14px;">تمسح المنيو والمناديب الحاليين وترجع البيانات الأولى. ما يمكن التراجع عنها.</p><button class="btn-danger" type="button" onclick="resetToDefault()">استعادة الافتراضي</button></div>
       </section>
     </main>
@@ -1280,7 +1281,8 @@
       if (isAddingDemoOrder) return;
       isAddingDemoOrder = true;
       try {
-        const seqNum = Math.max(Number(await fb('nextOrderSeq', 'GET')) || 1001, Number(state.nextOrderSeq) || 1001);
+        await saveNextOrderSeqMonotonic(1001); // نفس عداد الموقع، والخادم هو اللي يزيده فلا يتكرر رقم
+        const seqNum = Number(await fb('nextOrderSeq', 'PUT', { '.sv': { increment: 1 } })) - 1; if (!(seqNum > 0)) throw new Error('SEQ');
         state.nextOrderSeq = seqNum + 1;
         const randSuffix = Math.floor(100 + Math.random() * 900);
         const id = `${seqNum}-${randSuffix}`;
@@ -2460,6 +2462,30 @@
       pickupAutoSchedule.checked = !!s.pickupAutoSchedule; pickupOpenTime.value = s.pickupOpenTime || '13:00'; pickupCloseTime.value = s.pickupCloseTime || '00:30';
     }
     function renderAll() { renderCoupons(); renderOffers(); renderOperationalButtons(); renderOrders(); renderDrivers(); populateCategoryDropdowns(); renderSubItems(); renderCategories(); renderComponentCheckboxes(getSelectedComponentIds()); if (!draftOptionGroups.length) renderOptionGroupsBuilder(); renderItems(); renderMenuUpdate(); renderDistricts(); if (!isEditingSettingsTab()) renderSettings(); renderInvoiceInfo(); }
+    // تنظيف طلبات التجربة قبل الإطلاق. تنتقل نسخة منها إلى oldTests (ما يقرأها إلا الإدارة) في نفس عملية المسح
+    const CLEAN_UNTIL = Date.parse('2027-01-01T00:00:00+03:00');
+    async function cleanTestOrders() {
+      if (!remoteLoaded) { toast('انتظر حتى يكتمل تحميل البيانات من السحابة ثم أعد المحاولة'); return; }
+      if (Date.now() >= CLEAN_UNTIL) return;
+      cleanBtn.disabled = true;
+      try {
+        const [orders, archive, ratings, creditNotes] = (await Promise.all(['orders', 'archive', 'ratings', 'creditNotes'].map(p => fb(p, 'GET')))).map(v => v || {});
+        const live = Object.entries(orders).filter(([, o]) => o), all = [...live.map(([, o]) => o), ...Object.values(archive).flatMap(d => Object.values(d || {}))].filter(Boolean);
+        if (!all.length && !Object.keys(ratings).length && !Object.keys(creditNotes).length) { toast('السجل نظيف، ما فيه طلبات'); return; }
+        if (all.some(o => o.inv)) { alert('فيه طلبات طلعت لها فاتورة ضريبية، وهذي ما تنمسح.'); return; }
+        const paid = all.filter(isPaidOrder), open = live.filter(([, o]) => !['DONE', 'REJECTED'].includes(normalizeOrderStatus(o.status)));
+        if ((prompt(`بينشال ${all.length} طلب من السجل والحسابات.${open.length ? `\nمنها ${open.length} طلب لسا ما انتهى.` : ''}${paid.length ? `\nمنها ${paid.length} مدفوع إلكتروني بمجموع ${m2(paid.reduce((a, o) => a + (Number(o.total) || 0), 0))} ر.س. التنظيف ما يرجّع فلوسها.` : ''}\n\nاكتب كلمة: مسح`) || '').trim() !== 'مسح') return;
+        const at = Date.now(), up = { [`oldTests/${at}`]: { orders, archive, ratings, creditNotes }, archive: null, ratings: null, creditNotes: null };
+        all.forEach(o => { if (o.id) up[`orderTracking/${o.id}`] = null; });
+        // الطلب المفتوح يطلع في جوال صاحبه «ملغي» بدل ما يبقى معلق
+        live.forEach(([id]) => { up[`orders/${id}`] = null; }); open.forEach(([id]) => { up[`orderTracking/${id}`] = { status: 'REJECTED', rejectReason: 'CANCELLED', ts: at }; });
+        const ok = await withOrderWrite(() => cloudWrite(up, 'ما تم التنظيف، تأكد من النت وجرب مرة ثانية'));
+        if (!ok) return;
+        const gone = new Set(live.map(([id]) => id)); state.orders = state.orders.filter(o => !gone.has(String(o.id)));
+        cacheState(); refreshAlarm(); renderAll(); toast(`تم، انشال ${all.length} طلب والسجل صار نظيف`);
+      } catch (e) { toast('ما تم التنظيف، تأكد من النت وجرب مرة ثانية'); } finally { cleanBtn.disabled = false; }
+    }
+    window.cleanTestOrders = cleanTestOrders; cleanCard.hidden = Date.now() >= CLEAN_UNTIL;
     async function resetToDefault() {
       const word = prompt('تحذير شديد: هذا يمسح المنيو والمناديب والأحياء ويعيد البيانات الافتراضية.\nاكتب كلمة: مسح');
       if (word !== 'مسح') return;
