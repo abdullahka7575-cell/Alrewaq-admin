@@ -101,7 +101,7 @@
     .acc-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .acc-tools input { width:165px; } .acc-tools select { width:230px; }
     .status-toast { position:fixed; z-index:10000; bottom:24px; left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); background:var(--ink); color:#fff; padding:13px 22px; border-radius:14px; font-size:15px; font-weight:500; display:none; }
 
-    input[type=time] { padding-inline:8px; } input[type=date] { -webkit-appearance:none; appearance:none; min-width:0; max-width:100%; min-height:46px; } .ops-box .grid { grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); }
+    input[type=time] { -webkit-appearance:none; appearance:none; min-width:0; max-width:100%; padding-inline:8px; } #opsSave strong { display:none; color:var(--m); } #opsSave.dirty { position:sticky; bottom:var(--savebar,12px); z-index:5; align-items:center; background:#fff; border:1px solid #d9c9c7; border-radius:16px; padding:10px 14px; box-shadow:0 6px 20px rgba(60,10,16,.18); } #opsSave.dirty strong { display:inline; } input[type=date] { -webkit-appearance:none; appearance:none; min-width:0; max-width:100%; min-height:46px; } .ops-box .grid { grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); }
     @media (max-width:999px) { .side { width:88px; padding:14px 6px; gap:14px; } .brand { justify-content:center; padding:0; } .brand span { display:none; } .tab-btn { flex-direction:column; justify-content:center; gap:3px; min-height:62px; padding:6px 2px; font-size:12px; text-align:center; } .tab-btn .n { display:none; } .tab-btn .hot { position:absolute; top:4px; right:auto; left:10px; margin:0; min-width:20px; height:20px; font-size:12px; padding:0 5px; } .page { margin-right:88px; } .container { padding:16px 16px 50px; } .topbar { padding:10px 16px; } }
     @media (max-width:640px) { .side { inset:auto 0 0 0; width:auto; padding:4px 4px calc(4px + env(safe-area-inset-bottom)); } .brand { display:none; } .nav-tabs { flex-direction:row; gap:0; } .tab-btn { flex:1; min-height:56px; font-size:11px; } .tab-btn .hot { left:6px; } .status-toast { bottom:calc(84px + env(safe-area-inset-bottom)); } .page { margin-right:0; padding-bottom:70px; } .container { padding:12px; } .topbar { padding:10px 12px; gap:8px; } .topbar > div:first-child { flex:1 1 0; } #stopAlarmBtn { padding:0 12px; } .switches { order:5; width:100%; } .svc { flex:1; justify-content:center; padding:0 6px; font-size:13px; gap:6px; } .svc.wide { flex:none; } .card { padding:16px; } .orders-grid,.items { grid-template-columns:1fr; } .drawer > form { padding:0 16px; } .drawer-head,.drawer-foot { margin-inline:-16px; padding-inline:16px; } }
 
@@ -430,7 +430,7 @@
               <div style="margin-top:12px;"><label for="pickupDuration">مدة تجهيز الاستلام</label><input id="pickupDuration" type="text" value="15 - 20 دقيقة" /></div></div>
           </div>
           <div style="margin-top:16px; max-width:320px;"><label for="contactPhone">رقم التواصل للعملاء</label><input id="contactPhone" type="tel" value="0563040470" /></div>
-          <div class="actions-row"><button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button></div>
+          <div class="actions-row" id="opsSave"><button id="saveOpsBtn" class="btn-primary" type="button" onclick="saveOperationalSettings()">حفظ الإعدادات</button><strong>عندك تعديل ما انحفظ</strong></div>
         </div>
         <div class="card" id="invoiceCard"><h2>الفاتورة والضريبة</h2><p class="hint" style="margin:-8px 0 14px;">عبّها من شهادة الضريبة مرة وحدة. من تاريخ نفاذ التسجيل تطلع فاتورة ضريبية مبسطة برقم متسلسل ورمز QR، وقبله تطلع فاتورة عادية بدون ضريبة.</p>
           <div class="cat-pill" style="margin-bottom:14px;"><strong id="taxState" role="status"></strong></div>
@@ -730,7 +730,7 @@
       // إيقاف أي مزامنة جارية ومسح بيانات العملاء من هذا الجهاز
       sessionEpoch++; localRev++; closeLive();
       remoteLoaded = false; liteCache = false; lastSeenRev = null; lastFullSync = 0; isFirstCloudSync = true;
-      settingsDirty = branchDirty = hasUnsavedDistrictEdits = editModeActive = false;
+      settingsDirty = branchDirty = hasUnsavedDistrictEdits = editModeActive = false; opsSave.classList.remove('dirty');
       lastKnownOrderIds.clear(); mutedOrderIds.clear(); pendingAssign.clear(); printQueue = [];
       try { localStorage.removeItem(DATA_CACHE_KEY); } catch (e) {}
       state = cloneDefaultData();
@@ -2447,10 +2447,25 @@
       const n = (state.orders || []).filter(o => o.type === 'DELIVERY' && !o.isDemo && !['DONE', 'REJECTED'].includes(normalizeOrderStatus(o.status)) && Date.now() - Number(o.ts) < 43200000).length;
       document.getElementById('etaNow').innerHTML = `طلبات توصيل جارية: <strong>${n}</strong>، ووقت التوصيل للطلب الجاي: <strong>${deliveryEtaText(n)}</strong>${demo ? ' (الطلبات التجريبية ما تنحسب)' : ''}`;
     }
+    // زر الجدول التلقائي ينحفظ لحظة الضغط، مع أوقاته المكتوبة قدام المستخدم
+    async function saveAuto(name) {
+      const el = k => document.getElementById(name + k), box = el('AutoSchedule'), on = box.checked, label = { store: 'المطعم', delivery: 'التوصيل', pickup: 'الاستلام' }[name], before = { s: state.settings, f: [state.storeOpen, state.deliveryOpen, state.pickupOpen] };
+      const undo = () => { state.settings = before.s; [state.storeOpen, state.deliveryOpen, state.pickupOpen] = before.f; box.checked = !on; applyAutoSchedules(); renderOperationalButtons(); };
+      if (on && (!el('OpenTime').value || !el('CloseTime').value || el('OpenTime').value === el('CloseTime').value)) { box.checked = false; toast('حدد وقت الفتح ووقت القفل أول'); return; }
+      box.disabled = true;
+      const patch = { [name + 'AutoSchedule']: on, [name + 'OpenTime']: el('OpenTime').value, [name + 'CloseTime']: el('CloseTime').value };
+      // قفل المطعم باليد يقفل التوصيل والاستلام معه، فنرجعهم حتى يفتحون مع الجدول
+      if (name === 'store' && on && !state.storeOpen && !(before.s || {}).storeAutoSchedule) state.deliveryOpen = state.pickupOpen = true;
+      state.settings = { ...state.settings, ...patch }; applyAutoSchedules(); renderOperationalButtons();
+      const up = { storeOpen: state.storeOpen, deliveryOpen: state.deliveryOpen, pickupOpen: state.pickupOpen }; Object.entries(patch).forEach(([k, v]) => { up['settings/' + k] = v; });
+      const ok = await cloudWrite(up, 'ما انحفظ، تأكد من النت وجرب مرة ثانية', 'lite'); box.disabled = false;
+      if (!ok) { undo(); return; }
+      cacheState(); toast(on ? `تم، ${label} يفتح ويقفل لحاله` : `توقف الجدول التلقائي، ${label} الحين على ضغطتك`);
+    }
     async function saveOperationalSettings() {
       if (Number(etaMax.value) <= Number(etaMin.value)) { toast('وقت التوصيل: خل «إلى» أكبر من «من»'); return; }
       state.settings = { ...state.settings, deliveryEta: { min: Number(etaMin.value), max: Number(etaMax.value), free: Number(etaFree.value), step: Number(etaStep.value) }, pickupDuration: pickupDuration.value.trim(), phone: contactPhone.value.trim(), storeAutoSchedule: storeAutoSchedule.checked, storeOpenTime: storeOpenTime.value, storeCloseTime: storeCloseTime.value, deliveryAutoSchedule: deliveryAutoSchedule.checked, deliveryOpenTime: deliveryOpenTime.value, deliveryCloseTime: deliveryCloseTime.value, pickupAutoSchedule: pickupAutoSchedule.checked, pickupOpenTime: pickupOpenTime.value, pickupCloseTime: pickupCloseTime.value };
-      applyAutoSchedules(); renderOperationalButtons(); if (!await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen'])) return; settingsDirty = false; renderSettings(); toast('تم حفظ إعدادات التشغيل');
+      applyAutoSchedules(); renderOperationalButtons(); if (!await saveKeys(['settings', 'storeOpen', 'deliveryOpen', 'pickupOpen'])) return; settingsDirty = false; opsSave.classList.remove('dirty'); renderSettings(); toast('تم حفظ إعدادات التشغيل');
     }
     function renderSettings() {
       if (settingsDirty) return; // لا نمسح ما كتبه المستخدم ولم يحفظه
@@ -2493,7 +2508,7 @@
       const before = state;
       state = { ...cloneDefaultData(), orders: before.orders, nextOrderSeq: before.nextOrderSeq, invoiceInfo: before.invoiceInfo };
       const ok = await pushStateToFirebase(null, true);
-      if (!ok) state = before; else { settingsDirty = branchDirty = false; }
+      if (!ok) state = before; else { settingsDirty = branchDirty = false; opsSave.classList.remove('dirty'); }
       cacheState(); renderAll(); if (ok) toast('تمت استعادة البيانات الافتراضية');
     }
 
@@ -2607,7 +2622,8 @@
     function escapeHtml(str) { return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     function escapeJs(str) { return escapeHtml(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
 
-    document.getElementById('tab-settings').querySelector('.card').addEventListener('input', () => { settingsDirty = true; });
+    document.getElementById('tab-settings').querySelector('.card').addEventListener('input', e => { if (e.target.classList.contains('sw')) return; settingsDirty = true; opsSave.classList.add('dirty'); });
+    ['store', 'delivery', 'pickup'].forEach(n => document.getElementById(n + 'AutoSchedule').addEventListener('change', () => saveAuto(n)));
     document.getElementById('tab-branches').querySelector('.card').addEventListener('input', () => { branchDirty = true; });
     loadLocalCache(); applyAutoSchedules(); document.getElementById('catSort').value = getSortedCategories().length + 1; updateEditModeUI(); renderAll();
     authSession = loadAuthSession();
