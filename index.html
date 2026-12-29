@@ -1289,9 +1289,9 @@
           customer: type === 'DELIVERY' ? 'عميل تجريبي - حي الصفا (الدفع: كاش عند الاستلام)' : 'عميل تجريبي - استلام (الدفع: كاش عند الاستلام)',
           district: type === 'DELIVERY' ? 'الصفا' : 'استلام من الفرع',
           deliveryFee: type === 'DELIVERY' ? 10 : 0,
-          itemsSummary: type === 'DELIVERY' ? '• 1x بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• 1x منتو 10 قطع' : '• 1x فتة ورق عنب (15 ر.س)\n• 1x كبة 4 حبات (ميكس لحم ودجاج)',
+          itemsSummary: type === 'DELIVERY' ? '• 1x بوكس الرواق (ميكس - نصف عادي ونصف سبايسي)\n• 1x منتو 10 قطع' : '• 1x فتة ورق عنب\n• 1x كبة 4 حبات (ميكس لحم ودجاج)',
           kitchen: type === 'DELIVERY' ? '▪ 1x بوكس الرواق\n   - الحرارة: ميكس\n▪ 1x منتو 10 قطع' : '▪ 1x فتة ورق عنب\n▪ 1x كبة 4 حبات\n   - الكبة: ميكس لحم ودجاج',
-          total: type === 'DELIVERY' ? 68 : 20, status: 'NEW',
+          linePrices: type === 'DELIVERY' ? [58, 10] : [10, 5], subtotal: type === 'DELIVERY' ? 68 : 15, total: type === 'DELIVERY' ? 78 : 15, status: 'NEW',
           assignedDriverId: '', assignedDriverName: '', driverUid: '',
           ts: Date.now(), createdAt: new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })
         };
@@ -1804,7 +1804,7 @@
     function receiptHtml(ord, inv, note = '') {
       const del = ord.type === 'DELIVERY', st = normalizeOrderStatus(ord.status), who = orderCustomer(ord), wide = paperWidth() === 80, info = inv || state.invoiceInfo || {}, { lines, sub } = receiptLines(ord);
       const row = (a, b, cls = '') => `<div class="rw ${cls}"><span>${a}</span><b>${b}</b></div>`, sar = n => `<i>${m2(n)} ر.س</i>`, amt = n => wide ? sar(n) : `<i>${m2(n)}</i>`, h = escapeHtml, total = Number(ord.total) || 0, fee = Number(ord.deliveryFee) || 0, off = Number(ord.discount) || 0;
-      const phone = String(who.phone || '').replace(/^\+?0?(?:966)+0?(5\d{8})$/, '0$1'), pm = String(ord.customer || '').match(/الدفع:\s*(.+)$/), pay = String((ord.payment && ord.payment.method) || (pm ? pm[1] : '')).trim();
+      const phone = String(who.phone || '').replace(/^\+?0?(?:966)+0?(5\d{8})$/, '0$1'), pm = String(ord.customer || '').match(/الدفع:\s*([^|)]+)/), pay = String((ord.payment && ord.payment.method) || (pm ? pm[1] : '')).trim();
       const when = invoiceWhen((inv && inv.at) || Number(ord.ts) || Date.now());
       const where = [phone && row('الجوال', `<bdi dir="ltr">${h(phone)}</bdi>`), del && Number(ord.distanceKm) > 0 ? row('المسافة', `${Number(ord.distanceKm).toFixed(1)} كم`) : del && ord.district ? row('الحي', h(ord.district)) : '', del && ord.houseDetails ? row('تفاصيل العنوان', h(ord.houseDetails), 'col') : '', del && ord.assignedDriverName ? row('المندوب', h(ord.assignedDriverName)) : ''].filter(Boolean).join('');
       return `${invoiceHead(info, inv && inv.vat)}
