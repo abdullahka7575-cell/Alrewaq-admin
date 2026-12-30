@@ -117,9 +117,11 @@
     .inv th:first-child,.inv td:first-child { text-align:right; white-space:normal; width:56%; } .inv th:last-child,.inv td:last-child { text-align:left; } .inv td.op,.inv td.op:last-child { text-align:right; padding:0 6px 4px 0; font-weight:600; white-space:normal; border-bottom:1px dashed #000; } .inv td.op span { display:block; } .inv td.op em { display:block; font-style:normal; font-weight:900; border:2px solid #000; border-radius:5px; padding:1px 5px; margin-top:2px; }
     .inv .tot { border-block:2px solid #000; margin:4px 0; padding:2px 0; font-size:18px; align-items:baseline; } .inv .tot > span,.inv .tot > b { font-weight:900; } .inv .due { border:2px solid #000; border-radius:6px; text-align:center; padding:3px 6px; margin:6px 0; font-weight:900; font-size:15px; } .inv .due small { display:block; } .inv .due i { font-style:normal; white-space:nowrap; }
     .inv .qr { display:block; width:32mm; height:32mm; margin:8px auto 4px; } .inv.w80 { font-size:14.5px; } .inv.w80 td { font-size:14.5px; } .inv.w80 .type b { font-size:26px; } .inv.w80 .tot { font-size:22px; } .inv.w80 h4 { font-size:19px; }
-    #retDlg,#canDlg { border:0; border-radius:16px; padding:20px; width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:inherit; } #retDlg::backdrop,#canDlg::backdrop { background:rgba(30,8,10,.5); }
-    #retDlg h2,#canDlg h2 { margin:0 0 4px; } .ret-l { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #eadfdd; } .ret-l > span { flex:1; min-width:0; overflow-wrap:anywhere; } .ret-l small { display:block; } .ret-l button { width:44px; min-height:44px; padding:0; font-size:20px; } .ret-l b { min-width:44px; text-align:center; }
-    #retDlg .f,#canDlg .f { margin-top:12px; } #retErr { color:#b3261e; font-weight:700; margin-top:10px; }
+    #retDlg,#canDlg,#invDlg { border:0; border-radius:16px; padding:20px; width:min(520px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:inherit; } :is(#retDlg,#invDlg)::backdrop,#canDlg::backdrop { background:rgba(30,8,10,.5); }
+    :is(#retDlg,#invDlg) h2,#canDlg h2 { margin:0 0 4px; } .ret-l { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #eadfdd; } .ret-l > span { flex:1; min-width:0; overflow-wrap:anywhere; } .ret-l small { display:block; } .ret-l button { width:44px; min-height:44px; padding:0; font-size:20px; } .ret-l b { min-width:44px; text-align:center; }
+    :is(#retDlg,#invDlg) .f,#canDlg .f { margin-top:12px; } #retErr { color:#b3261e; font-weight:700; margin-top:10px; }
+    #accOrdersCard th,#accOrdersCard td { padding-inline:8px; white-space:nowrap; } #accOrdersCard .btn-sm { padding-inline:14px; }
+    .inv-view { display:flex; justify-content:center; background:var(--soft); border-radius:12px; padding:14px 8px; margin:0 0 14px; max-height:62vh; overflow:auto; } .inv-view .inv-prev { margin:auto; zoom:1.35; flex:none; max-width:none; }
     .inv-prev { background:#fff; border:1px solid var(--line,#ddd); border-radius:10px; padding:2mm; margin-top:14px; box-sizing:content-box; max-width:100%; }
     @media print {
       html, body {
@@ -241,7 +243,7 @@
           <div id="accSummary"></div>
         </div>
         <div class="card"><h2>التفصيل اليومي</h2><div class="scroll-x"><table><thead><tr><th>اليوم</th><th>الطلبات</th><th>توصيل</th><th>استلام</th><th>كاش</th><th>شبكة</th><th>عبر الموقع</th><th>رسوم التوصيل</th><th>الإجمالي</th></tr></thead><tbody id="accDays"></tbody></table></div></div>
-        <div class="card" id="accOrdersCard"><h2>قائمة الطلبات</h2><div id="accKinds" class="acc-tools" style="margin-bottom:12px;"></div><div id="accKindSum" class="hint" style="margin-bottom:10px;" hidden></div><div class="scroll-x"><table><thead><tr><th>رقم</th><th>اليوم والوقت</th><th>النوع</th><th>الدفع</th><th>الحالة</th><th>رسوم التوصيل</th><th>الإجمالي</th><th>المرتجع</th></tr></thead><tbody id="accOrders"></tbody></table></div></div>
+        <div class="card" id="accOrdersCard"><h2>قائمة الطلبات</h2><div id="accKinds" class="acc-tools" style="margin-bottom:12px;"></div><div id="accKindSum" class="hint" style="margin-bottom:10px;" hidden></div><div class="scroll-x"><table><thead><tr><th>رقم</th><th>اليوم والوقت</th><th>النوع</th><th>الدفع</th><th>الحالة</th><th>رسوم التوصيل</th><th>الإجمالي</th><th>الفاتورة</th><th>المرتجع</th></tr></thead><tbody id="accOrders"></tbody></table></div></div>
         <div class="card" id="accRateCard" hidden><h2>تقييم العملاء</h2><div id="accRateSum" class="ops-grid"></div><div class="scroll-x"><table><thead><tr><th>التقييم</th><th>الطلب</th><th>العميل</th><th>الملاحظة</th><th>المندوب</th><th>الوقت</th></tr></thead><tbody id="accRates"></tbody></table></div></div>
         <div class="card" id="accRetCard" hidden><h2>المرتجعات</h2><div class="scroll-x"><table><thead><tr><th>الرقم</th><th>الطلب</th><th>الوقت</th><th>السبب</th><th>المبلغ</th><th></th></tr></thead><tbody id="accReturns"></tbody></table></div></div>
       </section>
@@ -252,6 +254,11 @@
         <div class="actions-row"><button id="canSave" class="btn-danger" type="submit">إلغاء الطلب نهائياً</button><button class="btn-secondary" type="button" onclick="canDlg.close()">رجوع</button></div>
       </form></dialog>
 
+      <dialog id="invDlg" aria-labelledby="invDlgTitle">
+        <h2 id="invDlgTitle"></h2>
+        <div class="inv-view"><div id="invDlgBox" class="inv-prev"></div></div>
+        <div class="actions-row"><button id="invDlgPrint" class="btn-primary" type="button">طباعة</button><button class="btn-secondary" type="button" onclick="invDlg.close()">رجوع</button></div>
+      </dialog>
       <dialog id="retDlg" aria-labelledby="retTitle"><form id="retForm" onsubmit="submitReturn(event)" autocomplete="off">
         <h2 id="retTitle"></h2><p class="hint" id="retLeft" style="margin:0 0 8px;"></p>
         <button class="btn-secondary btn-sm" type="button" onclick="pickAllReturn()">رجّع الباقي كامل</button>
@@ -1923,6 +1930,14 @@
       await Promise.race([area.querySelector('img').decode().catch(() => { area.querySelector('img').remove(); }), new Promise(ok => setTimeout(ok, 1500))]);
       setTimeout(() => { window.print(); }, 200);
     }
+    // معاينة فاتورة أي طلب وطباعتها من جديد، حتى المؤرشف. ما تطلع فاتورة ضريبية جديدة من المعاينة نفسها
+    async function viewInvoice(ord) {
+      try { if (ord.inv) await loadQr(); } catch (e) { toast('تعذر تحميل رمز QR، تأكد من النت'); return; }
+      invDlgTitle.textContent = `فاتورة الطلب #${ord.displayId || ord.id}`;
+      const html = receiptHtml(ord, ord.inv || null); invDlgBox.innerHTML = html; invDlgBox.style.width = `${paperWidth() - 4}mm`;
+      invDlgPrint.onclick = () => { invDlg.close(); if (state.orders.some(o => String(o.id) === String(ord.id))) enqueuePrint(ord.id); else enqueuePrintHtml(html); };
+      invDlg.showModal(); invDlgBox.parentElement.scrollTop = 0;
+    }
     // إعدادات الفاتورة
     let invoiceDirty = false;
     function renderInvoiceInfo() {
@@ -2758,10 +2773,10 @@
       accKinds.innerHTML = [['', 'الكل']].concat(KINDS.filter(function (x) { return x[0] !== 'none' || accKind === 'none' || accData.counted.some(function (o) { return payKind(o) === 'none'; }); })).map(function (x) { return '<button type="button" class="btn-sm ' + (x[0] === accKind ? 'btn-primary' : 'btn-secondary') + '" onclick="setAccKind(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('');
       accKindSum.hidden = !accKind; accKindSum.textContent = accKind ? kindName(accKind) + ': ' + list.length + ' طلب، مجموعها ' + money(list.reduce(function (n, o) { return n + (Number(o.total) || 0); }, 0)) + ' ر.س' : '';
       accList = {};
-      accOrders.innerHTML = list.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300).map(function (o) { accList[o.id] = o; var st = normalizeOrderStatus(o.status); return '<tr><td>#' + escapeHtml(o.displayId || o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' + (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (o.isDemo ? '' : kindName(payKind(o))) + '</td><td>' + (isCancelled(o) ? 'ملغي' : STATUS[st] || escapeHtml(st)) + '</td><td>' + money(feeOf(o)) + '</td><td>' + money(o.total) + '</td><td>' + (creditedOf(o) ? money(creditedOf(o)) + ' ر.س ' : '') + (canReturn(o) ? '<button class="btn-secondary btn-sm" type="button" data-acc-ret="' + escapeHtml(o.id) + '">مرتجع</button>' : '') + '</td></tr>'; }).join('') || '<tr><td colspan="8" style="text-align:center; color:#6f5a58;">ما فيه طلبات.</td></tr>';
+      accOrders.innerHTML = list.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 300).map(function (o) { accList[o.id] = o; var st = normalizeOrderStatus(o.status); return '<tr><td>#' + escapeHtml(o.displayId || o.id) + '</td><td>' + (o.ts ? dayKey(o.ts) : '') + ' ' + escapeHtml(o.createdAt || '') + '</td><td>' + (o.type === 'DELIVERY' ? 'توصيل' : 'استلام') + '</td><td>' + (o.isDemo ? '' : kindName(payKind(o)).split(' عند')[0]) + '</td><td>' + (isCancelled(o) ? 'ملغي' : STATUS[st] || escapeHtml(st)) + '</td><td>' + money(feeOf(o)) + '</td><td>' + money(o.total) + '</td><td><button class="btn-secondary btn-sm" type="button" data-acc-inv="' + escapeHtml(o.id) + '">معاينة</button></td><td>' + (creditedOf(o) ? money(creditedOf(o)) + ' ر.س ' : '') + (canReturn(o) ? '<button class="btn-secondary btn-sm" type="button" data-acc-ret="' + escapeHtml(o.id) + '">مرتجع</button>' : '') + '</td></tr>'; }).join('') || '<tr><td colspan="9" style="text-align:center; color:#6f5a58;">ما فيه طلبات.</td></tr>';
     }
 
-    accOrders.addEventListener('click', function (e) { var b = e.target.closest('[data-acc-ret]'), o = b && accList[b.dataset.accRet]; if (o) openReturn(o, o._day || ''); });
+    accOrders.addEventListener('click', function (e) { var v = e.target.closest('[data-acc-inv]'), vo = v && accList[v.dataset.accInv]; if (vo) { viewInvoice(vo); return; } var b = e.target.closest('[data-acc-ret]'), o = b && accList[b.dataset.accRet]; if (o) openReturn(o, o._day || ''); });
     accReturns.addEventListener('click', function (e) { var b = e.target.closest('[data-print-ret]'); if (b) printReturn(retList[Number(b.dataset.printRet)]); });
     window.printAccounts = function () {
       if (!lastReport) { toast('افتح التقرير أولاً'); return; }
