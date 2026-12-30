@@ -1267,15 +1267,21 @@
       const sel = Array.from(document.querySelectorAll('select[data-assign-drv]')).find(s => s.dataset.assignDrv === String(orderId));
       if (!sel) return;
       const driverId = sel.value;
-      let patch = { assignedDriverId: '', assignedDriverName: '', driverUid: '', driverAccepted: false };
+      let patch = { assignedDriverId: '', assignedDriverName: '', driverUid: '', driverAccepted: false, drvPush: null, remindAt: null };
       if (driverId) {
         const drv = state.drivers.find(d => String(d.id) === String(driverId)); if (!drv) return;
-        if (String(ord.assignedDriverId || '') === String(drv.id)) { toast(`الطلب مسند إلى ${drv.name} مسبقاً`); return; }
-        patch = { assignedDriverId: String(drv.id), assignedDriverName: drv.name, driverUid: drv.uid ? String(drv.uid) : '', driverAccepted: false };
+        if (String(ord.assignedDriverId || '') === String(drv.id)) { pendingAssign.delete(String(ord.id)); return; }
+        patch = { assignedDriverId: String(drv.id), assignedDriverName: drv.name, driverUid: drv.uid ? String(drv.uid) : '', driverAccepted: false, drvPush: null, remindAt: null };
       }
-      if (!await changeOrder(ord, patch)) return;
-      pendingAssign.delete(String(ord.id)); renderOrders();
+      const ok = await changeOrder(ord, patch); pendingAssign.delete(String(ord.id)); renderOrders();
+      if (!ok) return;
       toast(driverId ? `تم إسناد الطلب #${ord.displayId || ord.id} إلى ${ord.assignedDriverName}` : `تم إلغاء إسناد الطلب #${ord.displayId || ord.id}`);
+    }
+    // تنبيه جديد لجوال المندوب، يرسله الخادم أول ما يتغير remindAt
+    async function ringDriver(orderId) {
+      const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
+      if (Date.now() - (Number(ord.remindAt) || 0) < 15000) { toast('انرسل قبل شوي، انتظر ثواني'); return; }
+      if (await changeOrder(ord, { remindAt: Date.now() })) toast(`انرسل تنبيه ثاني إلى ${ord.assignedDriverName}`);
     }
     async function addDemoOrder(type) {
       if (isAddingDemoOrder) return;
@@ -2025,11 +2031,11 @@
             const selected = String(pendingAssign.has(String(ord.id)) ? pendingAssign.get(String(ord.id)) : (ord.assignedDriverId || '')) === String(d.id) ? 'selected' : '';
             return `<option value="${escapeHtml(d.id)}" ${selected}>${escapeHtml(d.name)}${isAvail ? '' : ' (مقفل)'}</option>`;
           }));
-          assignHtml = `<div class="assign-box"><select aria-label="المندوب" data-assign-drv="${oid}">${opts.join('')}</select><button class="btn-info btn-sm" type="button" data-ord-action="assign" data-ord-id="${oid}">إسناد</button></div>`;
+          assignHtml = `<div class="assign-box"><select aria-label="المندوب" data-assign-drv="${oid}">${opts.join('')}</select>${ord.assignedDriverId && ord.driverAccepted !== true && st !== 'NEW' ? `<button class="btn-info btn-sm" type="button" data-ord-action="ring" data-ord-id="${oid}">نبّهه</button>` : ''}</div>`;
         }
         const assignedDrv = everyDriver.find(d => String(d.id) === String(ord.assignedDriverId || ''));
         const drvLine = isDelivery && ord.assignedDriverId
-          ? `<div class="drv">المندوب: <strong>${escapeHtml(ord.assignedDriverName || (assignedDrv && assignedDrv.name) || '')}</strong>${st === 'DONE' || st === 'REJECTED' ? '' : ord.driverAccepted === true ? '، وافق على الطلب' : '، بانتظار موافقته'}</div>` : '';
+          ? `<div class="drv">المندوب: <strong>${escapeHtml(ord.assignedDriverName || (assignedDrv && assignedDrv.name) || '')}</strong>${st === 'DONE' || st === 'REJECTED' ? '' : ord.driverAccepted === true ? '، وافق على الطلب' : st === 'NEW' ? '، يوصله التنبيه أول ما تقبل الطلب' : ord.drvPush === 'none' ? '، <b style="color:#b3261e">جواله ما عليه إشعارات، كلّمه</b>' : '، ما قبله للحين'}</div>` : '';
         let actionButtonsHtml = '';
         if (st === 'NEW') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="accept" data-ord-id="${oid}">قبول الطلب</button><button class="btn-danger btn-sm" data-ord-action="reject" data-ord-id="${oid}">رفض</button></div>`;
         else if (st === 'AWAITING') actionButtonsHtml = isPaidOrder(ord)
@@ -2071,7 +2077,11 @@
     }
     document.getElementById('ordersContainer').addEventListener('change', (e) => {
       const sel = e.target.closest('select[data-assign-drv]');
-      if (sel) pendingAssign.set(sel.dataset.assignDrv, sel.value);
+      if (!sel) return;
+      // الاختيار نفسه هو الإسناد: قبل كان ينتظر زر «إسناد»، وإذا نسيه الكاشير ما يدري المندوب عن الطلب
+      const id = sel.dataset.assignDrv, o = state.orders.find(x => String(x.id) === id); if (!o) return;
+      if (!sel.value && o.assignedDriverId && !confirm(`تسحب الطلب #${o.displayId || o.id} من ${o.assignedDriverName || 'المندوب'}؟`)) { sel.value = o.assignedDriverId; return; }
+      pendingAssign.set(id, sel.value); assignDriverToOrder(id);
     });
 
     document.getElementById('ordersContainer').addEventListener('click', (e) => {
@@ -2083,7 +2093,7 @@
       else if (act === 'tocash') convertToCash(id);
       else if (act === 'refunded') markRefunded(id);
       else if (act === 'lateprep') prepareLatePaid(id);
-      else if (act === 'assign') assignDriverToOrder(id);
+      else if (act === 'ring') ringDriver(id);
       else if (act === 'out') advanceOrderStatus(id, 'OUT');
       else if (act === 'ready') advanceOrderStatus(id, 'READY');
       else if (act === 'done') advanceOrderStatus(id, 'DONE');
