@@ -2436,13 +2436,64 @@
     function resetItemForm() { document.getElementById('itemDrawer').classList.remove('open'); editingItemId = null; draftOptionGroups = []; draftItemImage = ''; document.getElementById('itemFormTitle').textContent = 'إضافة صنف جديد'; document.getElementById('itemForm').reset(); document.getElementById('itemAvailable').checked = true; document.getElementById('itemSubmitBtn').textContent = 'إضافة الصنف'; document.getElementById('itemCancelBtn').style.display = 'none'; showImagePreview(''); populateCategoryDropdowns(); renderComponentCheckboxes([]); renderOptionGroupsBuilder(); updateEditModeUI(); }
     function populateCategoryDropdowns() { const cats = getSortedCategories(), s = document.getElementById('itemCategory'), f = document.getElementById('filterCategory'); const sv = s.value, fv = f.value; s.innerHTML = cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); f.innerHTML = '<option value="ALL">كل التصنيفات</option>' + cats.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join(''); if (cats.some(c => c.id === sv)) s.value = sv; if (cats.some(c => c.id === fv)) f.value = fv; }
     function renderCategories() { document.getElementById('categoriesContainer').innerHTML = getSortedCategories().map(cat => `<div class="cat-pill"><strong>${escapeHtml(cat.name)}</strong><span class="badge">${state.items.filter(i => i.categoryId === cat.id).length} صنف</span><button class="btn-secondary btn-sm" type="button" onclick="editCategory('${escapeJs(cat.id)}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteCategory('${escapeJs(cat.id)}')">حذف</button></div>`).join(''); }
+    // نفس حساب صفحة العميل بالضبط، عشان اللوحة تقول الصنف مقفل فقط إذا كان مقفل عند العميل
+    function choiceLabel(c) { return c ? (typeof c === 'string' ? c : String(c.label || '')) : ''; }
+    function isItemAvailable(item) {
+      if (item.available === false) return false;
+      if (Array.isArray(item.components) && item.components.length && Array.isArray(state.subItems) && state.subItems.length) {
+        const allDisabled = item.components.every(cid => { const sub = state.subItems.find(s => s.id === cid); return sub && sub.available === false; });
+        if (allDisabled) return false;
+      }
+      const off = offSubs(item); if (!off.length) return true;
+      const groups = toArr(item.optionGroups), texts = groups.map(g => g.title + ' ' + toArr(g.choices).map(choiceLabel).join(' '));
+      // مكوّن ثابت في الصنف ما له خيار (مثل المنتو داخل البوكس): بدونه ما يتجهز
+      if (off.some(x => !texts.some(t => t.includes(x.fam) || (DOLMA.includes(x.fam) && SPICE.some(w => t.includes(w)))))) return false;
+      return groups.every((g, gi) => toArr(g.choices).filter((c, ci) => !choiceState(item, gi, ci, {}).off).length >= Math.min(1, Number(g.minSelect) || 0));
+    }
+    // ---------- توفر المكونات داخل الخيارات: «سمبوسة دجاج» مقفلة تقفل خيار «دجاج» في كل صنف فيه سمبوسة ----------
+    const FAMS = ['فتة', 'سمبوس', 'كبة', 'منتو', 'ورق عنب', 'ملفوف'], DOLMA = ['ورق عنب', 'ملفوف'], SPICE = ['عادي', 'سبايسي'];
+    function subInfo(x) {
+      const name = String((x && x.name) || '').trim(), fam = FAMS.find(f => name.includes(f)) || '';
+      const kind = name.replace(/سمبوس[ةه]|كبة|فتة|منتو|ورق عنب|ملفوف/g, ' ').replace(/(^|\s)جبن[ةه]?(?=\s+\S)/, ' ').replace(/\s+/g, ' ').trim();
+      return { id: x.id, name, fam, kind, cheese: name.includes('جبن'), on: x.available !== false };
+    }
+    // مكونات الصنف: من المكونات المحددة له، أو من اسمه إذا ما تحدد له شيء (المفرزنات)
+    function itemSubs(item) {
+      const all = toArr(state.subItems).filter(Boolean).map(subInfo).filter(x => x.fam), mine = toArr(item.components);
+      const fams = mine.length ? all.filter(x => mine.includes(x.id)).map(x => x.fam) : [FAMS.find(f => String(item.name).includes(f))];
+      return all.filter(x => fams.includes(x.fam));
+    }
+    // المقفل فعلاً من مكونات الصنف نفسه، وإذا كان نوعه موجود في الخيارات يكفي
+    function offSubs(item) { const mine = toArr(item.components); return itemSubs(item).filter(x => !x.on && (!mine.length || mine.includes(x.id))); }
+    function choiceState(item, gi, ci, sel) {
+      const subs = itemSubs(item), ok = { off: false, note: '' }; if (!subs.some(x => !x.on)) return ok;
+      const groups = toArr(item.optionGroups), g = groups[gi], label = choiceLabel(toArr(g.choices)[ci]), fams = [...new Set(subs.map(x => x.fam))];
+      const spice = SPICE.filter(w => label.includes(w)), dolma = DOLMA.filter(f => fams.includes(f));
+      if (spice.length && dolma.length) {
+        // الحرارة تعتمد على النوع المختار: ورق عنب أو ملفوف أو ميكس
+        const kg = groups.findIndex(x => toArr(x.choices).some(c => dolma.some(f => choiceLabel(c).includes(f)))), picked = kg < 0 ? label : (sel[kg] || []).map(i => choiceLabel(toArr(groups[kg].choices)[i])).join(' ');
+        const chosen = kg < 0 ? dolma : dolma.filter(f => picked.includes(f));
+        return { off: spice.some(w => { const pool = subs.filter(x => x.kind === w && (chosen.length ? chosen : dolma).includes(x.fam)); return chosen.length ? pool.some(x => !x.on) : pool.length > 0 && pool.every(x => !x.on); }), note: '' };
+      }
+      const named = fams.filter(f => label.includes(f));
+      if (named.length && named.every(f => DOLMA.includes(f))) return { off: named.some(f => subs.filter(x => x.fam === f).every(x => !x.on)), note: '' };
+      const fam = named[0] || fams.find(f => String(g.title).includes(f)) || (fams.length === 1 ? fams[0] : '');
+      if (!fam) return ok;
+      let pool = subs.filter(x => x.fam === fam);
+      if (/مشكل/.test(label)) {
+        if (/جبن|أجبان/.test(label)) pool = pool.filter(x => x.cheese);
+        const gone = pool.filter(x => !x.on);
+        return { off: pool.length > 0 && pool.length - gone.length < Math.min(2, pool.length), note: gone.length ? 'بدون ' + gone.map(x => x.name.replace(/سمبوس[ةه]\s*/, '')).join(' و') : '' };
+      }
+      return { off: pool.some(x => !x.on && x.kind && label.includes(x.kind)), note: '' };
+    }
     function renderItems() { renderHeavyImages();
       const fv = document.getElementById('filterCategory').value, list = fv === 'ALL' ? state.items : state.items.filter(i => i.categoryId === fv);
       document.getElementById('itemsCount').textContent = list.length;
       document.getElementById('itemsTableBody').innerHTML = list.map(item => {
         const ok = item.available !== false;
-        const id = escapeJs(item.id), missing = (item.components || []).map(cid => state.subItems.find(x => x.id === cid)).filter(x => x && x.available === false).map(x => x.name);
-        return `<article class="item ${ok && !missing.length ? '' : 'off'}">${item.image ? `<img src="${escapeHtml(item.image)}" class="item-pic" alt="" />` : '<span class="item-pic"></span>'}<div><h3>${escapeHtml(item.name)}</h3><span class="hint">${escapeHtml(item.description || getCategoryName(item.categoryId))}</span><span class="price">${Number(item.price)} ر.س</span>${item.top ? '<span class="mini-tag" style="background:#fbe9c3; color:#5c3c00;">الأكثر طلباً</span>' : ''}${missing.length ? `<span class="mini-tag">مقفل لنقص: ${escapeHtml(missing.join('، '))}</span>` : ''}<div class="item-foot"><label class="check"><input class="sw" type="checkbox" ${ok ? 'checked' : ''} onchange="toggleItemAvailability('${id}')" /><span>${ok ? 'متوفر' : 'مقفل'}</span></label><button class="btn-secondary btn-sm" type="button" onclick="editItem('${id}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteItem('${id}')">حذف</button></div></div></article>`;
+        const id = escapeJs(item.id), shut = ok && !isItemAvailable(item), missing = itemSubs(item).filter(x => !x.on && (shut || toArr(item.optionGroups).some((g, gi) => toArr(g.choices).some((c, ci) => { const st = choiceState(item, gi, ci, {}); return st.off || st.note; })))).map(x => x.name);
+        return `<article class="item ${ok && !shut ? '' : 'off'}">${item.image ? `<img src="${escapeHtml(item.image)}" class="item-pic" alt="" />` : '<span class="item-pic"></span>'}<div><h3>${escapeHtml(item.name)}</h3><span class="hint">${escapeHtml(item.description || getCategoryName(item.categoryId))}</span><span class="price">${Number(item.price)} ر.س</span>${item.top ? '<span class="mini-tag" style="background:#fbe9c3; color:#5c3c00;">الأكثر طلباً</span>' : ''}${missing.length ? `<span class="mini-tag" ${shut ? '' : 'style="color:#7a5200;"'}>${shut ? 'مقفل لنقص' : 'مفتوح، وموقف منه'}: ${escapeHtml(missing.join('، '))}</span>` : ''}<div class="item-foot"><label class="check"><input class="sw" type="checkbox" ${ok ? 'checked' : ''} onchange="toggleItemAvailability('${id}')" /><span>${ok ? 'متوفر' : 'مقفل'}</span></label><button class="btn-secondary btn-sm" type="button" onclick="editItem('${id}')">تعديل</button><button class="btn-danger btn-sm" type="button" onclick="deleteItem('${id}')">حذف</button></div></div></article>`;
       }).join('');
     }
 
