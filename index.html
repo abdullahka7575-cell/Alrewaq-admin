@@ -468,6 +468,10 @@
             <div><label for="newAdminPass2">أعد كلمة المرور</label><input id="newAdminPass2" type="password" dir="ltr" autocomplete="new-password" required /></div>
           </div><div class="actions-row"><button id="newAdminBtn" class="btn-primary" type="submit">إضافة مستخدم</button><button id="cancelAdminEdit" class="btn-secondary" type="button" onclick="editAdminUser(null)" hidden>إلغاء التعديل</button></div></form>
         </div>
+        <div class="card" id="blockCard" hidden><h2>العملاء المحظورين</h2><p class="hint" style="margin:-8px 0 14px;">الرقم المحظور ما يقدر يدخل الموقع ولا يطلب. تقدر تحظر من الطلب نفسه بعد ما ينتهي أو يتلغى، أو تكتب الرقم هنا.</p>
+          <div class="cat-list" id="blockList" style="margin:0 0 18px;"></div>
+          <form onsubmit="blockByPhone(event)" autocomplete="off"><label for="blockPhone">رقم الجوال</label><input id="blockPhone" type="tel" dir="ltr" inputmode="tel" placeholder="05xxxxxxxx" required /><div class="actions-row"><button id="blockBtn" class="btn-danger" type="submit">حظر الرقم</button></div></form>
+        </div>
         <div class="card" id="cleanCard" hidden><h2>تنظيف الطلبات التجريبية</h2><p class="hint" style="margin:-8px 0 14px;">يشيل كل الطلبات الموجودة وأرشيفها وتقييماتها ومرتجعاتها، وتبدأ الحسابات من صفر. المنيو والمناديب والإعدادات ما تتغير، وأرقام الطلبات تكمل من آخر رقم. يختفي هذا الزر من 1 يناير.</p><button class="btn-danger" id="cleanBtn" type="button" onclick="cleanTestOrders()">تنظيف السجل</button></div>
         <div class="card"><h2>استعادة البيانات الافتراضية</h2><p class="hint" style="margin:-8px 0 14px;">تمسح المنيو والمناديب الحاليين وترجع البيانات الأولى. ما يمكن التراجع عنها.</p><button class="btn-danger" type="button" onclick="resetToDefault()">استعادة الافتراضي</button></div>
       </section>
@@ -915,7 +919,7 @@
       document.getElementById('pageTitle').textContent = { 'tab-orders': 'الطلبات', 'tab-coupons': 'العروض وأكواد الخصم', 'tab-accounts': 'الحسابات والتقارير', 'tab-menu': 'المنيو', 'tab-drivers': 'المناديب', 'tab-branches': 'الفرع والتوصيل', 'tab-settings': 'الدوام والإعدادات' }[tabId] || '';
       window.scrollTo(0, 0);
       if (tabId === 'tab-settings' || tabId === 'tab-branches') renderSettings();
-      if (tabId === 'tab-settings') { renderAdminUsers(); renderInvoiceInfo(); }
+      if (tabId === 'tab-settings') { renderAdminUsers(); renderInvoiceInfo(); renderBlocked(); loadBlocked(true); }
       if (tabId === 'tab-coupons') { renderCoupons(); renderOffers(); }
       if (tabId === 'tab-drivers') renderDrivers();
       if (tabId === 'tab-accounts' && typeof renderAccounts === 'function') renderAccounts();
@@ -1662,6 +1666,51 @@
       const ids = b.dataset.cpAll.split('|'), all = ids.every(i => cpPicked.has(i)); ids.forEach(i => all ? cpPicked.delete(i) : cpPicked.add(i)); onCouponTarget();
     });
     resetCouponForm(); resetOfferForm();
+    // ---------- حظر العميل: الخادم يوقف حسابه ويرفض طلباته ----------
+    const BLOCK_API = 'https://asia-southeast1-alrewaq-alennaby.cloudfunctions.net/push';
+    let blockedMap = {}, blockedAt = 0;
+    const blockReady = () => Boolean(authSession && (state.settings || {}).blockOn === true);
+    const canBlock = ord => blockReady() && Boolean(ord.uid) && !ord.isDemo;
+    const localPhone = p => String(p || '').replace(/^\+966/, '0');
+    async function loadBlocked(force) {
+      if (!blockReady() || (!force && Date.now() - blockedAt < 300000)) return;
+      blockedAt = Date.now();
+      try { blockedMap = (await fb('blocked', 'GET')) || {}; } catch (e) { return; }
+      renderBlocked(); renderOrders();
+    }
+    function renderBlocked() {
+      const card = document.getElementById('blockCard'), rows = Object.entries(blockedMap).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+      card.hidden = !blockReady();
+      document.getElementById('blockList').innerHTML = rows.length ? rows.map(([uid, b]) => `<div class="cat-pill"><strong>${escapeHtml(b.name || 'عميل')} <span dir="ltr">${escapeHtml(localPhone(b.phone))}</span></strong>${b.order ? `<span class="hint">طلب #${escapeHtml(b.order)}</span>` : ''}<button class="btn-secondary btn-sm" type="button" data-unblock="${escapeHtml(uid)}">فك الحظر</button></div>`).join('') : '<div class="hint">ما فيه أحد محظور.</div>';
+    }
+    const BLOCK_ERRORS = { STAFF: 'هذا حساب إدارة أو مندوب، ما ينحظر من هنا', NOT_FOUND: 'ما لقينا حساب هذا العميل', BAD: 'الرقم غير صحيح', LOGIN: 'أعد تسجيل الدخول ثم جرب', ROLE: 'حسابك ما عنده صلاحية' };
+    async function sendBlock(body, btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const token = await refreshIdTokenIfNeeded(false); if (!token) throw new Error('LOGIN');
+        const res = await fetch(BLOCK_API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'block', ...body }) });
+        const d = await res.json().catch(() => ({})); if (!res.ok) throw new Error(d.error || 'SERVER');
+        if (d.blocked) blockedMap[d.uid] = d.blocked; else delete blockedMap[d.uid];
+        toast(d.blocked ? 'تم حظر العميل' : 'تم فك الحظر'); return true;
+      } catch (e) { alert(`${body.on ? 'ما انحظر العميل' : 'ما انفك الحظر'}: ${BLOCK_ERRORS[e.message] || 'تأكد من النت وجرب مرة ثانية'}`); return false; }
+      finally { if (btn) btn.disabled = false; renderBlocked(); renderOrders(); }
+    }
+    function blockFromOrder(orderId, btn) {
+      const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord || !canBlock(ord)) return;
+      const who = orderCustomer(ord), on = !blockedMap[ord.uid], label = `${who.name} ${localPhone(who.phone)}`.trim();
+      if (!confirm(on ? `تحظر ${label}؟ ما راح يقدر يدخل أو يطلب بهذا الرقم. تقدر تفك الحظر بأي وقت.` : `تفك الحظر عن ${label}؟`)) return;
+      sendBlock({ uid: ord.uid, on, name: who.name, order: String(ord.displayId || ord.id) }, btn);
+    }
+    async function blockByPhone(e) {
+      e.preventDefault(); const input = document.getElementById('blockPhone'), m = input.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').match(/^(?:00966|966|0)?(5\d{8})$/);
+      if (!m) { toast('اكتب رقم جوال صحيح، مثال 05xxxxxxxx'); input.focus(); return; }
+      if (!confirm(`تحظر الرقم 0${m[1]}؟ ما راح يقدر يدخل أو يطلب فيه.`)) return;
+      if (await sendBlock({ phone: '+966' + m[1], on: true }, document.getElementById('blockBtn'))) input.value = '';
+    }
+    document.getElementById('blockList').addEventListener('click', e => {
+      const b = e.target.closest('[data-unblock]'); if (!b) return; const row = blockedMap[b.dataset.unblock] || {};
+      if (confirm(`تفك الحظر عن ${row.name || 'الرقم'} ${localPhone(row.phone)}؟`)) sendBlock({ uid: b.dataset.unblock, on: false }, b);
+    });
     async function rejectOrder(orderId) {
       const ord = state.orders.find(o => String(o.id) === String(orderId)); if (!ord) return;
       if (!confirm(`رفض الطلب #${ord.displayId || ord.id}؟ سيظهر للعميل أنه مرفوض.`)) return;
@@ -2018,6 +2067,7 @@
 
     function renderOrders() {
       document.getElementById('autoPrintToggle').checked = state.autoPrintOnAccept !== false;
+      loadBlocked();
       renderSoundButton(); renderEtaNow();
       const container = document.getElementById('ordersContainer');
       let list = [...state.orders].sort((a, b) => orderSortVal(b) - orderSortVal(a));
@@ -2060,8 +2110,8 @@
         else if (needsRefund(ord)) actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="refunded" data-ord-id="${oid}">رجّعت المبلغ للعميل</button>${isCancelled(ord) ? '' : `<button class="btn-secondary btn-sm" data-ord-action="lateprep" data-ord-id="${oid}">جهّز الطلب</button>`}</div>`;
         else if (st === 'PREPARING') actionButtonsHtml = `<div class="o-act">${isDelivery ? `<button class="btn-info btn-sm" data-ord-action="out" data-ord-id="${oid}">تسليم للمندوب</button>` : `<button class="btn-success btn-sm" data-ord-action="ready" data-ord-id="${oid}">جاهز للاستلام</button>`}<button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button><button class="btn-danger btn-sm" data-ord-action="cancel" data-ord-id="${oid}">إلغاء</button></div>`;
         else if (st === 'OUT' || st === 'READY') actionButtonsHtml = `<div class="o-act"><button class="btn-success btn-sm" data-ord-action="done" data-ord-id="${oid}">تم التسليم للعميل</button><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">طباعة</button><button class="btn-danger btn-sm" data-ord-action="cancel" data-ord-id="${oid}">إلغاء</button></div>`;
-        else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button>${canReturn(ord) ? `<button class="btn-secondary btn-sm" data-ord-action="return" data-ord-id="${oid}">مرتجع</button>` : ''}<button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
-        const demoBadge = ord.isDemo ? ` <span class="badge badge-demo">تجريبي</span>` : '';
+        else actionButtonsHtml = `<div class="o-act"><button class="btn-secondary btn-sm" data-ord-action="print" data-ord-id="${oid}">إعادة طباعة</button>${canReturn(ord) ? `<button class="btn-secondary btn-sm" data-ord-action="return" data-ord-id="${oid}">مرتجع</button>` : ''}${canBlock(ord) ? `<button class="btn-secondary btn-sm" data-ord-action="block" data-ord-id="${oid}">${blockedMap[ord.uid] ? 'فك الحظر' : 'حظر العميل'}</button>` : ''}<button class="btn-danger btn-sm" data-ord-action="delete" data-ord-id="${oid}">حذف</button></div>`;
+        const demoBadge = (ord.isDemo ? ` <span class="badge badge-demo">تجريبي</span>` : '') + (canBlock(ord) && blockedMap[ord.uid] ? ' <span class="badge b-bad">عميل محظور</span>' : '');
         const who = orderCustomer(ord), pay = orderPayment(ord), audit = auditOrder(ord), open = st !== 'DONE' && st !== 'REJECTED';
         return `<article class="order-card ${st === 'NEW' ? 'new-order' : ''} ${st === 'REJECTED' && !needsRefund(ord) ? 'rejected-order' : ''}">
           <div class="o-top"><span class="o-num">#${labelId}</span><span class="badge ${isDelivery ? 'badge-delivery' : 'badge-pickup'}">${isDelivery ? 'توصيل' : 'استلام'}</span>${demoBadge}${currentOrderFilter === 'ACTIVE' && st !== 'OUT' && st !== 'READY' ? '' : `<span class="badge">${escapeHtml(getOrderStatusLabel(ord))}</span>`}<span class="ago" ${ord.ts ? `data-ts="${Number(ord.ts)}" data-open="${open ? 1 : 0}"` : ''} title="${escapeHtml(ord.createdAt || '')}">${escapeHtml(ord.createdAt || '')}</span></div>
@@ -2116,6 +2166,7 @@
       else if (act === 'print') enqueuePrint(id);
       else if (act === 'cancel') openCancel(id);
       else if (act === 'return') { const o = state.orders.find(x => String(x.id) === id); if (o) openReturn(o); }
+      else if (act === 'block') blockFromOrder(id, btn);
       else if (act === 'delete') deleteOrderRecord(id);
     });
 
